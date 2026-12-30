@@ -11,6 +11,9 @@ const nbsp = (t) => String(t).split('\u00a0').join(' ');
 const body = (code) => 'Функция Т(Парам = Неопределено) Экспорт\nРезультат = "";\nПопытка\n' + code
   + '\nИсключение\nРезультат = "ОШИБКА: " + КраткоеПредставлениеОшибки(ИнформацияОбОшибке());\nКонецПопытки;\nВозврат СтрЗаменить(СтрЗаменить(Строка(Результат), Символы.ПС, "¶"), Символы.ВК, "§");\nКонецФункции';
 
+// The answers were recorded in 1C in this time zone: a date with an offset is given in the local time.
+process.env.TZ = 'Asia/Yekaterinburg';
+
 test('the factory answers as 1C does', () => {
   const { index } = openCode(body(''), { base });
   assert.ok(index);
