@@ -1,0 +1,38 @@
+{
+  "name": "bslrun",
+  "version": "0.1.0",
+  "description": "1C:Enterprise (BSL) code run and checked over a Designer XML dump, without the platform",
+  "license": "MIT",
+  "type": "commonjs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alonehobo/bslrun.git"
+  },
+  "keywords": [
+    "1c",
+    "1c-enterprise",
+    "bsl",
+    "interpreter",
+    "testing"
+  ],
+  "bin": {
+    "bslrun": "tools/bslrun/bslrun.mjs"
+  },
+  "exports": "./tools/bslrun/api.mjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "tools",
+    "packages",
+    "web",
+    "CHANGELOG.md",
+    "!**/*.test.mjs",
+    "!tools/bsl-form-analysis/*.1c.json",
+    "!tools/bsl-form-analysis/*.1c85.json",
+    "!tools/bsl-form-analysis/xdto-sample"
+  ],
+  "scripts": {
+    "test": "node --test"
+  }
+}

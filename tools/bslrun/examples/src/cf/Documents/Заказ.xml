@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetaDataObject xmlns="http://v8.1c.ru/8.3/MDClasses" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="2.20">
+	<Document uuid="5f0c1f0e-6a55-4a63-9d0b-0a4f6f1b7a04">
+		<Properties><Name>Заказ</Name></Properties>
+		<ChildObjects>
+			<Attribute uuid="5f0c1f0e-6a55-4a63-9d0b-0a4f6f1b7a05"><Properties><Name>Клиент</Name><Type><v8:Type>cfg:CatalogRef.Клиенты</v8:Type></Type></Properties></Attribute>
+			<Attribute uuid="5f0c1f0e-6a55-4a63-9d0b-0a4f6f1b7a06"><Properties><Name>Сумма</Name><Type><v8:Type>xs:decimal</v8:Type></Type></Properties></Attribute>
+		</ChildObjects>
+	</Document>
+</MetaDataObject>

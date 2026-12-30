@@ -1,0 +1,757 @@
+{
+ "platform": "8.5.4",
+ "cases": {
+  "95_types": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; Т = ФабрикаXDTO.Тип(П, \"Patch\"); Результат = \"\" + Т + \"|\" + ТипЗнч(Т) + \"|\" + Т.Имя + \"|\" + Т.URIПространстваИмен + \"|\" + Т.Открытый + Т.Абстрактный + Т.Последовательный + Т.Упорядоченный + Т.Смешанный + \"|\" + ТипЗнч(Т.БазовыйТип) + \"|\" + Т.БазовыйТип + \"|\" + Т.Свойства.Количество() + \"|\" + ТипЗнч(Т.Свойства) + \"|\" + ТипЗнч(ФабрикаXDTO) + \"|\" + ФабрикаXDTO;",
+   "want": "{http://www.v8.1c.ru/ssl/patch}Patch|Тип объекта XDTO|Patch|http://www.v8.1c.ru/ssl/patch|ДаНетНетДаНет|Тип объекта XDTO|{http://www.w3.org/2001/XMLSchema}anyType|5|Коллекция свойств XDTO|Фабрика XDTO|ФабрикаXDTO"
+  },
+  "95_props": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; Для Каждого С Из ФабрикаXDTO.Тип(П, \"Patch\").Свойства Цикл Результат = Результат + С + \"/\" + С.Имя + \"/\" + С.ЛокальноеИмя + \"/\" + С.НижняяГраница + \"/\" + С.ВерхняяГраница + \"/\" + С.Форма + \"/\" + С.ВозможноПустое + \"/\" + С.Тип + \"/\" + ТипЗнч(С.Тип) + \"/\" + С.Фиксированное + \"/\" + С.ЗначениеПоУмолчанию + \"/\" + С.URIПространстваИмен + \"/\" + ТипЗнч(С.ТипВладелец) + \"/\" + ТипЗнч(С.ОбъектВладелец) + \";\"; КонецЦикла;",
+   "want": "Name/Name/Name/0/1/Элемент/Да/{http://www.w3.org/2001/XMLSchema}string/Тип значения XDTO/Нет//http://www.v8.1c.ru/ssl/patch/Тип объекта XDTO/Не определено;Description/Description/Description/1/1/Элемент/Нет/{http://www.w3.org/2001/XMLSchema}string/Тип значения XDTO/Нет//http://www.v8.1c.ru/ssl/patch/Тип объекта XDTO/Не определено;UUID/UUID/UUID/1/1/Элемент/Нет/{http://v8.1c.ru/8.1/data/core}UUID/Тип значения XDTO/Нет//http://www.v8.1c.ru/ssl/patch/Тип объекта XDTO/Не определено;ModifiedMetadata/ModifiedMetadata/ModifiedMetadata/1/1/Элемент/Нет/{http://www.w3.org/2001/XMLSchema}string/Тип значения XDTO/Нет//http://www.v8.1c.ru/ssl/patch/Тип объекта XDTO/Не определено;AppliedFor/AppliedFor/AppliedFor/1/-1/Элемент/Нет/{http://www.v8.1c.ru/ssl/patch}SupportedConfiguration/Тип объекта XDTO/Нет//http://www.v8.1c.ru/ssl/patch/Тип объекта XDTO/Не определено;"
+  },
+  "95_props2": {
+   "code": "Г = \"urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0\"; Для Каждого С Из ФабрикаXDTO.Тип(Г, \"SignRequestType\").Свойства Цикл Результат = Результат + С.Имя + \"/\" + С.НижняяГраница + \"/\" + С.ВерхняяГраница + \"/\" + С.Форма + \"/\" + С.Тип + \"/\" + С.URIПространстваИмен + \";\"; КонецЦикла;",
+   "want": "Snils/0/1/Элемент/{urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0}SNILSType/urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0;OID/0/1/Элемент/{urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0}stringNN-20/urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0;Backlink/0/1/Элемент/{urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0}string-250/urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0;SignExpiration/1/1/Элемент/{http://www.w3.org/2001/XMLSchema}string/urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0;Description/1/1/Элемент/{urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0}string-250/urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0;Attribute/0/10/Элемент/{urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0}AttributeType/urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0;"
+  },
+  "95_notype": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; Т = ФабрикаXDTO.Тип(П, \"НетТакого\"); Результат = \"\" + ТипЗнч(Т);",
+   "want": "Не определено"
+  },
+  "95_notype2": {
+   "code": "Т = ФабрикаXDTO.Тип(\"нет:такого\", \"А\"); Результат = \"\" + ТипЗнч(Т);",
+   "want": "Не определено"
+  },
+  "95_crundef": {
+   "code": "О = ФабрикаXDTO.Создать(Неопределено);",
+   "want": "ОШИБКА: Несоответствие типов (параметр номер '1')"
+  },
+  "95_fresh": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); Результат = \"\" + ТипЗнч(О) + \"|\" + О + \"|\" + ТипЗнч(О.Name) + \"|\" + ТипЗнч(О.AppliedFor) + \"|\" + О.AppliedFor.Количество() + \"|\" + О.Установлено(\"Name\") + О.Установлено(\"AppliedFor\") + \"|\" + ТипЗнч(О.Description) + \"|\" + О.Тип() + \"|\" + О.Свойства().Количество() + \"|\" + ТипЗнч(О.Владелец());",
+   "want": "Объект XDTO|ОбъектXDTO|Не определено|Список XDTO|0|НетНет|Не определено|{http://www.v8.1c.ru/ssl/patch}Patch|5|Не определено"
+  },
+  "95_fresh2": {
+   "code": "З = \"urn://x-artefacts-mcx-gov-ru/fgiz-zerno/api/common/1.0.7\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(З, \"ListValueQualityIndicatorType\")); Результат = \"\" + ТипЗнч(О.Value) + О.Value.Количество(); Т = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(З, \"GrainProductType\")); Результат = Результат + ТипЗнч(Т.OKPD2) + ТипЗнч(Т.TNVED);",
+   "want": "Список XDTO0Не определеноНе определено"
+  },
+  "95_patch": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н&<1>\"; О.Description = \"Опис\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "<Patch xmlns=\"http://www.v8.1c.ru/ssl/patch\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<Name>Н&amp;&lt;1&gt;</Name>¶\t<Description>Опис</Description>¶\t<UUID>11111111-2222-3333-4444-555555555555</UUID>¶\t<ModifiedMetadata/>¶\t<AppliedFor>¶\t\t<ConfigurationName>УНФ</ConfigurationName>¶\t\t<Versions>3.0</Versions>¶\t</AppliedFor>¶</Patch>"
+  },
+  "95_patch_nm": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н&<1>\"; О.Description = \"Опис\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О, \"корень\"); Результат = Результат + ЗХ.Закрыть();",
+   "want": "<корень xmlns=\"http://www.v8.1c.ru/ssl/patch\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<Name>Н&amp;&lt;1&gt;</Name>¶\t<Description>Опис</Description>¶\t<UUID>11111111-2222-3333-4444-555555555555</UUID>¶\t<ModifiedMetadata/>¶\t<AppliedFor>¶\t\t<ConfigurationName>УНФ</ConfigurationName>¶\t\t<Versions>3.0</Versions>¶\t</AppliedFor>¶</корень>"
+  },
+  "95_patch_ns": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н&<1>\"; О.Description = \"Опис\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О, \"корень\", \"u:x\"); Результат = Результат + ЗХ.Закрыть();",
+   "want": "<корень xmlns=\"u:x\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<Name xmlns=\"http://www.v8.1c.ru/ssl/patch\">Н&amp;&lt;1&gt;</Name>¶\t<Description xmlns=\"http://www.v8.1c.ru/ssl/patch\">Опис</Description>¶\t<UUID xmlns=\"http://www.v8.1c.ru/ssl/patch\">11111111-2222-3333-4444-555555555555</UUID>¶\t<ModifiedMetadata xmlns=\"http://www.v8.1c.ru/ssl/patch\"/>¶\t<AppliedFor xmlns=\"http://www.v8.1c.ru/ssl/patch\">¶\t\t<ConfigurationName>УНФ</ConfigurationName>¶\t\t<Versions>3.0</Versions>¶\t</AppliedFor>¶</корень>"
+  },
+  "95_patch_ex": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н&<1>\"; О.Description = \"Опис\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О, \"корень\", \"u:x\", , , НазначениеТипаXML.Явное); Результат = Результат + ЗХ.Закрыть();",
+   "want": "ОШИБКА: Слишком много фактических параметров"
+  },
+  "95_patch_ex0": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н&<1>\"; О.Description = \"Опис\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О, , , , , НазначениеТипаXML.Явное); Результат = Результат + ЗХ.Закрыть();",
+   "want": "ОШИБКА: Слишком много фактических параметров"
+  },
+  "95_patch_nil": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н&<1>\"; О.Description = \"Опис\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); О.Name = Неопределено; Результат = \"\" + О.Установлено(\"Name\") + ТипЗнч(О.Name); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "ДаНе определено<Patch xmlns=\"http://www.v8.1c.ru/ssl/patch\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<Name xsi:nil=\"true\"/>¶\t<Description>Опис</Description>¶\t<UUID>11111111-2222-3333-4444-555555555555</UUID>¶\t<ModifiedMetadata/>¶\t<AppliedFor>¶\t\t<ConfigurationName>УНФ</ConfigurationName>¶\t\t<Versions>3.0</Versions>¶\t</AppliedFor>¶</Patch>"
+  },
+  "95_patch_unset": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н&<1>\"; О.Description = \"Опис\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); О.Сбросить(\"Name\"); Результат = \"\" + О.Установлено(\"Name\"); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "Нет<Patch xmlns=\"http://www.v8.1c.ru/ssl/patch\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<Description>Опис</Description>¶\t<UUID>11111111-2222-3333-4444-555555555555</UUID>¶\t<ModifiedMetadata/>¶\t<AppliedFor>¶\t\t<ConfigurationName>УНФ</ConfigurationName>¶\t\t<Versions>3.0</Versions>¶\t</AppliedFor>¶</Patch>"
+  },
+  "95_miss": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "<Patch xmlns=\"http://www.v8.1c.ru/ssl/patch\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"/>"
+  },
+  "95_miss2": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Проверить();",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Структура объекта не соответствует типу: {http://www.v8.1c.ru/ssl/patch}Patch¶Проверка свойства 'Description':¶\tформа: Элемент¶\tимя: {http://www.v8.1c.ru/ssl/patch}Description¶\tтип: {http://www.w3.org/2001/XMLSchema}string¶Отсутствует обязательное свойство"
+  },
+  "95_miss3": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н&<1>\"; О.Description = \"Опис\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); О.Проверить(); Результат = \"ок\";",
+   "want": "ок"
+  },
+  "95_rate": {
+   "code": "Р = \"http://www.1c.ru/SaaS/SuppliedData/CurrencyRates\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Р, \"Rate\")); О.Code = \"840\"; О.Date = Дата(2026,1,2,3,4,5); О.Factor = 10; О.Rate = 81.5; Результат = \"\" + О.Date + \"|\" + О.Factor + \"|\" + О.Rate + \"|\" + ТипЗнч(О.Rate); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "02.01.2026 0:00:00|10|81,5|Число<Rate xmlns=\"http://www.1c.ru/SaaS/SuppliedData/CurrencyRates\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" Code=\"840\" Date=\"2026-01-02\" Factor=\"10\" Rate=\"81.5\"/>"
+  },
+  "95_rate_miss": {
+   "code": "Р = \"http://www.1c.ru/SaaS/SuppliedData/CurrencyRates\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Р, \"Rate\")); О.Code = \"1\"; ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "<Rate xmlns=\"http://www.1c.ru/SaaS/SuppliedData/CurrencyRates\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" Code=\"1\"/>"
+  },
+  "95_rate_empty": {
+   "code": "Р = \"http://www.1c.ru/SaaS/SuppliedData/CurrencyRates\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Р, \"Rate\")); О.Code = \"\"; О.Date = '00010101'; О.Factor = 0; О.Rate = 0; ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "<Rate xmlns=\"http://www.1c.ru/SaaS/SuppliedData/CurrencyRates\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" Code=\"\" Date=\"0001-01-01\" Factor=\"0\" Rate=\"0\"/>"
+  },
+  "95_bad_type": {
+   "code": "Р = \"http://www.1c.ru/SaaS/SuppliedData/CurrencyRates\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Р, \"Rate\")); О.Date = \"abc\";",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Значение: 'abc' не соответствует простому типу: {http://www.w3.org/2001/XMLSchema}date¶(Incomplete Date!)"
+  },
+  "95_bad_num": {
+   "code": "Р = \"http://www.1c.ru/SaaS/SuppliedData/CurrencyRates\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Р, \"Rate\")); О.Factor = \"x1\";",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Значение: 'x1' не соответствует простому типу: {http://www.w3.org/2001/XMLSchema}integer"
+  },
+  "95_num_str": {
+   "code": "Р = \"http://www.1c.ru/SaaS/SuppliedData/CurrencyRates\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Р, \"Rate\")); О.Factor = \"12\"; Результат = \"\" + ТипЗнч(О.Factor) + О.Factor;",
+   "want": "Число12"
+  },
+  "95_bad_frac": {
+   "code": "Р = \"http://www.1c.ru/SaaS/SuppliedData/CurrencyRates\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Р, \"Rate\")); О.Factor = 1.5; Результат = \"\" + О.Factor;",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Значение: '1.5' не соответствует простому типу: {http://www.w3.org/2001/XMLSchema}integer¶Значение не соответствует образцу"
+  },
+  "95_num2str": {
+   "code": "Р = \"http://www.1c.ru/SaaS/SuppliedData/CurrencyRates\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Р, \"Rate\")); О.Code = 5; Результат = \"\" + ТипЗнч(О.Code) + О.Code;",
+   "want": "Строка5"
+  },
+  "95_bool2str": {
+   "code": "Р = \"http://www.1c.ru/SaaS/SuppliedData/CurrencyRates\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Р, \"Rate\")); О.Code = Истина; Результат = \"\" + ТипЗнч(О.Code) + О.Code;",
+   "want": "Строкаtrue"
+  },
+  "95_undef2": {
+   "code": "Р = \"http://www.1c.ru/SaaS/SuppliedData/CurrencyRates\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Р, \"Rate\")); О.Code = Неопределено; Результат = \"\" + ТипЗнч(О.Code) + О.Установлено(\"Code\");",
+   "want": "ОШИБКА: Несоответствие типов XDTO:¶Свойство не может содержать неопределенное значение"
+  },
+  "95_noprop": {
+   "code": "Р = \"http://www.1c.ru/SaaS/SuppliedData/CurrencyRates\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Р, \"Rate\")); О.Нет = 1;",
+   "want": "ОШИБКА: Поле объекта не обнаружено (Нет)"
+  },
+  "95_noprop2": {
+   "code": "Р = \"http://www.1c.ru/SaaS/SuppliedData/CurrencyRates\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Р, \"Rate\")); Результат = О.Нет;",
+   "want": "ОШИБКА: Поле объекта не обнаружено (Нет)"
+  },
+  "95_noprop3": {
+   "code": "Р = \"http://www.1c.ru/SaaS/SuppliedData/CurrencyRates\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Р, \"Rate\")); О.Установить(\"Нет\", 1);",
+   "want": "ОШИБКА: Неизвестное свойство:¶Свойство 'Нет' не обнаружено"
+  },
+  "95_noprop4": {
+   "code": "Р = \"http://www.1c.ru/SaaS/SuppliedData/CurrencyRates\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Р, \"Rate\")); Результат = О.Свойства().Получить(\"Нет\");",
+   "want": ""
+  },
+  "95_noprop5": {
+   "code": "Р = \"http://www.1c.ru/SaaS/SuppliedData/CurrencyRates\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Р, \"Rate\")); О.Получить(\"Нет\");",
+   "want": "ОШИБКА: Неизвестное свойство:¶Свойство 'Нет' не обнаружено"
+  },
+  "95_openprop": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Доп = 5; Результат = \"\" + О.Доп;",
+   "want": "ОШИБКА: Поле объекта не обнаружено (Доп)"
+  },
+  "95_openadd": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н&<1>\"; О.Description = \"Опис\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); О.Добавить(ФормаXML.Элемент, \"u:q\", \"Доп\", ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(\"http://www.w3.org/2001/XMLSchema\", \"string\"), \"зн\")); Результат = \"\" + О.Свойства().Количество() + ТипЗнч(О.Получить(\"Доп\")) + О.Доп; ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "6Строказн<Patch xmlns=\"http://www.v8.1c.ru/ssl/patch\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<Name>Н&amp;&lt;1&gt;</Name>¶\t<Description>Опис</Description>¶\t<UUID>11111111-2222-3333-4444-555555555555</UUID>¶\t<ModifiedMetadata/>¶\t<AppliedFor>¶\t\t<ConfigurationName>УНФ</ConfigurationName>¶\t\t<Versions>3.0</Versions>¶\t</AppliedFor>¶\t<Доп xmlns=\"u:q\">зн</Доп>¶</Patch>"
+  },
+  "95_list": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н&<1>\"; О.Description = \"Опис\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); С = О.AppliedFor; Результат = \"\" + С.Количество() + С[0].Versions + С.Получить(0).Versions + ТипЗнч(С.Владелец()) + ТипЗнч(С.ВладеющееСвойство) + \"|\"; К2 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); С.Вставить(0, К2); Результат = Результат + С.Индекс(К2) + С.Индекс(К) + С.Количество(); С.Удалить(0); Результат = Результат + С.Количество(); С.Очистить(); Результат = Результат + С.Количество() + О.Установлено(\"AppliedFor\"); Для Каждого Х Из С Цикл КонецЦикла;",
+   "want": "ОШИБКА: Метод объекта не обнаружен (Владелец)"
+  },
+  "95_list_bad": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.AppliedFor.Добавить(\"стр\");",
+   "want": "ОШИБКА: Несоответствие типов XDTO:¶Тип '{http://www.v8.1c.ru/ssl/patch}SupportedConfiguration' не найден¶Значение не может быть установлено свойству, имеющему объектный тип"
+  },
+  "95_list_bad2": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О2 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.AppliedFor.Добавить(О2);",
+   "want": "ОШИБКА: Несоответствие типов XDTO:¶Тип '{http://www.v8.1c.ru/ssl/patch}Patch' не соответствует типу '{http://www.v8.1c.ru/ssl/patch}SupportedConfiguration'¶Тип свойства не соответствует типу значения"
+  },
+  "95_list_set": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.AppliedFor = 1;",
+   "want": "ОШИБКА: Поле объекта недоступно для записи (AppliedFor)"
+  },
+  "95_list_oob": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); Результат = О.AppliedFor[0];",
+   "want": "ОШИБКА: Индекс находится за границами массива"
+  },
+  "95_getlist": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н&<1>\"; О.Description = \"Опис\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); Результат = \"\" + ТипЗнч(О.ПолучитьСписок(\"AppliedFor\")) + О.ПолучитьСписок(\"AppliedFor\").Количество() + \"|\" + О.ПолучитьСписок(\"Name\").Количество();",
+   "want": "ОШИБКА: Несоответствие свойства и элемента данных XDTO:¶Свойство: 'Name'¶Свойство не является списковым"
+  },
+  "95_getx": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н&<1>\"; О.Description = \"Опис\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); Результат = \"\" + ТипЗнч(О.ПолучитьXDTO(\"Name\")) + \"|\" + О.ПолучитьXDTO(\"Name\").Значение + \"|\" + О.ПолучитьXDTO(\"Name\").ЛексическоеЗначение + \"|\" + О.ПолучитьXDTO(\"Name\").Тип() + \"|\" + О.Получить(\"AppliedFor[0]/Versions\") + \"|\" + О.Получить(\"AppliedFor.0/Versions\");",
+   "want": "ОШИБКА: Индекс выходит за границы диапазона"
+  },
+  "95_same_owner": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н&<1>\"; О.Description = \"Опис\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); Б = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); Б.AppliedFor.Добавить(К); Результат = \"\" + О.AppliedFor.Количество() + Б.AppliedFor.Количество() + (К.Владелец() = Б) + ТипЗнч(К.Владелец());",
+   "want": "01ДаОбъект XDTO"
+  },
+  "95_enum1": {
+   "code": "Г = \"urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0\"; Т = ФабрикаXDTO.Тип(Г, \"SNILSType\"); Результат = \"\" + ТипЗнч(Т) + \"|\" + Т + \"|\" + Т.Имя + \"|\" + Т.БазовыйТип + \"|\" + ТипЗнч(Т.Фасеты) + Т.Фасеты.Количество() + \"|\"; Для Каждого Ф Из Т.Фасеты Цикл Результат = Результат + Ф.Вид + \"=\" + Ф.Значение + \";\"; КонецЦикла;",
+   "want": "Тип значения XDTO|{urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0}SNILSType|SNILSType|{http://www.w3.org/2001/XMLSchema}string|Коллекция фасетов XDTO1|Образец=[0-9]{3}[-][0-9]{3}[-][0-9]{3} [0-9]{2};"
+  },
+  "95_enum2": {
+   "code": "З = \"urn://x-artefacts-mcx-gov-ru/fgiz-zerno/api/common/1.0.7\"; Т = ФабрикаXDTO.Тип(З, \"KindDocumentType\"); Результат = \"\" + Т.Фасеты.Количество() + Т.Фасеты.Перечисления.Количество(); Для Каждого Ф Из Т.Фасеты.Перечисления Цикл Результат = Результат + Ф.Значение + \";\"; КонецЦикла;",
+   "want": "22PAPER;ELECTRONIC;"
+  },
+  "95_val": {
+   "code": "Г = \"urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0\"; З1 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Г, \"string-50\"), \"абв\"); Результат = \"\" + ТипЗнч(З1) + \"|\" + З1 + \"|\" + З1.Значение + \"|\" + З1.ЛексическоеЗначение + \"|\" + З1.Тип();",
+   "want": "Значение XDTO|ЗначениеXDTO|абв|абв|{urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0}string-50"
+  },
+  "95_val_long": {
+   "code": "Г = \"urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0\"; З1 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Г, \"stringNN-20\"), \"123456789012345678901\");",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Значение: '123456789012345678901' не соответствует простому типу: {urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0}stringNN-20¶Несоответствие фасету MaxLength = '20'"
+  },
+  "95_val_patt": {
+   "code": "Г = \"urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0\"; З1 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Г, \"SNILSType\"), \"12\");",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Значение: '12' не соответствует простому типу: {urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0}SNILSType¶Значение не соответствует образцу"
+  },
+  "95_val_enum": {
+   "code": "З = \"urn://x-artefacts-mcx-gov-ru/fgiz-zerno/api/common/1.0.7\"; З1 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(З, \"KindDocumentType\"), \"нет\");",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Значение: 'нет' не соответствует простому типу: {urn://x-artefacts-mcx-gov-ru/fgiz-zerno/api/common/1.0.7}KindDocumentType¶Значение не соответствует значениям фасета перечисления"
+  },
+  "95_prop_long": {
+   "code": "Г = \"urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Г, \"SignRequestType\")); О.OID = \"123456789012345678901\";",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Значение: '123456789012345678901' не соответствует простому типу: {urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0}stringNN-20¶Несоответствие фасету MaxLength = '20'"
+  },
+  "95_prop_patt": {
+   "code": "Г = \"urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Г, \"SignRequestType\")); О.Snils = \"12\";",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Значение: '12' не соответствует простому типу: {urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0}SNILSType¶Значение не соответствует образцу"
+  },
+  "95_byte1": {
+   "code": "Г = \"urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Г, \"ErrorType\")); О.ErrorCode = 300;",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Значение: '300' не соответствует простому типу: {http://www.w3.org/2001/XMLSchema}byte¶Несоответствие фасету MaxInclusive = '127'"
+  },
+  "95_seq": {
+   "code": "Г = \"urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Г, \"SignRequestType\")); О.SignExpiration = \"2\"; О.Description = \"о\"; А = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Г, \"AttributeType\")); А.AttributeName = \"и\"; А.AttributeValue = \"з\"; О.Attribute.Добавить(А); О.OID = \"1\"; Результат = \"\" + ТипЗнч(О.Последовательность()) + О.Последовательность().Количество() + \"|\"; ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "Последовательность XDTO4|<SignRequestType xmlns=\"urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<SignExpiration>2</SignExpiration>¶\t<Description>о</Description>¶\t<Attribute>¶\t\t<AttributeName>и</AttributeName>¶\t\t<AttributeValue>з</AttributeValue>¶\t</Attribute>¶\t<OID>1</OID>¶</SignRequestType>"
+  },
+  "95_qual": {
+   "code": "З = \"urn://x-artefacts-mcx-gov-ru/fgiz-zerno/api/common/1.0.7\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(З, \"TransportInfoType\")); О.numberTransport = \"а1\"; О.TransportCode = \"10\"; ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "<TransportInfoType xmlns=\"urn://x-artefacts-mcx-gov-ru/fgiz-zerno/api/common/1.0.7\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" numberTransport=\"а1\">¶\t<TransportCode>10</TransportCode>¶</TransportInfoType>"
+  },
+  "95_derived": {
+   "code": "З = \"urn://x-artefacts-mcx-gov-ru/fgiz-zerno/api/common/1.0.7\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(З, \"DocOtherNumberDateType\")); О.number = \"1\"; О.date = Дата(2026,1,2); О.KindDoc = \"к\"; Результат = \"\" + О.Тип().БазовыйТип + О.Свойства().Количество(); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "{urn://x-artefacts-mcx-gov-ru/fgiz-zerno/api/common/1.0.7}DocNumberDateType3<DocOtherNumberDateType xmlns=\"urn://x-artefacts-mcx-gov-ru/fgiz-zerno/api/common/1.0.7\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" number=\"1\" date=\"2026-01-02\">¶\t<KindDoc>к</KindDoc>¶</DocOtherNumberDateType>"
+  },
+  "95_anon": {
+   "code": "Э = \"http://fsrar.ru/WEGAIS/ReplyAP_v3\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Э, \"ReplyAP_v3\")); Т = О.Свойства().Получить(\"Products\").Тип; Результат = \"\" + Т + \"|\" + Т.Имя + \"|\" + Т.URIПространстваИмен + \"|\"; О.Products = ФабрикаXDTO.Создать(Т); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "||http://fsrar.ru/WEGAIS/ReplyAP_v3|<ReplyAP_v3 xmlns=\"http://fsrar.ru/WEGAIS/ReplyAP_v3\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<Products/>¶</ReplyAP_v3>"
+  },
+  "95_pkgs": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; К = ФабрикаXDTO.Пакеты.Получить(П); Результат = \"\" + ТипЗнч(ФабрикаXDTO.Пакеты) + \"|\" + ТипЗнч(К) + \"|\" + К + \"|\" + К.URIПространстваИмен + \"|\" + К.Количество() + \"|\" + К.КорневыеСвойства.Количество() + \"|\" + К.Зависимости.Количество() + \"|\" + К[0].Имя + К.Получить(\"Patch\").Имя + \"|\" + ТипЗнч(ФабрикаXDTO.Пакеты.Получить(\"нет\"));",
+   "want": "Коллекция пакетов XDTO|Пакет XDTO|ПакетXDTO|http://www.v8.1c.ru/ssl/patch|2|0|2|PatchPatch|Не определено"
+  },
+  "95_roots": {
+   "code": "Г = \"urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0\"; Для Каждого С Из ФабрикаXDTO.Пакеты.Получить(Г).КорневыеСвойства Цикл Результат = Результат + С.Имя + \"/\" + С.Тип + \";\"; КонецЦикла; Т = ФабрикаXDTO.Пакеты.Получить(Г).КорневыеСвойства.Получить(\"SignRequest\").Тип; Результат = Результат + Т.Имя;",
+   "want": "SignRequest/{urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0}SignRequestType;SignResponse/{urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0}SignResponseType;SignRequestType"
+  },
+  "95_root_write": {
+   "code": "Г = \"urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Г, \"SignRejectType\")); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Г, \"DocumentType\")); О.MimeType = \"m\"; ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "<SignRejectType xmlns=\"urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"/><DocumentType xmlns=\"urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<MimeType>m</MimeType>¶</DocumentType>"
+  },
+  "95_rd": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; ЧХ = Новый ЧтениеXML; ЧХ.УстановитьСтроку(\"<Patch xmlns=\"\"http://www.v8.1c.ru/ssl/patch\"\"><Name>Н</Name><Description>О &amp; 1</Description><UUID>11111111-2222-3333-4444-555555555555</UUID><ModifiedMetadata/><AppliedFor><ConfigurationName>К</ConfigurationName><Versions>1</Versions></AppliedFor><AppliedFor><ConfigurationName>К2</ConfigurationName><Versions>2</Versions></AppliedFor></Patch>\"); О = ФабрикаXDTO.ПрочитатьXML(ЧХ, ФабрикаXDTO.Тип(П, \"Patch\")); Результат = \"\" + О.Name + \"|\" + О.Description + \"|\" + ТипЗнч(О.UUID) + \"|\" + ТипЗнч(О.ModifiedMetadata) + \"|\" + О.AppliedFor.Количество() + О.AppliedFor[1].ConfigurationName + \"|\" + О.Тип() + \"|\" + ЧХ.ТипУзла;",
+   "want": "Н|О & 1|Уникальный идентификатор|Строка|2К2|{http://www.v8.1c.ru/ssl/patch}Patch|Ничего"
+  },
+  "95_rd_auto": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; ЧХ = Новый ЧтениеXML; ЧХ.УстановитьСтроку(\"<Patch xmlns=\"\"http://www.v8.1c.ru/ssl/patch\"\"><Name>Н</Name></Patch>\"); О = ФабрикаXDTO.ПрочитатьXML(ЧХ); Результат = \"\" + О.Name + \"|\" + О.Тип();",
+   "want": "Н|{http://www.w3.org/2001/XMLSchema}anyType"
+  },
+  "95_rd_miss": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; ЧХ = Новый ЧтениеXML; ЧХ.УстановитьСтроку(\"<Patch xmlns=\"\"http://www.v8.1c.ru/ssl/patch\"\"><Name>Н</Name></Patch>\"); О = ФабрикаXDTO.ПрочитатьXML(ЧХ, ФабрикаXDTO.Тип(П, \"Patch\")); Результат = \"\" + О.Name + ТипЗнч(О.Description);",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Структура объекта не соответствует типу: {http://www.v8.1c.ru/ssl/patch}Patch¶Проверка свойства 'Description':¶\tформа: Элемент¶\tимя: {http://www.v8.1c.ru/ssl/patch}Description¶\tтип: {http://www.w3.org/2001/XMLSchema}string¶Отсутствует обязательное свойство"
+  },
+  "95_rd_unknown": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; ЧХ = Новый ЧтениеXML; ЧХ.УстановитьСтроку(\"<SupportedConfiguration xmlns=\"\"http://www.v8.1c.ru/ssl/patch\"\"><ConfigurationName>1</ConfigurationName><Нет>2</Нет></SupportedConfiguration>\"); О = ФабрикаXDTO.ПрочитатьXML(ЧХ, ФабрикаXDTO.Тип(П, \"SupportedConfiguration\"));",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Структура объекта не соответствует типу: {http://www.v8.1c.ru/ssl/patch}SupportedConfiguration¶"
+  },
+  "95_rd_rate": {
+   "code": "Р = \"http://www.1c.ru/SaaS/SuppliedData/CurrencyRates\"; ЧХ = Новый ЧтениеXML; ЧХ.УстановитьСтроку(\"<Rate xmlns=\"\"http://www.1c.ru/SaaS/SuppliedData/CurrencyRates\"\" Code=\"\"840\"\" Date=\"\"2026-01-02\"\" Factor=\"\"1\"\" Rate=\"\"80.5\"\"/>\"); О = ФабрикаXDTO.ПрочитатьXML(ЧХ, ФабрикаXDTO.Тип(Р, \"Rate\")); Результат = \"\" + О.Code + \"|\" + О.Date + \"|\" + О.Factor + \"|\" + О.Rate;",
+   "want": "840|02.01.2026 0:00:00|1|80,5"
+  },
+  "95_rd_badv": {
+   "code": "Р = \"http://www.1c.ru/SaaS/SuppliedData/CurrencyRates\"; ЧХ = Новый ЧтениеXML; ЧХ.УстановитьСтроку(\"<Rate xmlns=\"\"http://www.1c.ru/SaaS/SuppliedData/CurrencyRates\"\" Code=\"\"840\"\" Date=\"\"2026-01-02\"\" Factor=\"\"1x\"\" Rate=\"\"80.5\"\"/>\"); О = ФабрикаXDTO.ПрочитатьXML(ЧХ, ФабрикаXDTO.Тип(Р, \"Rate\")); Результат = \"\" + О.Factor;",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Значение: '1x' не соответствует простому типу: {http://www.w3.org/2001/XMLSchema}integer"
+  },
+  "95_rd_open": {
+   "code": "ЧХ = Новый ЧтениеXML; ЧХ.УстановитьСтроку(\"<a xmlns=\"\"u:q\"\" x=\"\"1\"\"><b>2</b><b>3</b><c><d>4</d></c></a>\"); О = ФабрикаXDTO.ПрочитатьXML(ЧХ); Результат = \"\" + О.Тип() + \"|\" + О.x + \"|\" + ТипЗнч(О.b) + \"|\" + О.b.Количество() + \"|\" + О.b[1] + \"|\" + О.c.d + \"|\" + О.Свойства().Количество();",
+   "want": "{http://www.w3.org/2001/XMLSchema}anyType|1|Список XDTO|2|3|4|3"
+  },
+  "95_rd_nil": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; ЧХ = Новый ЧтениеXML; ЧХ.УстановитьСтроку(\"<Patch xmlns=\"\"http://www.v8.1c.ru/ssl/patch\"\" xmlns:xsi=\"\"http://www.w3.org/2001/XMLSchema-instance\"\"><Name xsi:nil=\"\"true\"\"/></Patch>\"); О = ФабрикаXDTO.ПрочитатьXML(ЧХ, ФабрикаXDTO.Тип(П, \"Patch\")); Результат = \"\" + ТипЗнч(О.Name) + О.Установлено(\"Name\");",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Структура объекта не соответствует типу: {http://www.v8.1c.ru/ssl/patch}Patch¶Проверка свойства 'Description':¶\tформа: Элемент¶\tимя: {http://www.v8.1c.ru/ssl/patch}Description¶\tтип: {http://www.w3.org/2001/XMLSchema}string¶Отсутствует обязательное свойство"
+  },
+  "95_copy": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н&<1>\"; О.Description = \"Опис\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); К2 = ФабрикаXDTO.Создать(О.Тип()); ЗаполнитьЗначенияСвойств(К2, О, \"Name,Description\"); Результат = К2.Name + К2.Description;",
+   "want": "Н&<1>Опис"
+  },
+  "95_eq": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; Результат = \"\" + (ФабрикаXDTO.Тип(П, \"Patch\") = ФабрикаXDTO.Тип(П, \"Patch\")) + (ФабрикаXDTO.Тип(П, \"Patch\").Свойства.Получить(\"AppliedFor\").Тип = ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")) + ФабрикаXDTO.Тип(П, \"Patch\").Свойства.Получить(0).Имя;",
+   "want": "ДаДаName"
+  },
+  "95_xs": {
+   "code": "Т = ФабрикаXDTO.Тип(\"http://www.w3.org/2001/XMLSchema\", \"date\"); З1 = ФабрикаXDTO.Создать(Т, Дата(2026,1,2,3,4,5)); Результат = \"\" + Т + \"|\" + З1.ЛексическоеЗначение + \"|\" + З1.Значение; ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, З1); Результат = Результат + ЗХ.Закрыть();ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, \"стр\"); Результат = Результат + ЗХ.Закрыть();ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, 5, \"ч\"); Результат = Результат + ЗХ.Закрыть();ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, Истина, \"б\", \"u:z\"); Результат = Результат + ЗХ.Закрыть();",
+   "want": "ОШИБКА: Несоответствие типов (параметр номер '2')"
+  },
+  "95_xsid": {
+   "code": "Т = ФабрикаXDTO.Тип(Новый РасширенноеИмяXML(\"http://www.v8.1c.ru/ssl/patch\", \"Patch\")); Результат = Т.Имя;",
+   "want": "Patch"
+  },
+  "95_isowner": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; Т = ФабрикаXDTO.Тип(П, \"Patch\"); Результат = \"\" + Т.ЭтоПотомок(Т.БазовыйТип) + Т.ЭтоПотомок(Т);",
+   "want": "НетДа"
+  },
+  "96_abs1": {
+   "code": "М = \"http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(М, \"PermissionsOwnerBase\")); Результат = \"\" + О;",
+   "want": "ОШИБКА: Ошибка создания объекта:¶Попытка создания объекта абстрактного типа '{http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1}PermissionsOwnerBase'"
+  },
+  "96_sub1": {
+   "code": "М = \"http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(М, \"PermissionsRequest\")); О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ReplaceOwnerPermissions = Истина; В1 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(М, \"PermissionsOwnerApplicationObject\")); В1.Type = \"т\"; В1.UUID = О.UUID; В1.Description = \"д\"; О.Owner = В1; Результат = \"\" + О.Owner.Тип() + \"|\"; ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "{http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1}PermissionsOwnerApplicationObject|<PermissionsRequest xmlns=\"http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<UUID>11111111-2222-3333-4444-555555555555</UUID>¶\t<Owner xsi:type=\"PermissionsOwnerApplicationObject\">¶\t\t<Type>т</Type>¶\t\t<UUID>11111111-2222-3333-4444-555555555555</UUID>¶\t\t<Description>д</Description>¶\t</Owner>¶\t<ReplaceOwnerPermissions>true</ReplaceOwnerPermissions>¶</PermissionsRequest>"
+  },
+  "96_sub2": {
+   "code": "М = \"http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(М, \"PermissionsRequest\")); О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ReplaceOwnerPermissions = Истина; В1 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(М, \"PermissionsOwnerApplicationObject\")); В1.Type = \"т\"; В1.UUID = О.UUID; В1.Description = \"д\"; О.Owner = В1; О.Module = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(М, \"PermissionModuleApplication\")); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "<PermissionsRequest xmlns=\"http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<UUID>11111111-2222-3333-4444-555555555555</UUID>¶\t<Module xsi:type=\"PermissionModuleApplication\"/>¶\t<Owner xsi:type=\"PermissionsOwnerApplicationObject\">¶\t\t<Type>т</Type>¶\t\t<UUID>11111111-2222-3333-4444-555555555555</UUID>¶\t\t<Description>д</Description>¶\t</Owner>¶\t<ReplaceOwnerPermissions>true</ReplaceOwnerPermissions>¶</PermissionsRequest>"
+  },
+  "96_sub3": {
+   "code": "М = \"http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(М, \"PermissionsRequest\")); О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ReplaceOwnerPermissions = Истина; В1 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(М, \"PermissionsOwnerApplicationObject\")); В1.Type = \"т\"; В1.UUID = О.UUID; В1.Description = \"д\"; О.Owner = В1; О.Module = \"строка\"; Результат = \"\" + ТипЗнч(О.Module) + \"|\"; ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "Строка|<PermissionsRequest xmlns=\"http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<UUID>11111111-2222-3333-4444-555555555555</UUID>¶\t<Module xsi:type=\"xs:string\">строка</Module>¶\t<Owner xsi:type=\"PermissionsOwnerApplicationObject\">¶\t\t<Type>т</Type>¶\t\t<UUID>11111111-2222-3333-4444-555555555555</UUID>¶\t\t<Description>д</Description>¶\t</Owner>¶\t<ReplaceOwnerPermissions>true</ReplaceOwnerPermissions>¶</PermissionsRequest>"
+  },
+  "96_sub4": {
+   "code": "М = \"http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(М, \"PermissionsRequest\")); О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ReplaceOwnerPermissions = Истина; В1 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(М, \"PermissionsOwnerApplicationObject\")); В1.Type = \"т\"; В1.UUID = О.UUID; В1.Description = \"д\"; О.Owner = В1; О.Module = 5; ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();О.Module = Дата(2026,1,2); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();О.Module = Истина; ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "<PermissionsRequest xmlns=\"http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<UUID>11111111-2222-3333-4444-555555555555</UUID>¶\t<Module xsi:type=\"xs:decimal\">5</Module>¶\t<Owner xsi:type=\"PermissionsOwnerApplicationObject\">¶\t\t<Type>т</Type>¶\t\t<UUID>11111111-2222-3333-4444-555555555555</UUID>¶\t\t<Description>д</Description>¶\t</Owner>¶\t<ReplaceOwnerPermissions>true</ReplaceOwnerPermissions>¶</PermissionsRequest><PermissionsRequest xmlns=\"http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<UUID>11111111-2222-3333-4444-555555555555</UUID>¶\t<Module xsi:type=\"xs:dateTime\">2026-01-02T00:00:00</Module>¶\t<Owner xsi:type=\"PermissionsOwnerApplicationObject\">¶\t\t<Type>т</Type>¶\t\t<UUID>11111111-2222-3333-4444-555555555555</UUID>¶\t\t<Description>д</Description>¶\t</Owner>¶\t<ReplaceOwnerPermissions>true</ReplaceOwnerPermissions>¶</PermissionsRequest><PermissionsRequest xmlns=\"http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<UUID>11111111-2222-3333-4444-555555555555</UUID>¶\t<Module xsi:type=\"xs:boolean\">true</Module>¶\t<Owner xsi:type=\"PermissionsOwnerApplicationObject\">¶\t\t<Type>т</Type>¶\t\t<UUID>11111111-2222-3333-4444-555555555555</UUID>¶\t\t<Description>д</Description>¶\t</Owner>¶\t<ReplaceOwnerPermissions>true</ReplaceOwnerPermissions>¶</PermissionsRequest>"
+  },
+  "96_subbad": {
+   "code": "М = \"http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(М, \"PermissionsRequest\")); О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ReplaceOwnerPermissions = Истина; В1 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(М, \"PermissionsOwnerApplicationObject\")); В1.Type = \"т\"; В1.UUID = О.UUID; В1.Description = \"д\"; О.Owner = В1; О.Owner = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(М, \"PermissionsList\"));",
+   "want": "ОШИБКА: Несоответствие типов XDTO:¶Тип '{http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1}PermissionsList' не соответствует типу '{http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1}PermissionsOwnerBase'¶Тип свойства не соответствует типу значения"
+  },
+  "96_subrd": {
+   "code": "М = \"http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1\"; ЧХ = Новый ЧтениеXML; ЧХ.УстановитьСтроку(\"<PermissionsRequest xmlns=\"\"http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1\"\" xmlns:xsi=\"\"http://www.w3.org/2001/XMLSchema-instance\"\" xmlns:xs=\"\"http://www.w3.org/2001/XMLSchema\"\"><UUID>11111111-2222-3333-4444-555555555555</UUID><Module xsi:type=\"\"xs:decimal\"\">5</Module><Owner xsi:type=\"\"PermissionsOwnerExternalModule\"\"><Type>ApplicationExtension</Type><UUID>11111111-2222-3333-4444-555555555555</UUID></Owner><ReplaceOwnerPermissions>true</ReplaceOwnerPermissions></PermissionsRequest>\"); О = ФабрикаXDTO.ПрочитатьXML(ЧХ, ФабрикаXDTO.Тип(М, \"PermissionsRequest\")); Результат = \"\" + О.Owner.Тип() + \"|\" + О.Owner.Type + \"|\" + ТипЗнч(О.Module) + О.Module + \"|\" + О.ReplaceOwnerPermissions;",
+   "want": "{http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1}PermissionsOwnerExternalModule|ApplicationExtension|Число5|Да"
+  },
+  "96_def1": {
+   "code": "Ф_ = \"http://www.dlese.org/Metadata/opml\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Ф_, \"outlineWithTypeType\")); Результат = \"\" + ТипЗнч(О.isComment) + О.isComment + О.Установлено(\"isComment\") + \"|\" + О.type + О.Установлено(\"type\") + \"|\"; О.text = \"т\"; ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();О.isComment = Ложь; О.type = \"rss\"; В1 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Ф_, \"outlineWithTypeType\")); В1.text = \"в\"; О.outline.Добавить(В1); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "БулевоНетНет|textНет|<outlineWithTypeType xmlns=\"http://www.dlese.org/Metadata/opml\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" text=\"т\"/><outlineWithTypeType xmlns=\"http://www.dlese.org/Metadata/opml\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" text=\"т\" isComment=\"false\" type=\"rss\">¶\t<outline text=\"в\"/>¶</outlineWithTypeType>"
+  },
+  "96_mixed": {
+   "code": "Ф_ = \"http://www.dlese.org/Metadata/opml\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Ф_, \"outlineWithTypeType\")); О.text = \"т\"; О.Последовательность().Добавить(\"привет\"); В1 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Ф_, \"outlineWithTypeType\")); В1.text = \"в\"; О.outline.Добавить(В1); О.Последовательность().Добавить(\"мир\"); Результат = \"\" + О.Последовательность().Количество() + О.Последовательность().ПолучитьТекст(0) + \"|\"; ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "3привет|<outlineWithTypeType xmlns=\"http://www.dlese.org/Metadata/opml\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" text=\"т\">привет¶\t<outline text=\"в\"/>мир</outlineWithTypeType>"
+  },
+  "96_union": {
+   "code": "Ф_ = \"http://www.dlese.org/Metadata/opml\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Ф_, \"outlineWithTypeType\")); О.language = \"unknown\"; Результат = \"\" + О.language; О.type = \"любое\"; Результат = Результат + О.type;",
+   "want": "unknownлюбое"
+  },
+  "96_enumd": {
+   "code": "Ф_ = \"http://www.dlese.org/Metadata/opml\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Ф_, \"opmlType\")); О.version = 2; Результат = О.version;",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Значение: '2' не соответствует простому типу: {http://www.dlese.org/Metadata/opml}versionType¶Значение не соответствует значениям фасета перечисления"
+  },
+  "96_lst": {
+   "code": "Е = \"http://schemas.xmlsoap.org/soap/envelope/\"; Т = ФабрикаXDTO.Тип(Е, \"encodingStyle\"); Результат = \"\" + ТипЗнч(Т) + Т.БазовыйТип + \"|\" + Т.ТипЭлемента + \"|\" + Т.Вид; З1 = ФабрикаXDTO.Создать(Т, \"u:a u:b\"); Результат = Результат + \"|\" + З1.Значение;",
+   "want": "ОШИБКА: Поле объекта не обнаружено (ТипЭлемента)"
+  },
+  "96_ref1": {
+   "code": "Е = \"http://schemas.xmlsoap.org/soap/envelope/\"; Для Каждого С Из ФабрикаXDTO.Тип(Е, \"Envelope\").Свойства Цикл Результат = Результат + С.Имя + \"/\" + С.Тип + \"/\" + С.НижняяГраница + \"/\" + С.URIПространстваИмен + \";\"; КонецЦикла; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Е, \"Envelope\")); В1 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Е, \"Body\")); О.Body = В1; ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "Header/{http://schemas.xmlsoap.org/soap/envelope/}Header/0/http://schemas.xmlsoap.org/soap/envelope/;Body/{http://schemas.xmlsoap.org/soap/envelope/}Body/1/http://schemas.xmlsoap.org/soap/envelope/;<Envelope xmlns=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<Body/>¶</Envelope>"
+  },
+  "96_unq": {
+   "code": "Е = \"http://schemas.xmlsoap.org/soap/envelope/\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Е, \"Fault\")); О.faultstring = \"с\"; ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Е, \"Envelope\")); Результат = Результат + ТипЗнч(О.Header);",
+   "want": "<Fault xmlns=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<faultstring xmlns=\"\">с</faultstring>¶</Fault>Не определено"
+  },
+  "96_hdr": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Х_, \"Header\")); О.Format = \"ф\"; О.CreationDate = Дата(2026,1,2,3,4,5); О.AvailableVersion.Добавить(\"1\"); О.AvailableVersion.Добавить(\"2\"); О.AvailableObjectTypes = Неопределено; Результат = \"\" + ТипЗнч(О.AvailableVersion[0]) + ТипЗнч(О.AvailableVersion.ПолучитьXDTO(0)) + О.AvailableVersion.Количество() + \"|\"; ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "СтрокаЗначение XDTO2|<Header xmlns=\"http://www.1c.ru/SSL/Exchange/Message\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<Format>ф</Format>¶\t<CreationDate>2026-01-02T03:04:05</CreationDate>¶\t<AvailableVersion>1</AvailableVersion>¶\t<AvailableVersion>2</AvailableVersion>¶\t<AvailableObjectTypes xsi:nil=\"true\"/>¶</Header>"
+  },
+  "96_hdrj": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Х_, \"Header\")); О.Format = \"ф\"; О.CreationDate = Дата(2026,1,2,3,4,5); О.AvailableVersion.Добавить(\"1\"); О.AvailableVersion.Добавить(\"2\"); ЗЖ = Новый ЗаписьJSON; ЗЖ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьJSON(ЗЖ, О); Результат = Результат + ЗЖ.Закрыть();ЗЖ = Новый ЗаписьJSON; ЗЖ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьJSON(ЗЖ, О, НазначениеТипаXML.Явное); Результат = Результат + ЗЖ.Закрыть();",
+   "want": "{§¶\"#value\": {§¶\"Format\": \"ф\",§¶\"CreationDate\": \"2026-01-02T03:04:05\",§¶\"AvailableVersion\": [§¶\"1\",§¶\"2\"§¶]§¶}§¶}{§¶\"#ns\": \"http://www.1c.ru/SSL/Exchange/Message\",§¶\"#type\": \"Header\",§¶\"#value\": {§¶\"Format\": \"ф\",§¶\"CreationDate\": \"2026-01-02T03:04:05\",§¶\"AvailableVersion\": [§¶\"1\",§¶\"2\"§¶]§¶}§¶}"
+  },
+  "96_pj": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); ЗЖ = Новый ЗаписьJSON; ЗЖ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьJSON(ЗЖ, О); Результат = Результат + ЗЖ.Закрыть();",
+   "want": "{§¶\"#value\": {§¶\"Name\": \"Н\",§¶\"Description\": \"О1\",§¶\"UUID\": \"11111111-2222-3333-4444-555555555555\",§¶\"ModifiedMetadata\": \"\",§¶\"AppliedFor\": [§¶{§¶\"ConfigurationName\": \"УНФ\",§¶\"Versions\": \"3.0\"§¶}§¶]§¶}§¶}"
+  },
+  "96_pj2": {
+   "code": "М = \"http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(М, \"PermissionsRequest\")); О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ReplaceOwnerPermissions = Истина; В1 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(М, \"PermissionsOwnerApplicationObject\")); В1.Type = \"т\"; В1.UUID = О.UUID; В1.Description = \"д\"; О.Owner = В1; ЗЖ = Новый ЗаписьJSON; ЗЖ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьJSON(ЗЖ, О); Результат = Результат + ЗЖ.Закрыть();",
+   "want": "{§¶\"#value\": {§¶\"UUID\": \"11111111-2222-3333-4444-555555555555\",§¶\"Owner\": {§¶\"#ns\": \"http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1\",§¶\"#type\": \"PermissionsOwnerApplicationObject\",§¶\"#value\": {§¶\"Type\": \"т\",§¶\"UUID\": \"11111111-2222-3333-4444-555555555555\",§¶\"Description\": \"д\"§¶}§¶},§¶\"ReplaceOwnerPermissions\": true§¶}§¶}"
+  },
+  "96_over": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Х_, \"CorrNode\")); О.Name = \"а\"; О.Code = \"к\"; О.Looping = \"истина\";",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Значение: 'истина' не соответствует простому типу: {http://www.w3.org/2001/XMLSchema}boolean"
+  },
+  "96_over2": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Х_, \"CorrNode\")); О.Looping = \"true\"; Результат = \"\" + ТипЗнч(О.Looping) + О.Looping; О.Looping = 1; Результат = Результат + О.Looping;",
+   "want": "БулевоДаДа"
+  },
+  "96_ord": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Х_, \"CorrNode\")); О.Looping = Истина; О.Code = \"к\"; О.Name = \"а\"; ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "<CorrNode xmlns=\"http://www.1c.ru/SSL/Exchange/Message\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<Name>а</Name>¶\t<Code>к</Code>¶\t<Looping>true</Looping>¶</CorrNode>"
+  },
+  "96_ordrd": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; ЧХ = Новый ЧтениеXML; ЧХ.УстановитьСтроку(\"<CorrNode xmlns=\"\"http://www.1c.ru/SSL/Exchange/Message\"\"><Code>к</Code><Name>а</Name></CorrNode>\"); О = ФабрикаXDTO.ПрочитатьXML(ЧХ, ФабрикаXDTO.Тип(Х_, \"CorrNode\")); Результат = О.Name;",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Структура объекта не соответствует типу: {http://www.1c.ru/SSL/Exchange/Message}CorrNode¶Проверка свойства 'Code':¶\tформа: Элемент¶\tимя: {http://www.1c.ru/SSL/Exchange/Message}Code¶\tтип: {http://www.w3.org/2001/XMLSchema}string¶Не установлено значение одного из следующих свойств: Name"
+  },
+  "96_duprd": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; ЧХ = Новый ЧтениеXML; ЧХ.УстановитьСтроку(\"<CorrNode xmlns=\"\"http://www.1c.ru/SSL/Exchange/Message\"\"><Name>а</Name><Name>б</Name><Code>к</Code></CorrNode>\"); О = ФабрикаXDTO.ПрочитатьXML(ЧХ, ФабрикаXDTO.Тип(Х_, \"CorrNode\")); Результат = О.Name;",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Структура объекта не соответствует типу: {http://www.1c.ru/SSL/Exchange/Message}CorrNode¶Проверка свойства 'Name':¶\tформа: Элемент¶\tимя: {http://www.1c.ru/SSL/Exchange/Message}Name¶\tтип: {http://www.w3.org/2001/XMLSchema}string¶Не установлено значение одного из следующих свойств: Code"
+  },
+  "96_nsrd": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; ЧХ = Новый ЧтениеXML; ЧХ.УстановитьСтроку(\"<CorrNode><Name>а</Name><Code>к</Code></CorrNode>\"); О = ФабрикаXDTO.ПрочитатьXML(ЧХ, ФабрикаXDTO.Тип(Х_, \"CorrNode\")); Результат = О.Name;",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Структура объекта не соответствует типу: {http://www.1c.ru/SSL/Exchange/Message}CorrNode¶"
+  },
+  "96_rootrd": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; ЧХ = Новый ЧтениеXML; ЧХ.УстановитьСтроку(\"<Другое xmlns=\"\"http://www.1c.ru/SSL/Exchange/Message\"\"><Name>а</Name><Code>к</Code></Другое>\"); О = ФабрикаXDTO.ПрочитатьXML(ЧХ, ФабрикаXDTO.Тип(Х_, \"CorrNode\")); Результат = О.Name;",
+   "want": "а"
+  },
+  "96_openrd": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; ЧХ = Новый ЧтениеXML; ЧХ.УстановитьСтроку(\"<Extension xmlns=\"\"http://www.1c.ru/SSL/Exchange/Message\"\"><Namespace>а</Namespace><BaseVersion>к</BaseVersion><More>5</More></Extension>\"); О = ФабрикаXDTO.ПрочитатьXML(ЧХ, ФабрикаXDTO.Тип(Х_, \"Extension\")); Результат = \"\" + О.Свойства().Количество() + О.More + ТипЗнч(О.More) + \"|\"; ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "35Строка|<Extension xmlns=\"http://www.1c.ru/SSL/Exchange/Message\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<Namespace>а</Namespace>¶\t<BaseVersion>к</BaseVersion>¶\t<More>5</More>¶</Extension>"
+  },
+  "96_attrrd": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; ЧХ = Новый ЧтениеXML; ЧХ.УстановитьСтроку(\"<CorrNode xmlns=\"\"http://www.1c.ru/SSL/Exchange/Message\"\" z=\"\"1\"\"><Name>а</Name><Code>к</Code></CorrNode>\"); О = ФабрикаXDTO.ПрочитатьXML(ЧХ, ФабрикаXDTO.Тип(Х_, \"CorrNode\")); Результат = О.Name;",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Структура объекта не соответствует типу: {http://www.1c.ru/SSL/Exchange/Message}CorrNode¶"
+  },
+  "96_org": {
+   "code": "Д_ = \"http://v8.1c.ru/edi/edi_stnd/EnterpriseData/1.10\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Д_, \"КлючевыеСвойстваОрганизация\")); О.Наименование = \"ООО\"; О.ИНН = \"123\"; О.ЮридическоеФизическоеЛицо = \"ЮридическоеЛицо\"; ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "<КлючевыеСвойстваОрганизация xmlns=\"http://v8.1c.ru/edi/edi_stnd/EnterpriseData/1.10\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<Наименование>ООО</Наименование>¶\t<ИНН>123</ИНН>¶\t<ЮридическоеФизическоеЛицо>ЮридическоеЛицо</ЮридическоеФизическоеЛицо>¶</КлючевыеСвойстваОрганизация>"
+  },
+  "96_orgv": {
+   "code": "Д_ = \"http://v8.1c.ru/edi/edi_stnd/EnterpriseData/1.10\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Д_, \"КлючевыеСвойстваОрганизация\")); О.Наименование = \"ООО\"; О.ИНН = \"123\"; О.ЮридическоеФизическоеЛицо = \"ЮридическоеЛицо\"; О.Проверить(); Результат = \"ок\";",
+   "want": "ок"
+  },
+  "96_orgs": {
+   "code": "Д_ = \"http://v8.1c.ru/edi/edi_stnd/EnterpriseData/1.10\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Д_, \"КлючевыеСвойстваОрганизация\")); О.Наименование = \"ООО\"; О.ИНН = \"123\"; О.ЮридическоеФизическоеЛицо = \"ЮридическоеЛицо\"; О.НаименованиеПолное = \"п\"; О.Сбросить(\"ИНН\"); О.Наименование = \"ООО2\"; Для Сч = 0 По О.Последовательность().Количество() - 1 Цикл Результат = Результат + О.Последовательность().ПолучитьСвойство(Сч).Имя + \"=\" + О.Последовательность().ПолучитьЗначение(Сч) + \";\"; КонецЦикла; ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "Наименование=ООО2;ЮридическоеФизическоеЛицо=ЮридическоеЛицо;НаименованиеПолное=п;<КлючевыеСвойстваОрганизация xmlns=\"http://v8.1c.ru/edi/edi_stnd/EnterpriseData/1.10\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<Наименование>ООО2</Наименование>¶\t<ЮридическоеФизическоеЛицо>ЮридическоеЛицо</ЮридическоеФизическоеЛицо>¶\t<НаименованиеПолное>п</НаименованиеПолное>¶</КлючевыеСвойстваОрганизация>"
+  },
+  "96_orginn": {
+   "code": "Д_ = \"http://v8.1c.ru/edi/edi_stnd/EnterpriseData/1.10\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Д_, \"КлючевыеСвойстваОрганизация\")); О.Наименование = \"ООО\"; О.ИНН = \"123\"; О.ЮридическоеФизическоеЛицо = \"ЮридическоеЛицо\"; О.ИНН = \"1234567890123\";",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Значение: '1234567890123' не соответствует простому типу: ¶Несоответствие фасету MaxLength = '12'"
+  },
+  "96_orgth": {
+   "code": "Д_ = \"http://v8.1c.ru/edi/edi_stnd/EnterpriseData/1.10\"; Т = ФабрикаXDTO.Тип(Д_, \"ТипСумма\"); З1 = ФабрикаXDTO.Создать(Т, 1.555);",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Значение: '1.555' не соответствует простому типу: {http://v8.1c.ru/edi/edi_stnd/EnterpriseData/1.10}ТипСумма¶Несоответствие фасету FractionDigits = '2'"
+  },
+  "96_orgth2": {
+   "code": "Д_ = \"http://v8.1c.ru/edi/edi_stnd/EnterpriseData/1.10\"; Т = ФабрикаXDTO.Тип(Д_, \"ТипСумма\"); З1 = ФабрикаXDTO.Создать(Т, 1.5); Результат = \"\" + З1.Значение + З1.ЛексическоеЗначение + \"|\" + Т.Фасеты.РазрядовВсего + \"|\"; Для Каждого Ф Из Т.Фасеты Цикл Результат = Результат + Ф.Вид + \"=\" + Ф.Значение + \";\"; КонецЦикла;",
+   "want": "ОШИБКА: Поле объекта не обнаружено (РазрядовВсего)"
+  },
+  "96_orgdig": {
+   "code": "Д_ = \"http://v8.1c.ru/edi/edi_stnd/EnterpriseData/1.10\"; Т = ФабрикаXDTO.Тип(Д_, \"ТипСумма\"); З1 = ФабрикаXDTO.Создать(Т, 12345678901234567.5);",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Значение: '12345678901234567.5' не соответствует простому типу: {http://v8.1c.ru/edi/edi_stnd/EnterpriseData/1.10}ТипСумма¶Несоответствие фасету TotalDigits = '15'"
+  },
+  "96_txt": {
+   "code": "Б_ = \"urn:1C.ru:ClientBankExchange\"; Т = ФабрикаXDTO.Тип(Б_, \"ПлатежныйДокумент\"); Т2 = Т.Свойства.Получить(\"ДатаСписано\").Тип; С = Т2.Свойства[1]; Результат = \"\" + С.Имя + \"|\" + С.ЛокальноеИмя + \"|\" + С.Форма + \"|\" + С.URIПространстваИмен + \"|\"; О = ФабрикаXDTO.Создать(Т); О.ДатаСписано = ФабрикаXDTO.Создать(Т2); О.ДатаСписано.ИдПлатежа = \"ид\"; О.ДатаСписано.__content = Дата(2026,1,2); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "ОШИБКА: Значение не является значением объектного типа (Тип)"
+  },
+  "96_list2": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); С = О.AppliedFor; Результат = \"\" + С.Количество() + С[0].Versions + С.Получить(0).Versions + \"|\"; К2 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); С.Вставить(0, К2); Результат = Результат + С.Индекс(К2) + С.Индекс(К) + С.Количество(); С.Удалить(0); Результат = Результат + С.Количество(); С.Установить(0, К2); Результат = Результат + С.Количество() + С.Индекс(К); С.Очистить(); Результат = Результат + С.Количество() + О.Установлено(\"AppliedFor\");",
+   "want": "ОШИБКА: Метод объекта не обнаружен (Индекс)"
+  },
+  "96_list3": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); Для Каждого Х Из О.AppliedFor Цикл Результат = Результат + Х.Versions; КонецЦикла; О.AppliedFor[0].Versions = \"4\"; Результат = Результат + О.AppliedFor[0].Versions + К.Versions;",
+   "want": "3.044"
+  },
+  "96_lval": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); Результат = О.AppliedFor.Владелец;",
+   "want": "ОбъектXDTO"
+  },
+  "96_dup": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); О.AppliedFor.Добавить(К); Результат = О.AppliedFor.Количество();",
+   "want": "2"
+  },
+  "96_getx1": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); Результат = \"\" + ТипЗнч(О.ПолучитьXDTO(\"Name\")) + \"|\" + О.ПолучитьXDTO(\"Name\").Значение + \"|\" + О.ПолучитьXDTO(\"Name\").ЛексическоеЗначение + \"|\" + О.ПолучитьXDTO(\"Name\").Тип();",
+   "want": "Значение XDTO|Н|Н|{http://www.w3.org/2001/XMLSchema}string"
+  },
+  "96_getx2": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); Результат = О.Получить(\"AppliedFor[1]/Versions\");",
+   "want": "3.0"
+  },
+  "96_getx3": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); Результат = О.Получить(\"AppliedFor.0/Versions\");",
+   "want": "3.0"
+  },
+  "96_getx4": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); Результат = \"\" + ТипЗнч(О.Получить(\"AppliedFor\")) + О.Получить(\"Name\") + О.Получить(О.Свойства()[0]) + О.Получить(1);",
+   "want": "ОШИБКА: Несоответствие свойства и элемента данных XDTO:¶Свойство: 'AppliedFor'¶Свойство является списковым"
+  },
+  "96_setx": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); О.Установить(\"Name\", \"н2\"); О.Установить(О.Свойства().Получить(\"Description\"), \"о2\"); Результат = О.Name + О.Description;",
+   "want": "н2о2"
+  },
+  "96_own2": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); Результат = \"\" + ТипЗнч(К.Владелец()) + (К.Владелец() = О) + \"|\" + ТипЗнч(К.ВладеющееСвойство()) + \"|\" + К.ВладеющееСвойство().Имя;",
+   "want": "Объект XDTOДа|Свойство XDTO|AppliedFor"
+  },
+  "96_selfadd": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Х_, \"Node\")); В1 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Х_, \"CorrNodes\")); О.CorrNodes = В1; О2 = В1.Владелец(); Результат = О2 = О; Г1 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Х_, \"Node\")); Г1.CorrNodes = В1; Результат = \"\" + Результат + ТипЗнч(О.CorrNodes) + О.Установлено(\"CorrNodes\") + (В1.Владелец() = Г1);",
+   "want": "ДаНе определеноНетДа"
+  },
+  "96_xs1": {
+   "code": "Т = ФабрикаXDTO.Тип(\"http://www.w3.org/2001/XMLSchema\", \"date\"); З1 = ФабрикаXDTO.Создать(Т, Дата(2026,1,2,3,4,5)); Результат = \"\" + Т + \"|\" + З1.ЛексическоеЗначение + \"|\" + З1.Значение + \"|\" + З1; ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, З1); Результат = Результат + ЗХ.Закрыть();",
+   "want": "{http://www.w3.org/2001/XMLSchema}date|2026-01-02|02.01.2026 0:00:00|ЗначениеXDTO<date xmlns=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">2026-01-02</date>"
+  },
+  "96_xs2": {
+   "code": "Т = ФабрикаXDTO.Тип(\"http://www.w3.org/2001/XMLSchema\", \"string\"); З1 = ФабрикаXDTO.Создать(Т, \"а<б\"); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, З1); Результат = Результат + ЗХ.Закрыть();ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, З1, \"ч\"); Результат = Результат + ЗХ.Закрыть();ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, З1, \"ч\", \"u:z\"); Результат = Результат + ЗХ.Закрыть();ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, З1, \"ч\", \"u:z\", НазначениеТипаXML.Явное); Результат = Результат + ЗХ.Закрыть();ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, З1, , , НазначениеТипаXML.Явное); Результат = Результат + ЗХ.Закрыть();",
+   "want": "ОШИБКА: Несоответствие типов (параметр номер '5')"
+  },
+  "96_xs3": {
+   "code": "Т = ФабрикаXDTO.Тип(\"http://www.w3.org/2001/XMLSchema\", \"dateTime\"); З1 = ФабрикаXDTO.Создать(Т, \"2026-01-02T03:04:05Z\"); Результат = \"\" + З1.Значение + \"|\" + З1.ЛексическоеЗначение;",
+   "want": "02.01.2026 8:04:05|2026-01-02T08:04:05"
+  },
+  "96_xs4": {
+   "code": "Т = ФабрикаXDTO.Тип(\"http://www.w3.org/2001/XMLSchema\", \"decimal\"); З1 = ФабрикаXDTO.Создать(Т, \"1,5\");",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Значение: '1,5' не соответствует простому типу: {http://www.w3.org/2001/XMLSchema}decimal"
+  },
+  "96_xs5": {
+   "code": "Т = ФабрикаXDTO.Тип(\"http://www.w3.org/2001/XMLSchema\", \"boolean\"); З1 = ФабрикаXDTO.Создать(Т, \"да\");",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Значение: 'да' не соответствует простому типу: {http://www.w3.org/2001/XMLSchema}boolean"
+  },
+  "96_xs6": {
+   "code": "Т = ФабрикаXDTO.Тип(\"http://www.w3.org/2001/XMLSchema\", \"int\"); З1 = ФабрикаXDTO.Создать(Т, 3000000000);",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Значение: '3000000000' не соответствует простому типу: {http://www.w3.org/2001/XMLSchema}int¶Несоответствие фасету MaxInclusive = '2147483647'"
+  },
+  "96_xs7": {
+   "code": "ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, \"а\"); Результат = Результат + ЗХ.Закрыть();",
+   "want": "ОШИБКА: Несоответствие типов (параметр номер '2')"
+  },
+  "96_xsn": {
+   "code": "Т = ФабрикаXDTO.Тип(\"http://www.w3.org/2001/XMLSchema\", \"string\"); З1 = ФабрикаXDTO.Создать(Т);",
+   "want": ""
+  },
+  "96_ex1": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О, \"корень\", \"u:x\", НазначениеТипаXML.Явное); Результат = Результат + ЗХ.Закрыть();",
+   "want": "ОШИБКА: Несоответствие типов (параметр номер '5')"
+  },
+  "96_ex2": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О, , , НазначениеТипаXML.Явное); Результат = Результат + ЗХ.Закрыть();",
+   "want": "ОШИБКА: Несоответствие типов (параметр номер '5')"
+  },
+  "96_ex3": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О, \"ф:корень\", \"u:x\"); Результат = Результат + ЗХ.Закрыть();",
+   "want": "ОШИБКА: Недопустимое имя XML"
+  },
+  "96_ex4": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О, \"корень\", \"\"); Результат = Результат + ЗХ.Закрыть();",
+   "want": "<корень xmlns=\"\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<Name xmlns=\"http://www.v8.1c.ru/ssl/patch\">Н</Name>¶\t<Description xmlns=\"http://www.v8.1c.ru/ssl/patch\">О1</Description>¶\t<UUID xmlns=\"http://www.v8.1c.ru/ssl/patch\">11111111-2222-3333-4444-555555555555</UUID>¶\t<ModifiedMetadata xmlns=\"http://www.v8.1c.ru/ssl/patch\"/>¶\t<AppliedFor xmlns=\"http://www.v8.1c.ru/ssl/patch\">¶\t\t<ConfigurationName>УНФ</ConfigurationName>¶\t\t<Versions>3.0</Versions>¶\t</AppliedFor>¶</корень>"
+  },
+  "96_ex5": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О, \"корень\", \"u:x\", , ФормаXML.Элемент); Результат = Результат + ЗХ.Закрыть();",
+   "want": "ОШИБКА: Несоответствие типов (параметр номер '6')"
+  },
+  "96_any": {
+   "code": "О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(\"http://www.w3.org/2001/XMLSchema\", \"anyType\")); О.Добавить(ФормаXML.Атрибут, \"\", \"а\", ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(\"http://www.w3.org/2001/XMLSchema\", \"string\"), \"1\")); О.Добавить(ФормаXML.Элемент, \"u:q\", \"б\", ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(\"http://www.w3.org/2001/XMLSchema\", \"decimal\"), 2)); О.Добавить(ФормаXML.Элемент, \"u:q\", \"б\", ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(\"http://www.w3.org/2001/XMLSchema\", \"string\"), \"3\")); Результат = \"\" + О.а + ТипЗнч(О.б) + \"|\"; ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О, \"к\"); Результат = Результат + ЗХ.Закрыть();",
+   "want": "1Список XDTO|<к xmlns=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" а=\"1\">¶\t<б xmlns=\"u:q\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">2</б>¶\t<б xmlns=\"u:q\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">3</б>¶</к>"
+  },
+  "96_rj": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; ЧЖ = Новый ЧтениеJSON; ЧЖ.УстановитьСтроку(\"{\"\"Name\"\":\"\"Н\"\",\"\"Description\"\":\"\"О\"\",\"\"UUID\"\":\"\"11111111-2222-3333-4444-555555555555\"\",\"\"ModifiedMetadata\"\":\"\"\"\",\"\"AppliedFor\"\":[{\"\"ConfigurationName\"\":\"\"К\"\",\"\"Versions\"\":\"\"1\"\"}]}\"); О = ФабрикаXDTO.ПрочитатьJSON(ЧЖ, ФабрикаXDTO.Тип(П, \"Patch\")); Результат = \"\" + О.Name + О.AppliedFor.Количество() + О.AppliedFor[0].Versions;",
+   "want": "Н11"
+  },
+  "96_wr_miss_in": {
+   "code": "М = \"http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(М, \"PermissionsRequestsList\")); О.Проверить();",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Структура объекта не соответствует типу: {http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1}PermissionsRequestsList¶Проверка свойства 'Request':¶\tформа: Элемент¶\tимя: {http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1}Request¶\tтип: {http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1}PermissionsRequest¶Отсутствует обязательное свойство"
+  },
+  "96_chk_in": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); К.Сбросить(\"Versions\"); О.Проверить();",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Структура объекта '/AppliedFor[1]' не соответствует типу: {http://www.v8.1c.ru/ssl/patch}SupportedConfiguration¶Проверка свойства 'Versions':¶\tформа: Элемент¶\tимя: {http://www.v8.1c.ru/ssl/patch}Versions¶\tтип: {http://www.w3.org/2001/XMLSchema}string¶Отсутствует обязательное свойство"
+  },
+  "96_eq2": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); Результат = \"\" + (О.AppliedFor = О.AppliedFor) + (О.AppliedFor[0] = К) + (О.Тип() = ФабрикаXDTO.Тип(П, \"Patch\"));",
+   "want": "ДаДаДа"
+  },
+  "96_props3": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); Для Каждого С Из О.Свойства() Цикл Результат = Результат + С.Имя + О.Установлено(С) + \";\"; КонецЦикла; Результат = Результат + О.Свойства()[0].Имя + ТипЗнч(О.Свойства()[0].ОбъектВладелец) + ТипЗнч(О.Свойства()[0].ТипВладелец);",
+   "want": "NameДа;DescriptionДа;UUIDДа;ModifiedMetadataДа;AppliedForДа;NameНе определеноТип объекта XDTO"
+  },
+  "97_e1": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О, , , , НазначениеТипаXML.Явное); Результат = Результат + ЗХ.Закрыть();",
+   "want": "<Patch xmlns=\"http://www.v8.1c.ru/ssl/patch\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:type=\"Patch\">¶\t<Name>Н</Name>¶\t<Description>О1</Description>¶\t<UUID>11111111-2222-3333-4444-555555555555</UUID>¶\t<ModifiedMetadata/>¶\t<AppliedFor>¶\t\t<ConfigurationName>УНФ</ConfigurationName>¶\t\t<Versions>3.0</Versions>¶\t</AppliedFor>¶</Patch>"
+  },
+  "97_e2": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О, \"корень\", \"u:x\", ФормаXML.Элемент, НазначениеТипаXML.Явное); Результат = Результат + ЗХ.Закрыть();",
+   "want": "<корень xmlns=\"u:x\" xmlns:d1p1=\"http://www.v8.1c.ru/ssl/patch\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:type=\"d1p1:Patch\">¶\t<d1p1:Name>Н</d1p1:Name>¶\t<d1p1:Description>О1</d1p1:Description>¶\t<d1p1:UUID>11111111-2222-3333-4444-555555555555</d1p1:UUID>¶\t<d1p1:ModifiedMetadata/>¶\t<d1p1:AppliedFor>¶\t\t<d1p1:ConfigurationName>УНФ</d1p1:ConfigurationName>¶\t\t<d1p1:Versions>3.0</d1p1:Versions>¶\t</d1p1:AppliedFor>¶</корень>"
+  },
+  "97_e3": {
+   "code": "З1 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(\"http://www.w3.org/2001/XMLSchema\", \"string\"), \"а<б\"); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, З1); Результат = Результат + ЗХ.Закрыть();ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, З1, \"ч\"); Результат = Результат + ЗХ.Закрыть();ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, З1, \"ч\", \"u:z\"); Результат = Результат + ЗХ.Закрыть();ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, З1, \"ч\", \"u:z\", , НазначениеТипаXML.Явное); Результат = Результат + ЗХ.Закрыть();ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, З1, , , , НазначениеТипаXML.Явное); Результат = Результат + ЗХ.Закрыть();",
+   "want": "<string xmlns=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">а&lt;б</string><ч xmlns=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">а&lt;б</ч><ч xmlns=\"u:z\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">а&lt;б</ч><ч xmlns=\"u:z\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:type=\"xs:string\">а&lt;б</ч><string xmlns=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:type=\"string\">а&lt;б</string>"
+  },
+  "97_e4": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Х_, \"Object\")); ",
+   "want": "ОШИБКА: Ошибка создания объекта:¶Попытка создания объекта абстрактного типа '{http://www.1c.ru/SSL/Exchange/Message}Object'"
+  },
+  "97_any2": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Х_, \"AvailableExtensions\")); В1 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Х_, \"Extension\")); В1.Namespace = \"а\"; В1.BaseVersion = \"1\"; О.Extension.Добавить(В1); М = \"http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1\"; О9 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(М, \"PermissionsRequest\")); О9.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О9.ReplaceOwnerPermissions = Истина; В1 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(М, \"PermissionsOwnerApplicationObject\")); В1.Type = \"т\"; В1.UUID = О9.UUID; В1.Description = \"д\"; О9.Owner = В1; О9.Module = О; ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О9); Результат = Результат + ЗХ.Закрыть();",
+   "want": "<PermissionsRequest xmlns=\"http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<UUID>11111111-2222-3333-4444-555555555555</UUID>¶\t<Module xmlns:d2p1=\"http://www.1c.ru/SSL/Exchange/Message\" xsi:type=\"d2p1:AvailableExtensions\">¶\t\t<d2p1:Extension>¶\t\t\t<d2p1:Namespace>а</d2p1:Namespace>¶\t\t\t<d2p1:BaseVersion>1</d2p1:BaseVersion>¶\t\t</d2p1:Extension>¶\t</Module>¶\t<Owner xsi:type=\"PermissionsOwnerApplicationObject\">¶\t\t<Type>т</Type>¶\t\t<UUID>11111111-2222-3333-4444-555555555555</UUID>¶\t\t<Description>д</Description>¶\t</Owner>¶\t<ReplaceOwnerPermissions>true</ReplaceOwnerPermissions>¶</PermissionsRequest>"
+  },
+  "97_pfx2": {
+   "code": "М = \"http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(М, \"PermissionsRequest\")); О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ReplaceOwnerPermissions = Истина; В1 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(М, \"PermissionsOwnerApplicationObject\")); В1.Type = \"т\"; В1.UUID = О.UUID; В1.Description = \"д\"; О.Owner = В1; Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; В2 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Х_, \"Extension\")); В2.Namespace = \"а\"; В2.BaseVersion = \"1\"; О.Module = В2; ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "<PermissionsRequest xmlns=\"http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<UUID>11111111-2222-3333-4444-555555555555</UUID>¶\t<Module xmlns:d2p1=\"http://www.1c.ru/SSL/Exchange/Message\" xsi:type=\"d2p1:Extension\">¶\t\t<d2p1:Namespace>а</d2p1:Namespace>¶\t\t<d2p1:BaseVersion>1</d2p1:BaseVersion>¶\t</Module>¶\t<Owner xsi:type=\"PermissionsOwnerApplicationObject\">¶\t\t<Type>т</Type>¶\t\t<UUID>11111111-2222-3333-4444-555555555555</UUID>¶\t\t<Description>д</Description>¶\t</Owner>¶\t<ReplaceOwnerPermissions>true</ReplaceOwnerPermissions>¶</PermissionsRequest>"
+  },
+  "97_pfxu": {
+   "code": "М = \"http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(М, \"PermissionsRequest\")); О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ReplaceOwnerPermissions = Истина; В1 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(М, \"PermissionsOwnerApplicationObject\")); В1.Type = \"т\"; В1.UUID = О.UUID; В1.Description = \"д\"; О.Owner = В1; О.Module = О.UUID; Результат = \"\" + ТипЗнч(О.Module); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "ОШИБКА: Ошибка отображения типов:¶Отображение типа 'УникальныйИдентификатор' в тип '{http://www.w3.org/2001/XMLSchema}anySimpleType'"
+  },
+  "97_pfxt": {
+   "code": "О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(\"http://fsrar.ru/WEGAIS/ReplyAP_v3\", \"ReplyAP_v3\")); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О, \"а:б\"); Результат = Результат + ЗХ.Закрыть();",
+   "want": "ОШИБКА: Недопустимое имя XML"
+  },
+  "97_txt": {
+   "code": "Б_ = \"urn:1C.ru:ClientBankExchange\"; Т = ФабрикаXDTO.Тип(Б_, \"ПлатежныйДокумент\"); Т2 = Т.Свойства.Получить(\"ДатаСписано\").Тип; С = Т2.Свойства[1]; Результат = \"\" + С.Имя + \"|\" + С.ЛокальноеИмя + \"|\" + С.Форма + \"|\" + С.URIПространстваИмен + \"|\"; О1 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Б_, \"ПлатежныйДокумент\")); О1.ДатаСписано = ФабрикаXDTO.Создать(Т2); О1.ДатаСписано.ИдПлатежа = \"ид\"; О1.ДатаСписано.__content = Дата(2026,1,2); ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О1); Результат = Результат + ЗХ.Закрыть();",
+   "want": "ОШИБКА: Значение не является значением объектного типа (Тип)"
+  },
+  "97_txt2": {
+   "code": "Б_ = \"urn:1C.ru:ClientBankExchange\"; Для Каждого Т Из ФабрикаXDTO.Пакеты.Получить(Б_) Цикл Результат = Результат + Т.Имя + \";\"; КонецЦикла;",
+   "want": "ВерсияСхемы;ВидДокумента;ДатаТипФНС;ИдПлатежаТип;НомерСчетаТип;ПеречислениеТипНоль;СуммаТип;ClientBankExchange;ДополнительныеРеквизиты;Квитанция;ПлатежиВБюджет;ПлатежныйДокумент;РасчСчетаПередачиОстатков;РеквизитыПлатежа;РеквизитыПлательщика;РеквизитыПолучателя;СекцияРасчСчет;УсловияОтбора;"
+  },
+  "97_lst2": {
+   "code": "Е = \"http://schemas.xmlsoap.org/soap/envelope/\"; Т = ФабрикаXDTO.Тип(Е, \"encodingStyle\"); Результат = \"\" + ТипЗнч(Т) + Т.БазовыйТип + \"|\" + Т.ТипЭлементаСписка + \"|\" + ТипЗнч(Т.Фасеты) + Т.Фасеты.Количество(); З1 = ФабрикаXDTO.Создать(Т, \"u:a u:b\"); Результат = Результат + \"|\" + ТипЗнч(З1.Значение) + З1.ЛексическоеЗначение;",
+   "want": "ОШИБКА: Значение не является значением объектного типа (Количество)"
+  },
+  "97_fac": {
+   "code": "Д_ = \"http://v8.1c.ru/edi/edi_stnd/EnterpriseData/1.10\"; Т = ФабрикаXDTO.Тип(Д_, \"ТипСумма\"); З1 = ФабрикаXDTO.Создать(Т, 1.5); Результат = \"\" + З1.Значение + З1.ЛексическоеЗначение + \"|\"; Для Каждого Ф Из Т.Фасеты Цикл Результат = Результат + Ф.Вид + \"=\" + Ф.Значение + ТипЗнч(Ф.Значение) + ТипЗнч(Ф) + Ф + \";\"; КонецЦикла; Ф = Т.Фасеты.Получить(ВидФасетаXDTO.Длина); Результат = Результат + ТипЗнч(Ф);",
+   "want": "1,51.5|Количество разрядов=15СтрокаФасет XDTOФасетXDTO;Количество разрядов дробной части=2СтрокаФасет XDTOФасетXDTO;Не определено"
+  },
+  "97_fac2": {
+   "code": "Г = \"urn://www.1c.ru/ssl/gosuslugi/sign_document/1.0.0\"; Т = ФабрикаXDTO.Тип(Г, \"stringNN-20\"); Для Каждого Ф Из Т.Фасеты Цикл Результат = Результат + Ф.Вид + \"=\" + Ф.Значение + \";\"; КонецЦикла; Результат = Результат + Т.Фасеты.Образцы.Количество() + Т.Фасеты.Получить(ВидФасетаXDTO.МаксДлина).Значение;",
+   "want": "ОШИБКА: Значение не является значением объектного типа (Количество)"
+  },
+  "97_list4": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); С = О.AppliedFor; Результат = \"\" + С.Количество() + С.Получить(0).Versions + \"|\"; К2 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К2.Versions = \"9\"; С.Вставить(0, К2); Результат = Результат + С[0].Versions + С[1].Versions + С.Количество(); С.Удалить(0); Результат = Результат + С.Количество(); С.Установить(0, К2); Результат = Результат + С.Количество() + С[0].Versions; С.Очистить(); Результат = Результат + С.Количество() + О.Установлено(\"AppliedFor\");",
+   "want": "13.0|93.021190Нет"
+  },
+  "97_list5": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); О.AppliedFor[0] = К; Результат = О.AppliedFor.Количество();",
+   "want": "1"
+  },
+  "97_list6": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); О.AppliedFor.Удалить(5);",
+   "want": "ОШИБКА: Значение индекса выходит за границы диапазона"
+  },
+  "97_list7": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); О.AppliedFor.Удалить(К); Результат = О.AppliedFor.Количество();",
+   "want": "ОШИБКА: Несоответствие типов (параметр номер '1')"
+  },
+  "97_getp": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); Результат = \"\" + О.Получить(\"Name\") + О.Получить(О.Свойства()[0]);",
+   "want": "НН"
+  },
+  "97_getn": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); Результат = О.Получить(1);",
+   "want": "ОШИБКА: Несоответствие типов (параметр номер '1')"
+  },
+  "97_setl": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); О.Установить(\"AppliedFor\", К);",
+   "want": "ОШИБКА: Несоответствие типов XDTO:¶Свойство является списковым"
+  },
+  "97_getlu": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); О.ПолучитьСписок(\"Нет\");",
+   "want": "ОШИБКА: Неизвестное свойство:¶Свойство 'Нет' не обнаружено"
+  },
+  "97_rde1": {
+   "code": "ЧХ = Новый ЧтениеXML; ЧХ.УстановитьСтроку(\"<a><b/><c z=\"\"1\"\"/><d>  т </d><e z=\"\"2\"\">т</e></a>\"); О = ФабрикаXDTO.ПрочитатьXML(ЧХ); Результат = \"\" + ТипЗнч(О.b) + \"|\" + ТипЗнч(О.c) + О.c.z + \"|\" + О.d + \"|\" + ТипЗнч(О.e) + О.e.Последовательность().Количество() + \"|\"; ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "Объект XDTO|Объект XDTO1|  т |Объект XDTO1|<anyType xmlns=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<b xmlns=\"\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"/>¶\t<c xmlns=\"\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" z=\"1\"/>¶\t<d xmlns=\"\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">  т </d>¶\t<e xmlns=\"\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" z=\"2\">т</e>¶</anyType>"
+  },
+  "97_rde2": {
+   "code": "ЧХ = Новый ЧтениеXML; ЧХ.УстановитьСтроку(\"<a>текст</a>\"); О = ФабрикаXDTO.ПрочитатьXML(ЧХ); Результат = \"\" + ТипЗнч(О) + О;",
+   "want": "Объект XDTOОбъектXDTO"
+  },
+  "97_rde3": {
+   "code": "ЧХ = Новый ЧтениеXML; ЧХ.УстановитьСтроку(\"<a xmlns:xs=\"\"http://www.w3.org/2001/XMLSchema\"\" xmlns:xsi=\"\"http://www.w3.org/2001/XMLSchema-instance\"\"><b xsi:type=\"\"xs:decimal\"\">5</b><c xsi:nil=\"\"true\"\"/></a>\"); О = ФабрикаXDTO.ПрочитатьXML(ЧХ); Результат = \"\" + ТипЗнч(О.b) + ТипЗнч(О.c) + О.Свойства().Количество();",
+   "want": "ЧислоНе определено2"
+  },
+  "97_rde4": {
+   "code": "ЧХ = Новый ЧтениеXML; ЧХ.УстановитьСтроку(\"<a xmlns=\"\"u:q\"\"><x>1</x><y xmlns=\"\"u:w\"\">2</y><x>3</x></a>\"); О = ФабрикаXDTO.ПрочитатьXML(ЧХ); Для Каждого С Из О.Свойства() Цикл Результат = Результат + С.Имя + \"/\" + С.URIПространстваИмен + \"/\" + С.ВерхняяГраница + \"/\" + С.НижняяГраница + \"/\" + С.Тип + \"/\" + С.Форма + \";\"; КонецЦикла; ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "x/u:q/-1/1/{http://www.w3.org/2001/XMLSchema}anyType/Элемент;y/u:w/1/1/{http://www.w3.org/2001/XMLSchema}anyType/Элемент;<anyType xmlns=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<x xmlns=\"u:q\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">1</x>¶\t<y xmlns=\"u:w\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">2</y>¶\t<x xmlns=\"u:q\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">3</x>¶</anyType>"
+  },
+  "97_rd2": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; ЧХ = Новый ЧтениеXML; ЧХ.УстановитьСтроку(\"<Header xmlns=\"\"http://www.1c.ru/SSL/Exchange/Message\"\"><Format>ф</Format><CreationDate>2026-01-02T03:04:05</CreationDate></Header>\"); О = ФабрикаXDTO.ПрочитатьXML(ЧХ, ФабрикаXDTO.Тип(Х_, \"Header\"));",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Структура объекта не соответствует типу: {http://www.1c.ru/SSL/Exchange/Message}Header¶Проверка свойства 'AvailableVersion':¶\tформа: Элемент¶\tимя: {http://www.1c.ru/SSL/Exchange/Message}AvailableVersion¶\tтип: {http://www.w3.org/2001/XMLSchema}string¶Отсутствует обязательное свойство"
+  },
+  "97_rd3": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; ЧХ = Новый ЧтениеXML; ЧХ.УстановитьСтроку(\"<Header xmlns=\"\"http://www.1c.ru/SSL/Exchange/Message\"\"><Format>ф</Format><CreationDate>2026-01-02T03:04:05</CreationDate><AvailableVersion>1</AvailableVersion><Confirmation><From>а</From></Confirmation></Header>\"); О = ФабрикаXDTO.ПрочитатьXML(ЧХ, ФабрикаXDTO.Тип(Х_, \"Header\"));",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Структура объекта не соответствует типу: {http://www.1c.ru/SSL/Exchange/Message}Header¶Проверка свойства 'Confirmation':¶\tформа: Элемент¶\tимя: {http://www.1c.ru/SSL/Exchange/Message}Confirmation¶\tтип: {http://www.1c.ru/SSL/Exchange/Message}Confirmation¶Не установлено значение одного из следующих свойств: AvailableVersion"
+  },
+  "97_rd4": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; ЧХ = Новый ЧтениеXML; ЧХ.УстановитьСтроку(\"<Header xmlns=\"\"http://www.1c.ru/SSL/Exchange/Message\"\"><Format>ф</Format><CreationDate>x</CreationDate></Header>\"); О = ФабрикаXDTO.ПрочитатьXML(ЧХ, ФабрикаXDTO.Тип(Х_, \"Header\"));",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Значение: 'x' не соответствует простому типу: {http://www.w3.org/2001/XMLSchema}dateTime"
+  },
+  "97_rdn": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; ЧХ = Новый ЧтениеXML; ЧХ.УстановитьСтроку(\"<Extension xmlns=\"\"http://www.1c.ru/SSL/Exchange/Message\"\"><Namespace></Namespace><BaseVersion> к </BaseVersion></Extension>\"); О = ФабрикаXDTO.ПрочитатьXML(ЧХ, ФабрикаXDTO.Тип(Х_, \"Extension\")); Результат = \"[\" + О.Namespace + \"][\" + О.BaseVersion + \"]\" + ТипЗнч(О.Namespace);",
+   "want": "[][ к ]Строка"
+  },
+  "97_rdnil": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; ЧХ = Новый ЧтениеXML; ЧХ.УстановитьСтроку(\"<Node xmlns=\"\"http://www.1c.ru/SSL/Exchange/Message\"\" xmlns:xsi=\"\"http://www.w3.org/2001/XMLSchema-instance\"\"><Name>1</Name><Code>1</Code><LastUpdate>2026-01-02T03:04:05</LastUpdate><CorrNodes xsi:nil=\"\"true\"\"/></Node>\"); О = ФабрикаXDTO.ПрочитатьXML(ЧХ, ФабрикаXDTO.Тип(Х_, \"Node\")); Результат = \"\" + ТипЗнч(О.CorrNodes) + О.Установлено(\"CorrNodes\") + О.LastUpdate; ЗХ = Новый ЗаписьXML; ЗХ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьXML(ЗХ, О); Результат = Результат + ЗХ.Закрыть();",
+   "want": "Не определеноДа02.01.2026 3:04:05<Node xmlns=\"http://www.1c.ru/SSL/Exchange/Message\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">¶\t<Name>1</Name>¶\t<Code>1</Code>¶\t<LastUpdate>2026-01-02T03:04:05</LastUpdate>¶\t<CorrNodes xsi:nil=\"true\"/>¶</Node>"
+  },
+  "97_rdmid": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; ЧХ = Новый ЧтениеXML; ЧХ.УстановитьСтроку(\"<r><CorrNode xmlns=\"\"http://www.1c.ru/SSL/Exchange/Message\"\"><Name>а</Name><Code>к</Code></CorrNode><q/></r>\"); ЧХ.Прочитать(); ЧХ.Прочитать(); О = ФабрикаXDTO.ПрочитатьXML(ЧХ, ФабрикаXDTO.Тип(Х_, \"CorrNode\")); Результат = \"\" + О.Name + ЧХ.ТипУзла + ЧХ.Имя;",
+   "want": "аНачало элементаq"
+  },
+  "97_rdseq": {
+   "code": "Д_ = \"http://v8.1c.ru/edi/edi_stnd/EnterpriseData/1.10\"; ЧХ = Новый ЧтениеXML; ЧХ.УстановитьСтроку(\"<КлючевыеСвойстваОрганизация xmlns=\"\"http://v8.1c.ru/edi/edi_stnd/EnterpriseData/1.10\"\"><Наименование>1</Наименование><ИНН>1</ИНН><НаименованиеПолное>5</НаименованиеПолное><ЮридическоеФизическоеЛицо>ЮридическоеЛицо</ЮридическоеФизическоеЛицо></КлючевыеСвойстваОрганизация>\"); О = ФабрикаXDTO.ПрочитатьXML(ЧХ, ФабрикаXDTO.Тип(Д_, \"КлючевыеСвойстваОрганизация\")); Результат = О.ИНН;",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Структура объекта не соответствует типу: {http://v8.1c.ru/edi/edi_stnd/EnterpriseData/1.10}КлючевыеСвойстваОрганизация¶Проверка свойства 'НаименованиеПолное':¶\tформа: Элемент¶\tимя: {http://v8.1c.ru/edi/edi_stnd/EnterpriseData/1.10}НаименованиеПолное¶\tтип: {http://www.w3.org/2001/XMLSchema}string¶Не установлено значение одного из следующих свойств: ЮридическоеФизическоеЛицо"
+  },
+  "97_j1": {
+   "code": "М = \"http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(М, \"PermissionsRequest\")); О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ReplaceOwnerPermissions = Истина; В1 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(М, \"PermissionsOwnerApplicationObject\")); В1.Type = \"т\"; В1.UUID = О.UUID; В1.Description = \"д\"; О.Owner = В1; О.Module = 5; ЗЖ = Новый ЗаписьJSON; ЗЖ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьJSON(ЗЖ, О); Результат = Результат + ЗЖ.Закрыть();",
+   "want": "{§¶\"#value\": {§¶\"UUID\": \"11111111-2222-3333-4444-555555555555\",§¶\"Module\": {§¶\"#type\": \"jxs:decimal\",§¶\"#value\": 5§¶},§¶\"Owner\": {§¶\"#ns\": \"http://www.1c.ru/1cFresh/Application/Permissions/Management/1.0.0.1\",§¶\"#type\": \"PermissionsOwnerApplicationObject\",§¶\"#value\": {§¶\"Type\": \"т\",§¶\"UUID\": \"11111111-2222-3333-4444-555555555555\",§¶\"Description\": \"д\"§¶}§¶},§¶\"ReplaceOwnerPermissions\": true§¶}§¶}"
+  },
+  "97_j2": {
+   "code": "Р = \"http://www.1c.ru/SaaS/SuppliedData/CurrencyRates\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Р, \"Rate\")); О.Code = \"840\"; О.Date = Дата(2026,1,2,3,4,5); О.Factor = 10; О.Rate = 81.5; ЗЖ = Новый ЗаписьJSON; ЗЖ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьJSON(ЗЖ, О); Результат = Результат + ЗЖ.Закрыть();",
+   "want": "{§¶\"#value\": {§¶\"Code\": \"840\",§¶\"Date\": \"2026-01-02\",§¶\"Factor\": \"10\",§¶\"Rate\": 81.5§¶}§¶}"
+  },
+  "97_j3": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"Patch\")); О.Name = \"Н\"; О.Description = \"О1\"; О.UUID = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); О.ModifiedMetadata = \"\"; К = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(П, \"SupportedConfiguration\")); К.ConfigurationName = \"УНФ\"; К.Versions = \"3.0\"; О.AppliedFor.Добавить(К); О.Name = Неопределено; О.AppliedFor.Очистить(); ЗЖ = Новый ЗаписьJSON; ЗЖ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьJSON(ЗЖ, О); Результат = Результат + ЗЖ.Закрыть();",
+   "want": "{§¶\"#value\": {§¶\"Name\": null,§¶\"Description\": \"О1\",§¶\"UUID\": \"11111111-2222-3333-4444-555555555555\",§¶\"ModifiedMetadata\": \"\"§¶}§¶}"
+  },
+  "97_j4": {
+   "code": "З1 = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(\"http://www.w3.org/2001/XMLSchema\", \"string\"), \"а\"); ЗЖ = Новый ЗаписьJSON; ЗЖ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьJSON(ЗЖ, З1); Результат = Результат + ЗЖ.Закрыть();",
+   "want": "{§¶\"#value\": \"а\"§¶}"
+  },
+  "97_j5": {
+   "code": "Д_ = \"http://v8.1c.ru/edi/edi_stnd/EnterpriseData/1.10\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Д_, \"КлючевыеСвойстваОрганизация\")); О.Наименование = \"ООО\"; О.ИНН = \"123\"; О.ЮридическоеФизическоеЛицо = \"ЮридическоеЛицо\"; ЗЖ = Новый ЗаписьJSON; ЗЖ.УстановитьСтроку(); ФабрикаXDTO.ЗаписатьJSON(ЗЖ, О); Результат = Результат + ЗЖ.Закрыть();",
+   "want": "{§¶\"#value\": {§¶\"Наименование\": \"ООО\",§¶\"ИНН\": \"123\",§¶\"ЮридическоеФизическоеЛицо\": \"ЮридическоеЛицо\"§¶}§¶}"
+  },
+  "97_rj2": {
+   "code": "Р = \"http://www.1c.ru/SaaS/SuppliedData/CurrencyRates\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Р, \"Rate\")); О.Code = \"840\"; О.Date = Дата(2026,1,2,3,4,5); О.Factor = 10; О.Rate = 81.5; ЧЖ = Новый ЧтениеJSON; ЧЖ.УстановитьСтроку(\"{\"\"#value\"\":{\"\"Code\"\":\"\"1\"\",\"\"Date\"\":\"\"2026-01-02\"\",\"\"Factor\"\":3,\"\"Rate\"\":4.5}}\"); О = ФабрикаXDTO.ПрочитатьJSON(ЧЖ, ФабрикаXDTO.Тип(Р, \"Rate\")); Результат = \"\" + О.Factor + О.Rate + О.Date;",
+   "want": "34,502.01.2026 0:00:00"
+  },
+  "97_rj3": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; ЧЖ = Новый ЧтениеJSON; ЧЖ.УстановитьСтроку(\"{\"\"Name\"\":null,\"\"Description\"\":\"\"О\"\"}\"); О = ФабрикаXDTO.ПрочитатьJSON(ЧЖ, ФабрикаXDTO.Тип(П, \"Patch\")); Результат = О.Name;",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Структура объекта не соответствует типу: {http://www.v8.1c.ru/ssl/patch}Patch¶Проверка свойства 'UUID':¶\tформа: Элемент¶\tимя: {http://www.v8.1c.ru/ssl/patch}UUID¶\tтип: {http://v8.1c.ru/8.1/data/core}UUID¶Отсутствует обязательное свойство"
+  },
+  "97_dset": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Х_, \"CorrNode\")); О.Name = Новый УникальныйИдентификатор(\"11111111-2222-3333-4444-555555555555\"); Результат = \"\" + ТипЗнч(О.Name) + О.Name; О.Name = Дата(2026,1,2,3,4,5); Результат = Результат + О.Name; О.Name = 1.5; Результат = Результат + О.Name; О.Name = 1234567; Результат = Результат + О.Name;",
+   "want": "ОШИБКА: Ошибка отображения типов:¶Отображение типа 'УникальныйИдентификатор' в тип '{http://www.w3.org/2001/XMLSchema}string'"
+  },
+  "97_dset2": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Х_, \"CorrNode\")); О.Name = Новый Массив;",
+   "want": "ОШИБКА: Ошибка отображения типов:¶Отображение типа 'Массив' в тип '{http://www.w3.org/2001/XMLSchema}string'"
+  },
+  "97_dset3": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Х_, \"CorrNode\")); Б = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Х_, \"CorrNode\")); О.Name = Б;",
+   "want": "ОШИБКА: Несоответствие свойства и элемента данных XDTO:¶Свойство: 'Name'"
+  },
+  "97_dset4": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Х_, \"CorrNode\")); О.Name = Символ(1); Результат = 1;",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Значение: '\u0001' не соответствует простому типу: {http://www.w3.org/2001/XMLSchema}string"
+  },
+  "97_dset5": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Х_, \"Header\")); О.CreationDate = \"2026-01-02\"; Результат = О.CreationDate;",
+   "want": "02.01.2026 0:00:00"
+  },
+  "97_dset6": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Х_, \"Header\")); О.CreationDate = 5;",
+   "want": "ОШИБКА: Ошибка проверки данных XDTO:¶Значение: '5' не соответствует простому типу: {http://www.w3.org/2001/XMLSchema}dateTime"
+  },
+  "97_dset7": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Х_, \"CorrNode\")); О.Name = Null;",
+   "want": "ОШИБКА: Ошибка отображения типов:¶Отображение типа 'Null' в тип '{http://www.w3.org/2001/XMLSchema}string'"
+  },
+  "97_caseprop": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Х_, \"CorrNode\")); О.nAME = \"а\"; Результат = О.NAME + О.Установлено(\"name\");",
+   "want": "аДа"
+  },
+  "97_caseprop2": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Х_, \"CorrNode\")); О.Установить(\"nAME\", \"а\");",
+   "want": ""
+  },
+  "97_fill": {
+   "code": "Х_ = \"http://www.1c.ru/SSL/Exchange/Message\"; О = ФабрикаXDTO.Создать(ФабрикаXDTO.Тип(Х_, \"CorrNode\")); Ст = Новый Структура(\"Name, Code\", \"а\", \"б\"); ЗаполнитьЗначенияСвойств(О, Ст); Результат = О.Name + О.Code; Ст2 = Новый Структура(\"Name, Looping\"); ЗаполнитьЗначенияСвойств(Ст2, О); Результат = Результат + Ст2.Name + ТипЗнч(Ст2.Looping);",
+   "want": "абаНе определено"
+  },
+  "97_tdep": {
+   "code": "П = \"http://www.v8.1c.ru/ssl/patch\"; К = ФабрикаXDTO.Пакеты.Получить(П); Для Каждого Х Из К.Зависимости Цикл Результат = Результат + Х.URIПространстваИмен + \";\"; КонецЦикла; Для Каждого Х Из К Цикл Результат = Результат + Х + \";\"; КонецЦикла;",
+   "want": "http://www.w3.org/2001/XMLSchema;http://v8.1c.ru/8.1/data/core;{http://www.v8.1c.ru/ssl/patch}Patch;{http://www.v8.1c.ru/ssl/patch}SupportedConfiguration;"
+  },
+  "97_cast": {
+   "code": "З1 = ФабрикаXDTO.Привести(ФабрикаXDTO.Тип(\"http://www.w3.org/2001/XMLSchema\", \"decimal\"), \"5\"); Результат = \"\" + ТипЗнч(З1) + З1.Значение;",
+   "want": "ОШИБКА: Несоответствие типов (параметр номер '2')"
+  }
+ }
+}
