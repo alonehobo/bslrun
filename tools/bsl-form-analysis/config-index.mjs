@@ -441,14 +441,35 @@ export class ConfigIndex {
 // extension dump directories (their base names become the extension names).
 export function fsSource(fs, path, root, extensionDirs = []) {
   const dirs = new Map([['', root], ...extensionDirs.map((d) => [path.basename(d), d])]);
+  // Names of 1C do not tell letter case, a folder of Linux does: there a path not found is looked up by the names of its folders.
+  const strict = new Map(), listed = new Map();
+  const tells = (dir) => {
+    if (!strict.has(dir)) { let same = true; try { same = fs.existsSync(path.join(dir, 'CONFIGURATION.XML')); } catch { /* a host without existsSync */ } strict.set(dir, !same); }
+    return strict.get(dir);
+  };
+  const names = (dir) => {
+    if (!listed.has(dir)) { let own = []; try { own = fs.readdirSync(dir); } catch { /* none */ } listed.set(dir, new Map(own.map((n) => [n.toLowerCase(), n]))); }
+    return listed.get(dir);
+  };
+  const real = (owner, rel) => {
+    let at = dirs.get(owner);
+    if (at == null || !tells(at)) return null;
+    for (const part of rel.split('/').filter(Boolean)) { const own = names(at).get(part.toLowerCase()); if (!own) return null; at = path.join(at, own); }
+    return at;
+  };
   return {
     extensions: extensionDirs.map((d) => path.basename(d)),
     read(owner, rel) {
-      try { return fs.readFileSync(path.join(dirs.get(owner), rel), 'utf8'); } catch { return null; }
+      try { return fs.readFileSync(path.join(dirs.get(owner), rel), 'utf8'); } catch { /* not so spelled */ }
+      const file = real(owner, rel);
+      try { return file ? fs.readFileSync(file, 'utf8') : null; } catch { return null; }
     },
     // The files of a folder of the dump (the descriptors beside the object folders), [] when there is none.
     list(owner, rel) {
-      try { return fs.readdirSync(path.join(dirs.get(owner), rel), { withFileTypes: true }).filter((e) => !e.isDirectory()).map((e) => e.name); } catch { return []; }
+      const files = (dir) => fs.readdirSync(dir, { withFileTypes: true }).filter((e) => !e.isDirectory()).map((e) => e.name);
+      try { return files(path.join(dirs.get(owner), rel)); } catch { /* not so spelled */ }
+      const dir = real(owner, rel);
+      try { return dir ? files(dir) : []; } catch { return []; }
     },
     commonModules() {
       const out = [];

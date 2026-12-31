@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { main } from './bslrun.mjs';
 import { openCode, openModule, run, evaluate, checkRuntime, checkStatic, checkPaths } from './api.mjs';
+import { fsSource } from '../bsl-form-analysis/config-index.mjs';
 
 const at = (rel) => fileURLToPath(new URL('./examples/' + rel, import.meta.url));
 const MODULE = at('src/cf/CommonModules/Цены/Ext/Module.bsl');
@@ -372,6 +373,16 @@ test('the same message twice is shown twice', () => {
 
 // A document posted by the code of its module over the tables of the mock. The facts of the platform (a new record,
 // the fields of an unloaded set, a cell of a merged area) are those of 1C 8.3.27.
+test('a dump on a file system that tells letter case is read by any spelling', () => {
+  const tree = { r: ['Configuration.xml', 'Documents'], 'r/Documents': ['Заказ', 'Заказ.xml'], 'r/Documents/Заказ': ['Ext'], 'r/Documents/Заказ/Ext': ['ObjectModule.bsl'] };
+  const gone = () => { throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }); }, has = (p) => { const at = p.lastIndexOf('/'); return (tree[p.slice(0, at)] || []).includes(p.slice(at + 1)) && !tree[p]; };
+  const strict = { existsSync: has, readFileSync: (p) => (has(p) ? 'текст ' + p : gone()), readdirSync: (p, o) => (tree[p] || gone()).map((name) => (o ? { name, isDirectory: () => !!tree[p + '/' + name] } : name)) };
+  const source = fsSource(strict, path.posix, 'r');
+  assert.equal(source.read('', 'Documents/заказ.xml'), 'текст r/Documents/Заказ.xml');
+  assert.equal(source.read('', 'Documents/ЗАКАЗ/Ext/ObjectModule.bsl'), 'текст r/Documents/Заказ/Ext/ObjectModule.bsl');
+  assert.equal(source.read('', 'Documents/Счет.xml'), null);
+  assert.deepEqual(source.list('', 'documents/заказ/ext'), ['ObjectModule.bsl']);
+});
 test('run: a document is written, posted and unposted over the tables', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bslrun-post-'));
   try {
