@@ -1,5 +1,6 @@
 // The objects with a state the interpreter makes by Новый, the global objects and functions
 // of files, and the side of the interpreter they work through (hostEnv).
+import { canonRef } from './mocks.mjs';
 import { xdtoFactory, xmlExpandedName } from './bsl-xdto.mjs';
 import { JOBS } from './bsl-jobs.mjs';
 import { dcsNew } from './bsl-dcs.mjs';
@@ -9,6 +10,7 @@ import { HASHES, hashCrc32 } from './bsl-hash.mjs';
 import { binData, binBase64, binFromBase64, binEncode, binEncoding } from './bsl-binary.mjs';
 import { FILE_FUNCTIONS, FILE_STREAMS, newFile, newTextReader, newTextWriter, newStream, newData, newZip, newHttpConnection, newHttpRequest, fileTextOf, streamTextOf, textOfFile, writeTextFile, writeDataFile, readDataFile, streamPut } from './bsl-files.mjs';
 import { newTabDoc } from './bsl-tabdoc.mjs';
+import { newPeriod } from './bsl-period.mjs';
 import { PLATFORM_FUNCTIONS } from './bsl-platform.mjs';
 import { internString, internValue } from './bsl-intern.mjs';
 
@@ -89,9 +91,47 @@ const QUERY_BUILDER = {
   },
 };
 
+// МоментВремени(Дата, Ссылка): moment — what a query reads of it. Граница(Значение, ВидГраницы): edge.
+const MOMENT = {
+  get(h, rec, l) {
+    if (l === 'дата' || l === 'date') return rec.moment.date;
+    return l === 'ссылка' || l === 'ref' ? rec.moment.ref : undefined;
+  },
+  method(h, rec, l, args) {
+    if (l !== 'сравнить' && l !== 'compare') return undefined;
+    const a = rec.moment, b = args[0] && args[0].moment;
+    if (!b || a.date.k !== 'date' || b.date.k !== 'date') return null;
+    if (a.date.v !== b.date.v) return h.num(a.date.v < b.date.v ? -1 : 1);
+    if (a.ref.k !== 'mdenum' || b.ref.k !== 'mdenum') return a.ref.k === 'undef' && b.ref.k === 'undef' ? h.num(0) : null;
+    // Documents of one second: their order is the base's.
+    return canonRef(a.ref.text) === canonRef(b.ref.text) ? h.num(0) : null;
+  },
+};
+export function newMoment(h, date, ref) {
+  const r = hostRec(h, 'МоментВремени', MOMENT, {});
+  r.moment = { date, ref };
+  r.shown = date.k === 'date' && ref.k === 'undef' ? h.text(date) : null;
+  return r;
+}
+const EDGE = {
+  get(h, rec, l) {
+    if (l === 'значение' || l === 'value') return rec.edge.value;
+    return l === 'видграницы' || l === 'boundarytype' ? { k: 'enum', text: 'ВидГраницы.' + (rec.edge.shut ? 'Исключая' : 'Включая') } : undefined;
+  },
+};
+
 const HOST_NEW = (() => {
   const made = {};
   const def = (names, fn) => { for (const n of names.split(' ')) made[n] = fn; };
+  def('моментвремени pointintime', (h, a) => (a[0] && (a[0].k === 'date' || a[0].k === 'undef') && (!a[1] || a[1].omitted || a[1].k === 'mdenum' || a[1].k === 'undef') ? newMoment(h, a[0], a[1] && !a[1].omitted ? a[1] : h.UNDEF) : null));
+  def('граница boundary', (h, a) => {
+    const kind = hOk(a[1]) ? /\.(Включая|Including|Исключая|Excluding)$/i.exec(a[1].text || '') : ['', 'Включая'];
+    if (!kind || !a[0]) return null;
+    const r = hostRec(h, 'Граница', EDGE, {});
+    r.edge = { value: a[0], shut: /^(Исключая|Excluding)$/i.test(kind[1]) };
+    return r;
+  });
+  def('стандартныйпериод standardperiod', (h, a) => newPeriod(h, a));
   def('чтениеxml xmlreader', (h) => xmlReader(h));
   def('построительdom dombuilder', (h) => hostRec(h, 'ПостроительDOM', DOM_BUILDER, {}));
   def('записьdom domwriter', (h) => hostRec(h, 'ЗаписьDOM', DOM_WRITER, {}));

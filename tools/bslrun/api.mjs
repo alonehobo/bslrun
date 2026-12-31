@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import '../../packages/1c-preview-core/browser/dcs-standard-looks.js';
 import { ConfigIndex, fsSource } from '../bsl-form-analysis/config-index.mjs';
 import { runPage, valueHtml } from './html.mjs';
 import { runMethod } from '../bsl-form-analysis/code-run.mjs';

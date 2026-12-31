@@ -1740,10 +1740,40 @@ var BslQueryBuilderCore = (() => {
       }
       extras("afterWhere");
       let groupBy = void 0;
+      let groupingSets = void 0;
       if (this.matchKeyword("GROUP" /* Group */)) {
         if (!this.matchOnOrBy()) this.fail("\u041F\u043E\u0441\u043B\u0435 \u0421\u0413\u0420\u0423\u041F\u041F\u0418\u0420\u041E\u0412\u0410\u0422\u042C \u043E\u0436\u0438\u0434\u0430\u0435\u0442\u0441\u044F \u041F\u041E");
         groupBy = [];
-        do {
+        if (/^(ГРУППИРУЮЩИМ|GROUPING)$/i.test(this.peek()?.raw || "") && /^(НАБОРАМ|SETS)$/i.test(this.peek(1)?.raw || "")) {
+          this.advance();
+          this.advance();
+          this.consumeSymbol("(");
+          const all = groupBy, places = /* @__PURE__ */ new Map();
+          const place = () => {
+            const from2 = this.pos;
+            const expression = this.parseExpression();
+            const text = this.tokens.slice(from2, this.pos).map((t) => t.raw).join(" ").toLowerCase();
+            if (!places.has(text)) {
+              places.set(text, all.length);
+              all.push(expression);
+            }
+            return places.get(text);
+          };
+          groupingSets = [];
+          do {
+            const set = [];
+            if (this.matchSymbol("(")) {
+              if (!this.matchSymbol(")")) {
+                do {
+                  set.push(place());
+                } while (this.matchSymbol(","));
+                this.consumeSymbol(")");
+              }
+            } else set.push(place());
+            groupingSets.push(set);
+          } while (this.matchSymbol(","));
+          this.consumeSymbol(")");
+        } else do {
           groupBy.push(this.parseExpression());
         } while (this.matchSymbol(","));
       }
@@ -1878,6 +1908,9 @@ var BslQueryBuilderCore = (() => {
       }
       if (groupBy !== void 0) {
         selectStmt.groupBy = groupBy;
+      }
+      if (groupingSets !== void 0) {
+        selectStmt.groupingSets = groupingSets;
       }
       if (having !== void 0) {
         selectStmt.having = having;
@@ -3049,7 +3082,13 @@ var BslQueryBuilderCore = (() => {
       }
     }
     extras("afterWhere");
-    if (stmt.groupBy && stmt.groupBy.length > 0) {
+    const sets = stmt.groupingSets?.every((set) => set.every((i) => stmt.groupBy?.[i])) ? stmt.groupingSets : void 0;
+    if (sets) {
+      const text = (i) => layExpression(stmt.groupBy[i], { line: 1, base: 1, anchor: 1 }, indent, newline);
+      lines.push("", "\u0421\u0413\u0420\u0423\u041F\u041F\u0418\u0420\u041E\u0412\u0410\u0422\u042C \u041F\u041E", `${indent}\u0413\u0420\u0423\u041F\u041F\u0418\u0420\u0423\u042E\u0429\u0418\u041C \u041D\u0410\u0411\u041E\u0420\u0410\u041C`, `${indent}(`);
+      sets.forEach((set, i) => lines.push(`${indent}${indent}(${set.map(text).join(", ")})${i < sets.length - 1 ? "," : ""}`));
+      lines.push(`${indent})`);
+    } else if (stmt.groupBy && stmt.groupBy.length > 0) {
       lines.push("", "\u0421\u0413\u0420\u0423\u041F\u041F\u0418\u0420\u041E\u0412\u0410\u0422\u042C \u041F\u041E");
       for (let i = 0; i < stmt.groupBy.length; i++) {
         const comma = i < stmt.groupBy.length - 1 ? "," : "";

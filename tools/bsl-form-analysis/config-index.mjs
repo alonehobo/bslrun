@@ -295,7 +295,7 @@ export class ConfigIndex {
       const text = this.source.read(owner, rel);
       if (text == null) continue;
       const head = text.slice(0, 2000);
-      const kind = /<DataCompositionSchema[\s>]/.test(head) ? 'dcs' : /xmlns="http:\/\/v8\.1c\.ru\/8\.2\/data\/spreadsheet"/.test(head) ? 'spreadsheet' : null;
+      const kind = /<DataCompositionSchema[\s>]/.test(head) ? 'dcs' : /xmlns="http:\/\/v8\.1c\.ru\/8\.2\/data\/spreadsheet"/.test(head) ? 'spreadsheet' : /<AppearanceTemplate[\s>]/.test(head) ? 'look' : null;
       return kind ? { kind, text } : null;
     }
     return null;
@@ -344,6 +344,12 @@ export class ConfigIndex {
     const meta = mergeObjectMeta(['', ...this.source.extensions].map((owner) => this.source.read(owner, rel)), dir, readType, this.commonAttributes());
     this.cache.set(key, meta);
     return meta;
+  }
+
+  /** Whether the values of a catalog have parents: 'folders', 'items' — items under items, false — not, null — there is no descriptor. */
+  hierarchical(dir, name) {
+    for (const owner of ['', ...this.source.extensions]) { const t = this.source.read(owner, dir + '/' + name + '.xml'), own = t && /<Hierarchical>\s*(true|false)\s*</.exec(t); if (own) return own[1] === 'true' && (/<HierarchyType>\s*HierarchyOfItems/.test(t) ? 'items' : 'folders'); if (t) return false; }
+    return null;
   }
 
   // The fields of a register's table (Остатки, СрезПоследних and the like included): [{ name, types }].

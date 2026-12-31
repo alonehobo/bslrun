@@ -14,7 +14,7 @@
 import { canonRef, refTypeOf } from './mocks.mjs';
 
 export class QueryGap extends Error {
-  constructor(kind, name) { super((kind === 'table' ? 'Нет таблицы ' : kind === 'param' ? 'Нет параметра &' : 'Нет поля ') + name); this.kind = kind; this.name = name; }
+  constructor(kind, name) { super((kind === 'table' ? 'Нет таблицы ' : kind === 'param' ? 'Нет параметра &' : kind === 'order' ? 'Не известен порядок видов ссылок ' : 'Нет поля ') + name); this.kind = kind; this.name = name; }
 }
 export class QueryUnsupported extends Error {}
 // The platform's own error of a query, raised where it is run.
@@ -118,8 +118,7 @@ class qQueryRun {
     else if (src.type === 'Table') table = this.virtualOf(src, clause.alias, reads) || this.tableOf(src.name);
     else throw new QueryUnsupported('Источник ' + src.type);
     // Without КАК: Справочник.Х is Х, РегистрНакопления.Х.Остатки is ХОстатки.
-    const parts = src.type === 'Table' ? String(src.name).split('.') : [];
-    const alias = String(clause.alias || (parts.length > 2 ? parts[1] + parts[2] : parts[parts.length - 1] || '')).toLowerCase();
+    const alias = qAliasOf(clause);
     if (reads && src.type === 'Table' && qGroupedVirtual(src.name)) table = this.groupedVirtual(table, alias, reads, src.name, (src.params || []).some((p) => p && p.type === 'Identifier' && /^(авто|auto)$/i.test(p.name)));
     return { alias, name: src.type === 'Table' ? src.name : alias, columns: table.columns, rows: table.rows, table };
   }
@@ -183,6 +182,8 @@ class qQueryRun {
       g.set(dr, qNum(passive ? 0 : active ? net : Math.max(net, 0)));
       g.set(cr, qNum(active ? 0 : passive ? -net : Math.max(-net, 0)));
     });
+    // ОборотыДтКт summed: a side without an account (off-balance) moves zero, not NULL (БП 2, 2026-12-30).
+    if (!all && /(оборотыдткт|drcrturnovers)$/i.test(name)) for (const g of groups.values()) for (const c of resources) if (qIsNull(g.get(c.toLowerCase()))) g.set(c.toLowerCase(), Q_ZERO);
     if (!table.periods) this.runningBalances(table, dims, resources, groups);
     // Without a dimension it is one row of totals, zero or NULL ones too (an aggregate without СГРУППИРОВАТЬ).
     if (!dims.length) {
@@ -312,10 +313,13 @@ class qQueryRun {
       const e = at(n);
       if (!e) return null;
       const v = this.eval(e, { env: new Map(), sources: [] });
-      if (qIsNull(v) || v.k === 'undef' || (v.k === 'date' && /^00010101/.test(v.v))) return null;
-      if (v.k !== 'date') throw new QueryUnsupported('Граница периода ' + src.name);
-      return v;
+      const edge = qEdge(v);
+      if (edge === undefined) throw new QueryUnsupported('Граница периода ' + src.name);
+      return edge;
     };
+    const recorderOf = (r) => r.get('регистратор') || r.get('recorder') || Q_NULL;
+    // A record against a bound: a МоментВремени tells apart the documents of its second.
+    const against = (p, r, edge) => qCompareValues(p, edge) || (edge.moment ? this.recorderOrder(recorderOf(r), edge.moment) : 0);
     const off = (r) => { const v = r.get('активность') || r.get('active'); return !!v && v.k === 'bool' && !v.v; };
     const period = (r) => r.get('период') || r.get('period') || Q_NULL;
     const rows = base.rows.filter((r) => !off(r)).filter(holds(base));
@@ -326,7 +330,8 @@ class qQueryRun {
       for (const r of rows) {
         const p = period(r);
         if (p.k !== 'date') throw new QueryGap('field', parts.slice(0, 2).join('.') + '.Период');
-        if (edge && qCompareValues(p, edge) * kind.slice > 0) continue;
+        const side = edge ? against(p, r, edge) * kind.slice : -1;
+        if (side > 0 || (side === 0 && edge.shut)) continue;
         const k = keyOf(r), was = best.get(k);
         if (!was || qCompareValues(p, period(was)) * kind.slice > 0) best.set(k, r);
       }
@@ -361,6 +366,8 @@ class qQueryRun {
     }
     const bounds = kind.both && marks.length && at(3) ? String(at(3).name || (at(3).parts || []).join('.') || '').toUpperCase() : '';
     const from = kind.onlyBalance ? null : date(0), to = kind.onlyBalance ? date(0) : date(1);
+    // ОстаткиИОбороты keeps the document of a МоментВремени shut out by its Граница: what of the others is not known.
+    if (kind.both && [from, to].some((x) => x && x.moment && x.shut)) throw new QueryUnsupported('Граница с МоментВремени, ВидГраницы.Исключая в ' + src.name);
     const groups = new Map();
     const colNames = new Map();
     // КоличествоПриход in lower case: made once.
@@ -378,8 +385,8 @@ class qQueryRun {
       const p = period(r);
       if ((from || to || word) && p.k !== 'date') throw new QueryGap('field', parts.slice(0, 2).join('.') + '.Период');
       // Остатки: before the date; the end of the turnovers is in them.
-      if (to && (kind.onlyBalance ? qCompareValues(p, to) >= 0 : qCompareValues(p, to) > 0)) continue;
-      const before = !!from && qCompareValues(p, from) < 0;
+      if (to) { const side = against(p, r, to); if (side > 0 || (side === 0 && (kind.onlyBalance ? !to.open : to.shut))) continue; }
+      const since = from ? against(p, r, from) : 1, before = since < 0 || (since === 0 && !!from.shut);
       if (before && !kind.both) continue;
       if (moves && !moves(r)) continue;
       const own = before ? [] : marks.map((m) => markOf(m, r, p));
@@ -411,7 +418,9 @@ class qQueryRun {
     if (marks.length && kind.both) {
       const out = [];
       for (const { opening, list } of running.values()) {
-        list.sort((a, b) => qCompareValues(a.at, b.at) || qRecorderOrder(a.recorder, b.recorder) || (fine && a.line && b.line ? qCompareForOrder(a.line, b.line) : 0));
+        // Of two documents of one second and of different kinds the first is told by the base alone: it matters to the balances read.
+        const strict = fine && resources.some((x) => isRead(x + 'НачальныйОстаток') || isRead(x + 'КонечныйОстаток'));
+        list.sort((a, b) => qCompareValues(a.at, b.at) || (strict ? this.recorderOrder(a.recorder, b.recorder) : qRecorderOrder(a.recorder, b.recorder)) || (fine && a.line && b.line ? qCompareForOrder(a.line, b.line) : 0));
         const sum = new Map(resources.map((x) => [x, opening ? opening.get((x + 'КонечныйОстаток').toLowerCase()).v : 0]));
         const rowAt = (point) => {
           const g = new Map([...marks.map((m) => [m.toLowerCase(), m === 'Регистратор' ? { k: 'undef' } : m === 'НомерСтроки' ? qNum(0) : markOf(m, null, point)]), ...dims.map((d) => [d.toLowerCase(), (opening || list[0].g).get(d.toLowerCase()) || Q_NULL]), ...resources.flatMap((x) => forms.map((f) => [col(x, f), Q_ZERO]))]);
@@ -435,6 +444,21 @@ class qQueryRun {
       return { ...qTable([...marks, ...dims, ...resources.flatMap((x) => forms.map((f) => x + f))], out), periods: true };
     }
     return qTable([...marks, ...dims, ...resources.flatMap((x) => forms.map((f) => x + f))], [...groups.values()]);
+  }
+
+  // Documents of one second in the order of the base: by their kinds (the numbers the base gave their tables,
+  // not in a dump: the data set's typeOrder), then by the reference.
+  recorderOrder(a, b) {
+    if (!a || !b || a.k !== 'mdenum' || b.k !== 'mdenum') return 0;
+    const kind = (v) => canonRef(v.text).split('.').slice(0, 2).join('.');
+    const x = kind(a), y = kind(b);
+    if (x === y) return qCompareValues(a, b);
+    const order = this.env.typeOrder || [], i = order.indexOf(x), j = order.indexOf(y);
+    if (i < 0 || j < 0) {
+      if (this.env.generator) return qRecorderOrder(a, b);
+      throw new QueryGap('order', [a, b].map((v) => v.text.split('.').slice(0, 2).join('.')).sort().join(', '));
+    }
+    return Math.sign(i - j);
   }
 
   tableOf(name) {
@@ -474,8 +498,24 @@ class qQueryRun {
   }
 
   // The rows of ИЗ with the joins: each a Map alias -> row (null: the row a left join did not find).
-  fromRows(from, reads) {
+  fromRows(from, reads, where = null) {
     if (!from || !from.length) return { sources: [], rows: [new Map()] };
+    // ИЗ А, Б, В ГДЕ В.Ключ = А.Ссылка: joined by the equalities of ГДЕ, each source after one it is tied to.
+    if (from.length > 1 && where) {
+      const parts = from.map((clause) => this.fromRows([clause], reads)), left = parts.slice(1);
+      const done = [...parts[0].sources];
+      let rows = parts[0].rows;
+      while (left.length) {
+        let near = null, at = left.findIndex((p) => (near = this.joinIndex(where, p, [...done, ...p.sources])));
+        if (at < 0) at = 0;
+        const [next] = left.splice(at, 1);
+        done.push(...next.sources);
+        const out = [];
+        for (const r of rows) for (const i of near ? near(r) : next.rows.keys()) { const env = new Map(r); for (const [k, v] of next.rows[i]) env.set(k, v); out.push(env); qTooMany(out); }
+        rows = out;
+      }
+      return { sources: parts.flatMap((p) => p.sources), rows };
+    }
     const sources = [];
     let rows = [new Map()];
     // A source of ИЗ or of a join: its rows as Maps; a nested join (А ЛЕВОЕ СОЕДИНЕНИЕ (Б … В)) gives several aliases.
@@ -490,7 +530,7 @@ class qQueryRun {
       const first = part(clause);
       const before = rows;
       rows = [];
-      for (const r of before) for (const x of first.rows) rows.push(merged(r, x));
+      for (const r of before) for (const x of first.rows) { rows.push(merged(r, x)); qTooMany(rows); }
       sources.push(...first.sources);
       for (const j of clause.joins || []) {
         const s = part({ source: j.source, alias: j.alias });
@@ -503,7 +543,7 @@ class qQueryRun {
           let any = false;
           for (const i of near ? near(r) : s.rows.keys()) {
             const env = merged(r, s.rows[i]);
-            if (this.truth(this.eval(j.on, { env, sources })) === true) { out.push(env); any = true; matchedRight.add(i); }
+            if (this.truth(this.eval(j.on, { env, sources })) === true) { out.push(env); any = true; matchedRight.add(i); qTooMany(out); }
           }
           if (!any && (j.joinType === 'Left' || j.joinType === 'Full')) out.push(merged(r, none(s.sources)));
         }
@@ -524,11 +564,11 @@ class qQueryRun {
       const walk = (x) => {
         if (!x || typeof x !== 'object') return;
         if (Array.isArray(x)) { x.forEach(walk); return; }
+        if (x.type === 'FunctionCall' && /^(ЗНАЧЕНИЕ|VALUE|ТИП|TYPE)$/i.test(x.name)) return;
         if (x.type === 'Select' || x.type === 'Aggregate' || x.type === 'RawExpression' || x.type === 'Identifier') heads.add('?');
         else if (x.type === 'CompoundIdentifier') heads.add(sources.some((o) => o.alias === String(x.parts[0]).toLowerCase()) ? String(x.parts[0]).toLowerCase() : '?');
         else Object.values(x).forEach(walk);
       };
-      if (e.type !== 'CompoundIdentifier') return null;
       walk(e);
       return heads.has('?') ? null : [...heads].some((h) => own.has(h)) ? 'own' : 'other';
     };
@@ -552,7 +592,8 @@ class qQueryRun {
     try {
       s.rows.forEach((x, i) => { const k = keyOf(0, x); if (k === null) return; if (index.has(k)) index.get(k).push(i); else index.set(k, [i]); });
     } catch { return null; }
-    return (env) => { const k = keyOf(1, env); return k === null ? [] : index.get(k) || []; };
+    // An expression that cannot be computed for a row is left to the condition itself.
+    return (env) => { let k; try { k = keyOf(1, env); } catch { return s.rows.map((_, i) => i); } return k === null ? [] : index.get(k) || []; };
   }
 
   select(q) {
@@ -762,24 +803,37 @@ class qQueryRun {
 
   // One ВЫБРАТЬ: inUnion — a part of ОБЪЕДИНИТЬ (its УПОРЯДОЧИТЬ ПО is the whole one's).
   selectOne(q, inUnion = false) {
-    const { sources, rows } = this.fromRows(q.from, qReads(q));
+    // ПЕРВЫЕ 0 gives the columns alone: the sources are not joined.
+    if (Number(q.top) === 0 && q.top !== null && q.top !== undefined && !qHasStar(q.fields)) {
+      const named = (list) => (list || []).flatMap((c) => (c.source.type === 'JoinedTable' ? named(c.source.clauses) : [{ alias: qAliasOf(c), name: c.source.type === 'Table' ? c.source.name : '', columns: [] }]).concat(named(c.joins)));
+      return qTable(this.expandFields(q.fields, named(q.from)).map((f) => f.name), []);
+    }
+    const { sources, rows } = this.fromRows(q.from, qReads(q), q.where);
     const filtered = q.where ? rows.filter((env) => this.truth(this.eval(q.where, { env, sources })) === true) : rows;
     const fields = this.expandFields(q.fields, sources);
     const grouped = (q.groupBy && q.groupBy.length) || fields.some((f) => qHasAggregate(f.expression)) || (q.having && qHasAggregate(q.having));
     let out = [];
     if (grouped) {
-      const groups = new Map();
-      for (const env of filtered) {
-        const key = (q.groupBy || []).map((g) => qValueKey(this.eval(g, { env, sources }))).join('\u0001');
-        if (!groups.has(key)) groups.set(key, []);
-        groups.get(key).push(env);
-      }
-      // Aggregates without СГРУППИРОВАТЬ: one row, also over no rows.
-      if (!groups.size && !(q.groupBy && q.groupBy.length)) groups.set('', []);
-      for (const group of groups.values()) {
-        const ctx = { env: group[0] || qEmptyEnv(sources), sources, group };
-        if (q.having && this.truth(this.eval(q.having, ctx)) !== true) continue;
-        out.push({ ctx, values: fields.map((f) => this.eval(f.expression, ctx)) });
+      const by = q.groupBy || [];
+      // ГРУППИРУЮЩИМ НАБОРАМ: the rows grouped by each set in turn; what the set lacks is NULL, inside an aggregate too.
+      // The set () gives the row of totals, as a server base does (a file base leaves it out beside other sets).
+      for (const set of q.groupingSets || [by.map((_, i) => i)]) {
+        const names = q.groupingSets ? by.map((g) => qPathOf(g)) : null;
+        const lacks = names && names.filter((_, i) => !set.includes(i)).filter((n) => !set.some((i) => names[i] === n));
+        const more = names ? { lacks, holds: set.map((i) => names[i]) } : { holds: by.map((g) => qPathOf(g)) };
+        const groups = new Map();
+        for (const env of filtered) {
+          const key = set.map((i) => qValueKey(this.eval(by[i], { env, sources }))).join('\u0001');
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(env);
+        }
+        // Aggregates without СГРУППИРОВАТЬ: one row, also over no rows.
+        if (!groups.size && !set.length) groups.set('', []);
+        for (const group of groups.values()) {
+          const ctx = { env: group[0] || qEmptyEnv(sources), sources, group, ...more };
+          if (q.having && this.truth(this.eval(q.having, ctx)) !== true) continue;
+          out.push({ ctx, values: fields.map((f) => this.eval(f.expression, ctx)) });
+        }
       }
     } else out = filtered.map((env, i) => { const ctx = { env, sources, ...(q.into && !inUnion && !(q.unions && q.unions.length) && !q.orderBy && !q.distinct ? { row: i + 1 } : {}) }; return { ctx, values: fields.map((f) => this.eval(f.expression, ctx)) }; });
     const columns = fields.map((f) => f.name);
@@ -830,7 +884,7 @@ class qQueryRun {
     if (items.some((it) => it.hierarchy)) return this.orderByHierarchy(rows, items, columns, autoOrder);
     // АВТОУПОРЯДОЧИВАНИЕ of references: folders first, then the presentation.
     const auto = (v) => (autoOrder && v && v.k === 'mdenum' && !qEmptyRef(v) ? { auto: this.autoKey(v) } : v);
-    const compare = (a, b) => { if (!(a && a.auto) || !(b && b.auto)) return qCompareForOrder(a && a.auto ? Q_NULL : a, b && b.auto ? Q_NULL : b); return qCompareForOrder(a.auto[0], b.auto[0]) || qCompareForOrder(a.auto[1], b.auto[1]); };
+    const compare = (a, b) => { if (!(a && a.auto) || !(b && b.auto)) return this.sortOrder(a && a.auto ? Q_NULL : a, b && b.auto ? Q_NULL : b); return qCompareForOrder(a.auto[0], b.auto[0]) || qCompareForOrder(a.auto[1], b.auto[1]); };
     const keyed = rows.map((r) => ({ r, keys: items.map((it) => auto(this.orderValue(it.expression, r, columns))) }));
     keyed.sort((a, b) => {
       for (let i = 0; i < items.length; i++) {
@@ -909,10 +963,19 @@ class qQueryRun {
     const key = rest[0].toLowerCase();
     // A made-up table makes the column the query asks for.
     if (!row.has(key) && src.table && src.table.generated) this.env.generator.addColumn(src.table, rest[0]);
-    if (!row.has(key)) throw new QueryGap('field', src.name + '.' + rest[0]);
     let v = row.get(key);
+    if (v === undefined && Q_MOMENT_FIELD.test(key) && this.env.moment) v = this.momentOf(row, src.name);
+    if (v === undefined) throw new QueryGap('field', src.name + '.' + rest[0]);
     for (const f of rest.slice(1)) v = this.deref(v, f);
     return v;
+  }
+
+  // МоментВремени of a document or a register's record: its date and the document.
+  momentOf(row, name) {
+    const pick = (...names) => names.map((n) => row.get(n)).find((x) => x !== undefined);
+    const at = pick('дата', 'date', 'период', 'period'), ref = pick('ссылка', 'ref', 'регистратор', 'recorder');
+    if (!at || !ref) throw new QueryGap('field', name + '.' + (at ? 'Ссылка' : 'Дата'));
+    return qIsNull(at) || qIsNull(ref) ? Q_NULL : this.env.moment(at, ref);
   }
 
   // Ссылка.Реквизит: the row of the reference's table (Ссылка equal to it) or the data set's object.
@@ -926,6 +989,7 @@ class qQueryRun {
     if (table) {
       const own = this.rowOf(table, v);
       if (own && own.has(field.toLowerCase())) return own.get(field.toLowerCase());
+      if (own && Q_MOMENT_FIELD.test(field.toLowerCase()) && this.env.moment) return this.momentOf(own, text);
     }
     const a = this.env.attribute(v, field);
     if (a !== undefined && a !== null) return a;
@@ -939,10 +1003,17 @@ class qQueryRun {
     if (v.k === 'date') { const d = String(v.v).padEnd(14, '0'); return d.slice(6, 8) + '.' + d.slice(4, 6) + '.' + d.slice(0, 4) + ' ' + Number(d.slice(8, 10)) + ':' + d.slice(10, 12) + ':' + d.slice(12, 14); }
     if (v.k === 'mdenum') {
       if (qEmptyRef(v)) return '';
-      const table = this.env.table(tableKey(v.text.split('.').slice(0, 2).join('.'))), row = table && !/^(документ|задач|бизнес)/i.test(v.text) && this.rowOf(table, v), name = row && row.get('наименование');
-      if (name && name.k === 'str') return name.v;
-      const own = this.env.shown ? this.env.shown(v) : null;
-      return own ?? v.text.split('.').pop();
+      const table = this.env.table(tableKey(v.text.split('.').slice(0, 2).join('.'))), row = table && this.rowOf(table, v), given = row && (row.get('представление') || row.get('presentation'));
+      if (given && given.k === 'str') return given.v;
+      const asked = () => new QueryGap('field', v.text.split('.').slice(0, 2).join('.') + '.Представление');
+      // The configuration makes the presentation itself (ОбработкаПолученияПредставления).
+      if (!this.env.generator && this.env.ownPresentation && this.env.ownPresentation(v)) throw asked();
+      const name = row && row.get('наименование');
+      if (name && name.k === 'str' && !/^(документ|задач|бизнес)/i.test(v.text)) return name.v;
+      const own = this.env.shown ? this.env.shown(v, row) : null;
+      if (own != null) return own;
+      if (this.env.generator || !this.env.shown || /^перечислен/i.test(v.text)) return v.text.split('.').pop();
+      throw asked();
     }
     return qTextOf(v);
   }
@@ -993,6 +1064,11 @@ class qQueryRun {
   truth(v) { return qIsNull(v) ? null : v.k === 'bool' ? v.v : null; }
 
   eval(e, ctx) {
+    if (ctx.lacks && ctx.lacks.length && e.type !== 'Literal' && e.type !== 'Parameter') {
+      const path = qPathOf(e);
+      // Т.Контрагент.Код goes with Т.Контрагент.
+      if (path && !ctx.holds.some((h) => path === h || path.startsWith(h + '.')) && ctx.lacks.some((n) => path === n || path.startsWith(n + '.') || (/\.(ссылка|ref)$/.test(n) && path.startsWith(n.replace(/[^.]+$/, ''))))) return Q_NULL;
+    }
     switch (e.type) {
       case 'Literal':
         if (e.valueType === 'string') return qStr(String(e.value));
@@ -1056,10 +1132,10 @@ class qQueryRun {
     switch (op) {
       case '=': return qBool(qCompareValues(a, b) === 0);
       case '<>': case '!=': return qBool(qCompareValues(a, b) !== 0);
-      case '<': return qBool(qCompareValues(a, b) < 0);
-      case '>': return qBool(qCompareValues(a, b) > 0);
-      case '<=': return qBool(qCompareValues(a, b) <= 0);
-      case '>=': return qBool(qCompareValues(a, b) >= 0);
+      case '<': return qBool(this.valueOrder(a, b) < 0);
+      case '>': return qBool(this.valueOrder(a, b) > 0);
+      case '<=': return qBool(this.valueOrder(a, b) <= 0);
+      case '>=': return qBool(this.valueOrder(a, b) >= 0);
       case '+':
         if (a.k === 'str' || b.k === 'str') return qStr(qTextOf(a) + qTextOf(b));
         if (a.k === 'date' || b.k === 'date') throw new QueryFailure('Неверные параметры "+"');
@@ -1134,6 +1210,13 @@ class qQueryRun {
     return result === null ? Q_NULL : qBool(e.not ? !result : result);
   }
 
+  // УПОРЯДОЧИТЬ ПО a reference of several kinds: as the base orders them, an empty one by its kind too.
+  sortOrder(a, b) {
+    return a && b && a.k === 'mdenum' && b.k === 'mdenum' && !this.env.generator ? this.recorderOrder(a, b) : qCompareForOrder(a, b);
+  }
+
+  valueOrder(a, b) { return a.k === 'mdenum' && b.k === 'mdenum' ? this.recorderOrder(a, b) : qCompareValues(a, b); }
+
   aggregate(e, ctx) {
     if (!ctx.group) throw new QueryUnsupported('Агрегатная функция вне группировки');
     const star = e.expression && e.expression.type === 'Identifier' && e.expression.name === '*';
@@ -1143,8 +1226,8 @@ class qQueryRun {
       case 'Count': return qNum(values.length);
       case 'Sum': return values.length ? qNum(qSum(values.map(qNumberOf))) : Q_NULL;
       case 'Avg': return values.length ? qNum(qSum(values.map(qNumberOf)) / values.length) : Q_NULL;
-      case 'Min': return values.length ? values.reduce((m, v) => (qCompareValues(v, m) < 0 ? v : m)) : Q_NULL;
-      case 'Max': return values.length ? values.reduce((m, v) => (qCompareValues(v, m) > 0 ? v : m)) : Q_NULL;
+      case 'Min': return values.length ? values.reduce((m, v) => (this.valueOrder(v, m) < 0 ? v : m)) : Q_NULL;
+      case 'Max': return values.length ? values.reduce((m, v) => (this.valueOrder(v, m) > 0 ? v : m)) : Q_NULL;
       default: throw new QueryUnsupported('Агрегат ' + e.aggregateType);
     }
   }
@@ -1158,6 +1241,17 @@ class qQueryRun {
       case 'АВТОНОМЕРЗАПИСИ': case 'RECORDAUTONUMBER':
         if (!ctx.row) throw new QueryUnsupported('АВТОНОМЕРЗАПИСИ здесь');
         return qNum(ctx.row);
+      case 'СГРУППИРОВАНОПО': case 'GROUPEDBY': {
+        if (!ctx.holds) throw new QueryUnsupported('СГРУППИРОВАНОПО вне группировки');
+        return qBool(ctx.holds.includes(qPathOf(e.args[0])));
+      }
+      case 'УНИКАЛЬНЫЙИДЕНТИФИКАТОР': case 'UUID': {
+        const v = arg(0);
+        if (qIsNull(v)) return Q_NULL;
+        const id = v.k === 'mdenum' && (qEmptyRef(v) ? '00000000-0000-0000-0000-000000000000' : (/\.([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})$/i.exec(v.text) || [])[1]);
+        if (!id || !this.env.uuid) throw new QueryUnsupported('УНИКАЛЬНЫЙИДЕНТИФИКАТОР значения ' + (v.text || v.k));
+        return this.env.uuid(id.toLowerCase());
+      }
       case 'ЕСТЬNULL': case 'ISNULL': { const v = arg(0); return qIsNull(v) ? arg(1) : v; }
       case 'ЗНАЧЕНИЕ': case 'VALUE': {
         const x = e.args[0];
@@ -1253,6 +1347,26 @@ function qHasAggregate(e) {
   return Object.values(e).some((v) => (Array.isArray(v) ? v.some(qHasAggregate) : qHasAggregate(v)));
 }
 
+// An expression told by its text: Т.Поле, or the whole of it.
+const Q_PATHS = new WeakMap();
+function qPathOf(e) {
+  if (!Q_PATHS.has(e)) {
+    const plain = (k, v) => (k === 'raw' || k === 'start' || k === 'end' || k === 'location' ? undefined : typeof v === 'string' ? v.toLowerCase() : v);
+    Q_PATHS.set(e, e.type === 'CompoundIdentifier' ? e.parts.join('.').toLowerCase() : e.type === 'Identifier' ? e.name.toLowerCase() : JSON.stringify(e, plain));
+  }
+  return Q_PATHS.get(e);
+}
+
+function qAliasOf(clause) {
+  const parts = clause.source.type === 'Table' ? String(clause.source.name).split('.') : [];
+  return String(clause.alias || (parts.length > 2 ? parts[1] + parts[2] : parts[parts.length - 1] || '')).toLowerCase();
+}
+
+// A product of tables that would not fit in memory is not computed.
+const Q_MAX_ROWS = 3000000;
+function qTooMany(rows) { if (rows.length > Q_MAX_ROWS) throw new QueryUnsupported('соединение таблиц даёт больше ' + Q_MAX_ROWS + ' строк'); }
+const qHasStar = (fields) => (fields || []).some((f) => typeof f.expression === 'string' || (f.expression.type === 'Identifier' && f.expression.name === '*') || (f.expression.type === 'CompoundIdentifier' && f.expression.parts.includes('*')));
+
 function qEmptyEnv(sources) { const env = new Map(); for (const s of sources) env.set(s.alias, null); return env; }
 
 // The virtual tables of a register the platform groups by the dimensions a query reads; СрезПоследних is not one.
@@ -1276,7 +1390,7 @@ function qRecorderOrder(a, b) {
   const x = key(a), y = key(b);
   return x < y ? -1 : x > y ? 1 : 0;
 }
-const Q_VT_PERIOD = /^(период(секунда|минута|час|день|неделя|декада|месяц|квартал|полугодие|год)?|регистратор|номерстроки|(second|day|week|tendays|month|quarter|halfyear|year)?period|recorder|linenumber)$/i;
+const Q_VT_PERIOD = /^(уточнениепериода|период(секунда|минута|час|день|неделя|декада|месяц|квартал|полугодие|год)?|регистратор|номерстроки|(second|day|week|tendays|month|quarter|halfyear|year)?period|recorder|linenumber)$/i;
 // A balance of an accounting register on the Дт side: СуммаОстатокДт, СуммаНачальныйРазвернутыйОстатокДт.
 const Q_VT_BALANCE_DR = /(остаток|balance)(дт|dr)$/i;
 // A sum of the decimal amounts of a register: as many fraction digits as its terms, so that the
@@ -1381,7 +1495,18 @@ function qTextOf(v) {
   if (v.k === 'bool') return v.v ? 'Да' : 'Нет';
   if (v.k === 'undef' || v.k === 'null') return '';
   if (v.k === 'date') return v.v;
+  if (v.uuid) return v.uuid;
   throw new QueryUnsupported('Не строка: ' + v.k);
+}
+
+const Q_MOMENT_FIELD = /^(моментвремени|pointintime)$/;
+// A bound of a virtual table: a date, a МоментВремени, a Граница of either. { k: 'date', v, moment — the document,
+// open — Включая said, shut — Исключая }; null — no bound, undefined — not one.
+function qEdge(v) {
+  if (qIsNull(v) || v.k === 'undef') return null;
+  if (v.edge) { const own = qEdge(v.edge.value); return own && { ...own, open: !v.edge.shut, shut: v.edge.shut }; }
+  if (v.moment) return v.moment.date.k !== 'date' ? undefined : { ...v.moment.date, ...(v.moment.ref.k === 'mdenum' && !qEmptyRef(v.moment.ref) ? { moment: v.moment.ref } : {}) };
+  return v.k !== 'date' ? undefined : /^00010101/.test(v.v) ? null : { ...v };
 }
 
 function qSameRef(a, b) { return a && b && a.k === 'mdenum' && b.k === 'mdenum' && canonRef(a.text) === canonRef(b.text); }
@@ -1396,6 +1521,8 @@ function qValueKey(v) {
   if (v.k === 'bool') return 'b' + v.v;
   if (v.k === 'undef') return 'u';
   if (v.k === 'type') return 't' + v.name.toLowerCase();
+  if (v.uuid) return 'i' + v.uuid;
+  if (v.moment) return 'm' + v.moment.date.v + qValueKey(v.moment.ref);
   throw new QueryUnsupported('Значение вида ' + v.k + ' в группировке');
 }
 
@@ -1408,6 +1535,8 @@ function qCompareValues(a, b) {
   if (a.k === 'bool' && b.k === 'bool') return Math.sign(+a.v - +b.v);
   if (a.k === 'mdenum' && b.k === 'mdenum') return canonRef(a.text) === canonRef(b.text) ? 0 : qEmptyRef(a) !== qEmptyRef(b) ? (qEmptyRef(a) ? -1 : 1) : qRecorderOrder(a, b);
   if (a.k === 'undef' && b.k === 'undef') return 0;
+  if (a.uuid && b.uuid) return a.uuid < b.uuid ? -1 : a.uuid > b.uuid ? 1 : 0;
+  if (a.moment && b.moment) return qCompareValues(a.moment.date, b.moment.date) || qCompareValues(a.moment.ref, b.moment.ref);
   if (a.k === 'type' && b.k === 'type') return Math.sign(a.name.toLowerCase().localeCompare(b.name.toLowerCase(), 'ru'));
   // Values of different types are not equal; their order is the kind's.
   const rank = (v) => ['undef', 'bool', 'num', 'date', 'str', 'mdenum', 'type'].indexOf(v.k);
@@ -1418,7 +1547,7 @@ function qCompareForOrder(a, b) {
   return qCompareValues(a, b);
 }
 
-function qLikeRegex(pattern, escape) {
+export function qLikeRegex(pattern, escape) {
   let out = '';
   for (let i = 0; i < pattern.length; i++) {
     const c = pattern[i];

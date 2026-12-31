@@ -25,6 +25,7 @@ test('what is not followed is asked, never given wrong', () => {
   const group = 'Г = Н.Структура.Добавить(Тип("ГруппировкаКомпоновкиДанных")); Г.Выбор.Элементы.Добавить(Тип("АвтоВыбранноеПолеКомпоновкиДанных")); ';
   const count = 'Результат = Т9.Количество();';
   assert.equal(status(base + field + group + '‹run›' + count), 'done');
-  assert.equal(status(base + field + group + 'Ф = Г.ПоляГруппировки.Элементы.Добавить(Тип("ПолеГруппировкиКомпоновкиДанных")); Ф.Поле = Новый ПолеКомпоновкиДанных("Т"); Ф.ТипГруппировки = ТипГруппировкиКомпоновкиДанных.Иерархия; ‹run›' + count), 'needs-answers');
+  assert.equal(status(base + field + group + 'Ф = Г.ПоляГруппировки.Элементы.Добавить(Тип("ПолеГруппировкиКомпоновкиДанных")); Ф.Поле = Новый ПолеКомпоновкиДанных("Т"); Ф.ТипГруппировки = ТипГруппировкиКомпоновкиДанных.Иерархия; ‹run›' + count), 'done');
+  assert.equal(status(base + field + group + field.replace('"Т"', '"СистемныеПоля.НомерПоПорядку"') + '‹run›' + count), 'needs-answers');
   assert.equal(status(base + field + group + 'Если Парам = 1 Тогда Н.Выбор.Элементы.Очистить(); КонецЕсли; ‹run›' + count), 'needs-answers');
 });

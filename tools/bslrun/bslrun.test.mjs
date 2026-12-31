@@ -301,3 +301,27 @@ test('a method of a global common module is run', (t) => {
   const r = run(openCode('Функция Т()\nН = 4; Удвоить(Н); Возврат Н;\nКонецФункции', { base: dir }), { method: 'Т' });
   assert.deepEqual([r.status, r.value.display], ['done', '8']);
 });
+
+test('a query: the presentation of a document, МоментВремени, УникальныйИдентификатор', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bslrun-shown-'));
+  try {
+    const put = (rel, text) => { const p = path.join(dir, 'src/cf', rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); };
+    const doc = (name, title) => `<MetaDataObject><Document><Properties><Name>${name}</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>${title}</v8:content></v8:item></Synonym></Properties><ChildObjects/></Document></MetaDataObject>`;
+    put('Configuration.xml', '<MetaDataObject><Configuration><Properties><Name>Т</Name></Properties><ChildObjects><Document>Заказ</Document><Document>Счет</Document></ChildObjects></Configuration></MetaDataObject>');
+    put('Documents/Заказ.xml', doc('Заказ', 'Заказ клиента'));
+    put('Documents/Счет.xml', doc('Счет', 'Счет'));
+    put('Documents/Счет/Ext/ManagerModule.bsl', 'Процедура ОбработкаПолученияПредставления(Данные, Представление, СтандартнаяОбработка)\nСтандартнаяОбработка = Ложь;\nПредставление = "Свой " + Данные.Номер;\nКонецПроцедуры');
+    const id = '491894d5-b90d-11e4-8271-001e101f0864';
+    const ask = (text, extra = {}) => run(openCode('Функция Т() Экспорт\nЗ = Новый Запрос("' + text + '");\nВ = З.Выполнить().Выбрать(); В.Следующий();\nВозврат Строка(В.Р);\nКонецФункции', { base: path.join(dir, 'src/cf') }),
+      { method: 'Т', mocks: { tables: { 'Документ.Заказ': [{ Ссылка: 'Документ.Заказ.' + id, Номер: 'А-1', Дата: '31.01.2026 12:00:00' }], 'Документ.Счет': [{ Ссылка: 'Документ.Счет.1', Номер: '1', Дата: '31.01.2026', ...extra }] } } });
+    const value = (text, extra) => { const r = ask(text, extra); assert.equal(r.status, 'done', JSON.stringify(r.questions)); return r.value.display; };
+    assert.equal(value('ВЫБРАТЬ ПРЕДСТАВЛЕНИЕ(Т.Ссылка) КАК Р ИЗ Документ.Заказ КАК Т'), 'Заказ клиента А-1 от 31.01.2026 12:00:00');
+    assert.equal(value('ВЫБРАТЬ УНИКАЛЬНЫЙИДЕНТИФИКАТОР(Т.Ссылка) КАК Р ИЗ Документ.Заказ КАК Т'), id);
+    assert.equal(value('ВЫБРАТЬ КОЛИЧЕСТВО(*) КАК Р ИЗ Документ.Заказ КАК Т ВНУТРЕННЕЕ СОЕДИНЕНИЕ Документ.Заказ КАК Д ПО Т.МоментВремени = Д.МоментВремени'), '1');
+    // The configuration makes this one itself: asked, not made up.
+    const own = ask('ВЫБРАТЬ ПРЕДСТАВЛЕНИЕ(Т.Ссылка) КАК Р ИЗ Документ.Счет КАК Т');
+    assert.equal(own.status, 'needs-answers');
+    assert.ok(own.questions.some((q) => /Документ\.Счет\.Представление/.test(q.question)));
+    assert.equal(value('ВЫБРАТЬ ПРЕДСТАВЛЕНИЕ(Т.Ссылка) КАК Р ИЗ Документ.Счет КАК Т', { Представление: 'Свой 1' }), 'Свой 1');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

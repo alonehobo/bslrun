@@ -104,8 +104,8 @@ function runOne(index, job) {
   // A file or a response of HTTP the mocks do not give.
   const outside = (g) => g.kind === 'file' || g.kind === 'http';
   for (const g of (r.queryGaps || []).filter(outside)) ask((g.kind === 'file' ? 'Файл: ' : 'Ответ HTTP: ') + g.name, g.kind, { answer_in: g.kind === 'file' ? 'mocks.files' : 'mocks.http', name: g.name, own: true });
-  for (const g of (r.queryGaps || []).filter((x) => !outside(x))) ask((g.kind === 'table' ? 'Таблица запроса: ' : g.kind === 'param' ? 'Параметр запроса: &' : 'Поле запроса: ') + g.name, 'query-' + g.kind,
-    { answer_in: g.kind === 'param' ? 'Запрос.УстановитьПараметр в коде' : 'mocks.tables', name: g.name, own: true });
+  for (const g of (r.queryGaps || []).filter((x) => !outside(x))) ask((g.kind === 'table' ? 'Таблица запроса: ' : g.kind === 'param' ? 'Параметр запроса: &' : g.kind === 'order' ? 'Порядок видов в базе: ' : 'Поле запроса: ') + g.name, 'query-' + g.kind,
+    { answer_in: g.kind === 'param' ? 'Запрос.УстановитьПараметр в коде' : g.kind === 'order' ? 'mocks.typeOrder' : 'mocks.tables', name: g.name, own: true });
   const total = new Set([...r.conditions, ...r.otherConditions, ...r.values, ...r.otherValues, ...(r.dialogs || []).map((d) => d.question), ...(r.notComputed || []).map((x) => x.name)]).size + (r.queryGaps || []).length;
 
   // Lines of the caller's text: those of the module run, less the lines put before it.
@@ -130,6 +130,7 @@ function runOne(index, job) {
     ...(job.view ? { view: r.view } : {}),
     engine: r.execution ? r.execution.engine : 'interpreter',
     ...(r.execution && r.execution.reason && r.execution.engine !== 'compiled' ? { engine_reason: r.execution.reason } : {}),
+    ...(r.unsupported && r.unsupported.length ? { not_supported: r.unsupported } : {}),
     questions,
     ...(total > questions.length ? { questions_more: total - questions.length } : {}),
     answered: r.answered || [],

@@ -13,7 +13,7 @@ import { parseFormXml, itemTypeOfTag, unassignedHandlers } from './form-model.mj
 import { mergeExtensions } from './form-overlay.mjs';
 import { COLLECTIONS, FORM_KINDS, isClientMethod } from './config-index.mjs';
 import { MD_SINGULAR, resolveTypes, metadataRuntimeTypeName } from './object-meta.mjs';
-import { mdRoot, mdMember, mdProperty, mdEqual, mdShow, mdByFullName, mdOtherKind, enumValueSynonym, mdChildFind, mdChildren, objectTypeTitle } from './metadata.mjs';
+import { mdRoot, mdMember, mdProperty, mdEqual, mdShow, mdByFullName, mdOtherKind, enumValueSynonym, documentPresentations, ownText, mdChildFind, mdChildren, objectTypeTitle } from './metadata.mjs';
 import { bspIntrinsic, isBspFormModule } from './bsp-adapter.mjs';
 import { EffectSummary } from './effect-summary.mjs';
 import { GLOBAL_FUNCTIONS, formatValue, jsonOf, jsonFormat, JSON_DEFAULT, moduleTitle, decOp, decCompare, decNeg, decText, decQualify, TableRow } from './bsl-builtins.mjs';
@@ -23,8 +23,11 @@ import { binOwnZip, binBuffer, bufferMethod } from './bsl-binary.mjs';
 // in a page the host loads it before this bundle.
 import '../../packages/1c-preview-core/browser/bsl-system-enums.js';
 import { textDocMethod, jsonReadMethod, jsonReadProperty, xmlWriteMethod, queryText } from './bsl-objects.mjs';
-import { hostEnv, hostNew, hostGlobal, hostFunction, isHostFunction, hostMethod, hostGet, hostSet, hostItems } from './bsl-host-objects.mjs';
-import { tabDocOfTemplate } from './bsl-tabdoc.mjs';
+import { hostEnv, newMoment, hostNew, hostGlobal, hostFunction, isHostFunction, hostMethod, hostGet, hostSet, hostItems } from './bsl-host-objects.mjs';
+import { tabDocOfTemplate, tabOfSheet, newTabDoc } from './bsl-tabdoc.mjs';
+import { lookPart } from './bsl-tabdoc-look.mjs';
+import { newPeriod, periodText } from './bsl-period.mjs';
+import { dcsSheetOf } from './bsl-dcs-sheet.mjs';
 import { hostRaw, hSet } from './bsl-host.mjs';
 import { dcsOfXml } from './bsl-dcs.mjs';
 import { writeTextFile } from './bsl-files.mjs';
@@ -816,6 +819,7 @@ export class FormAnalyzer {
     const found = this.index.templateXml ? this.index.templateXml(coll, name, template) : null;
     if (!found) return null;
     if (found.kind === 'spreadsheet') return of(tabDocOfTemplate(this.hostSide(), found.text), 'spreadsheet');
+    if (found.kind === 'look') { const look = this.newRec('МакетОформленияКомпоновкиДанных', this.text(node)); look.lookXml = found.text; return of(look, 'look'); }
     const xml = found.text;
     const run = this.options.computing ? dcsOfXml(this.hostSide(), xml) : null;
     if (run) return of(run, 'dcs');
@@ -888,7 +892,27 @@ export class FormAnalyzer {
         put(to.isTree ? to.treeTop : to, records);
       },
       loseTable: (to) => { (this.lostResults ||= new Set()).add('результат компоновки данных'); const rows = to.isTree ? to.treeTop : to; this.addTableRow(rows, { line: 0 }); rows.conds[rows.conds.length - 1] = ['результат компоновки данных']; (to.isTree ? to.holder : to).columns.set(ANY_COLUMN, ''); },
-      loseSheet: (doc) => { if (doc.k === 'rec' && doc.state) hSet(this.hostSide(), doc, 'lost', hostRaw(true)); },
+      loseSheet: (doc, why) => { if (why) (this.unsupported ||= new Set()).add('отчёт СКД: ' + why); if (doc.k === 'rec' && doc.state) hSet(this.hostSide(), doc, 'lost', hostRaw(why ? 'отчёт СКД: ' + why : true)); },
+      newSheet: () => newTabDoc(this.hostSide()),
+      // The report of a data composition put out at the end of a spreadsheet document.
+      fillSheet: (doc, plan, external) => tabOfSheet(this.hostSide(), doc, dcsSheetOf(this.hostSide(), plan, external)),
+      // The appearance templates by name: the standard ones; with a name — the XML of that one in the configuration.
+      sheetLooks: (name) => {
+        if (!name) return { ...(this.options.sheetLooks || globalThis.DcsStandardLooks) };
+        const found = this.index.templateXml ? this.index.templateXml('ОбщиеМакеты', name, name) : null;
+        return found && found.kind === 'look' ? found.text : null;
+      },
+      lookPart,
+      // A function of a common module by its name; null — there is no such one.
+      callModule: (owner, name, args) => {
+        const module = this.index.commonModule(owner, 'server'), entry = module && module.get(name.toLowerCase());
+        if (!module && !(this.index.commonModules || []).length) return undefined;
+        if (!entry || ![entry.base, entry.ext, entry.change].some((m) => m && m.exported)) return null;
+        return this.force(this.invokeEntry(module, entry, args.map((value) => ({ value, ref: null })), false, null));
+      },
+      today: () => this.force(this.mocks.now && !this.mocks.data.has('текущаядата') ? { k: 'date', v: this.mocks.now.local } : this.dataValue('ТекущаяДата')),
+      periodText: (rec) => periodText(this.hostSide(), rec),
+      newPeriod: (args) => newPeriod(this.hostSide(), args),
       valueList: (items) => ({ k: 'array', valueList: true, conds: items.map(() => null), items: items.map(([value, text, mark]) => this.born({ k: 'struct', listItem: true, map: new Map([['значение', { name: 'Значение', value }], ['представление', { name: 'Представление', value: str(text) }], ['пометка', { name: 'Пометка', value: bool(mark) }]]) })) }),
       newUuid: () => newUuid(),
       // A whole value put to a ЗаписьJSON with the default settings; null — its text is not known.
@@ -904,6 +928,15 @@ export class FormAnalyzer {
         return r;
       },
       fileBytes: (x) => { const h = this.hostSide(); return x && x.k === 'str' ? h.readFile(x.v) : null; },
+      // Whether the references of a catalog have parents; null — not known.
+      hierarchical: (type) => { const [kind, name] = type.split('.'); return /^(планвидовхар|chartofchar)/i.test(kind) ? 'folders' : /^(план|chart)/i.test(kind) ? 'items' : /^(справочник|catalog)$/i.test(kind) ? this.index.hierarchical ? this.index.hierarchical('Catalogs', name) : null : false; },
+      // Whether a field of a table of the configuration is a date with no time.
+      dayField: (table, field) => {
+        const [kind, name] = table.split('.'), dir = REGISTER_DIRS[kind.toLowerCase()] || FORM_KINDS[kind.toLowerCase()], at = (l) => l && l.find((a) => a.name.toLowerCase() === field.toLowerCase());
+        if (!dir || !name || !this.index.objectMeta) return false;
+        const a = REGISTER_DIRS[kind.toLowerCase()] ? at(this.index.registerFields(dir, name)) : at((this.index.objectMeta(dir, name) || {}).attributes);
+        return !!(a && a.quals && a.quals.date === 'Date' && a.types.length === 1);
+      },
       runQuery: (text, params) => {
         const q = this.newRec('Запрос', 'Новый Запрос');
         q.props.set('текст', text);
@@ -3722,6 +3755,30 @@ export class FormAnalyzer {
     return shown && shown.k === 'str' ? shown.v : null;
   }
 
+  // Does the configuration make the presentations of these objects itself: the manager's
+  // ОбработкаПолученияПредставления turns the standard one off, or a subscription of the documents.
+  ownPresentation(ref) {
+    const parts = refSpelling(ref.text).split('.'), dir = COLLECTIONS[parts[0].toLowerCase()];
+    if (parts.length !== 3 || !dir || parts[0] === 'Перечисления') return false;
+    const known = (this.ownPresentations ||= new Map()), key = dir + '/' + parts[1].toLowerCase();
+    if (!known.has(key)) {
+      const source = this.index.source, text = ['', ...source.extensions].map((o) => source.read(o, dir + '/' + parts[1] + '/Ext/ManagerModule.bsl') || '').join('\n');
+      const own = /(?:Процедура|Procedure)\s+(?:ОбработкаПолученияПредставления|PresentationGetProcessing)\s*\([\s\S]*?(?:КонецПроцедуры|EndProcedure)/iu.exec(text);
+      known.set(key, (own ? /(?:СтандартнаяОбработка|StandardProcessing)\s*=\s*(?:Ложь|False)/iu.test(own[0]) : false) || (dir === 'Documents' && documentPresentations(source, parts[1])));
+    }
+    return known.get(key);
+  }
+
+  // The standard presentation of a document: Заказ клиента ТД-000001 от 31.01.2024 12:00:00.
+  documentShown(ref, row) {
+    const parts = refSpelling(ref.text).split('.');
+    if (parts[0] !== 'Документы' || parts.length !== 3 || !row) return null;
+    const number = row.get('номер') || row.get('number'), date = row.get('дата') || row.get('date');
+    if (!number || !date || date.k !== 'date' || (number.k !== 'str' && number.k !== 'num')) return null;
+    const xml = this.index.source.read('', 'Documents/' + parts[1] + '.xml');
+    return xml ? (ownText(xml, 'ObjectPresentation') || ownText(xml, 'Synonym') || parts[1]) + ' ' + (number.k === 'str' ? number.v.trimEnd() : String(number.v)) + ' от ' + this.stringOf(date) : null;
+  }
+
   enumShown(v) {
     const x = v && v.k === 'lazy' ? (v.done ? v.value : null) : v;
     if (!x || x.k !== 'mdenum') return null;
@@ -5615,7 +5672,11 @@ export class FormAnalyzer {
       },
       attribute: (ref, field) => this.objectAttribute(ref.text, field) || undefined,
       meta: (name) => this.tableMeta(name),
-      shown: (v) => this.enumShown(v),
+      shown: (v, row) => this.enumShown(v) ?? this.documentShown(v, row),
+      ownPresentation: (v) => this.ownPresentation(v),
+      typeOrder: this.mocks.typeOrder,
+      uuid: (t) => this.hostSide().uuidOf(t),
+      moment: (date, ref) => newMoment(this.hostSide(), date, ref),
     };
     let results;
     try { results = runQueryPackage(ast, env); }
@@ -6036,6 +6097,7 @@ export class FormAnalyzer {
           return conds.some((c) => this.certain(c)) ? TRUE : unknown(this.text(node));
         }
         if (x.k === 'mdenum' && !x.mock && /\.(ПустаяСсылка|EmptyRef)(\(\))?$/i.test(x.text)) return FALSE;
+        if (x.host && x.host.filled) { const f = x.host.filled(this.hostSide(), x); return f == null ? unknown(this.text(node)) : bool(f); }
         if (x.k === 'item' || x.k === 'form' || x.k === 'enum' || x.k === 'mdenum' || x.k === 'type') return TRUE;
         return unknown(this.text(node));
       }
@@ -7158,7 +7220,7 @@ function emptyRef(v) {
 // a name of several words is presented with spaces the analysis does not know.
 // Enumerations whose names of several words were read from 1C (НачалоЭлемента — «Начало элемента»).
 const JOB_STATES = { 'Активно': 'Задание выполняется', 'Завершено': 'Задание выполнено', 'ЗавершеноАварийно': 'Задание завершено с ошибками', 'Отменено': 'Задание отменено пользователем' };
-const SPACED_ENUMS = new Set(['ТипУзлаXML', 'ТипУзлаDOM', 'ТипРезультатаDOMXPath', 'ТипЗаписиЗапроса', 'ТипЗаполненияОбластиТабличногоДокумента', 'ВидФасетаXDTO', 'ВидСравненияКомпоновкиДанных', 'ТипГруппировкиКомпоновкиДанных', 'ТипДополненияПериодаКомпоновкиДанных', 'РежимОтображенияЭлементаНастройкиКомпоновкиДанных', 'ТипУзораТабличногоДокумента', 'РазмерКартинки', 'ТипЛинииЯчейкиТабличногоДокумента']);
+const SPACED_ENUMS = new Set(['ВариантСтандартногоПериода', 'ТипУзлаXML', 'ТипУзлаDOM', 'ТипРезультатаDOMXPath', 'ТипЗаписиЗапроса', 'ТипЗаполненияОбластиТабличногоДокумента', 'ВидФасетаXDTO', 'ВидСравненияКомпоновкиДанных', 'ТипГруппировкиКомпоновкиДанных', 'ТипДополненияПериодаКомпоновкиДанных', 'РежимОтображенияЭлементаНастройкиКомпоновкиДанных', 'ТипУзораТабличногоДокумента', 'РазмерКартинки', 'ТипЛинииЯчейкиТабличногоДокумента']);
 // What Цвет, Шрифт and Линия of the code tell of themselves; a form of the constructor not known tells nothing.
 function lookRec(r, given) {
   const args = given.map((a) => (a && a.omitted ? undefined : a));
@@ -7377,6 +7439,7 @@ export function equalValues(a, b) {
   if (a === b) return true;
   // An Обещание is no other value: not the one it is resolved with.
   if ((a.k === 'promise') !== (b.k === 'promise')) return false;
+  if (a.sameAs && b.sameAs) return a.sameAs(b);
   // A color or a font is a value: equal when made the same way.
   // ДвоичныеДанные are equal by their bytes.
   if (a.k === 'rec' && b.k === 'rec' && a.bytes && b.bytes && !a.buffer && !b.buffer) return a.bytes.length === b.bytes.length && a.bytes.every((x, i) => x === b.bytes[i]);

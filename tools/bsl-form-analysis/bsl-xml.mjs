@@ -38,6 +38,9 @@ function xmlParse(s) {
     out.push({ t: 'error', text: 'Ошибка разбора XML:  - [' + line + ',' + col + ']\n' + (soft ? 'Ошибка' : 'Фатальная ошибка') + ': \n' + msg + '\n' });
     return out;
   };
+  // The line of a place; places only grow, so the count goes on from the last one.
+  let lineOf = 1, lineTo = 0;
+  const lineAt = (i) => { for (let k = s.indexOf('\n', lineTo); k >= 0 && k < i; k = s.indexOf('\n', k + 1)) { lineOf++; lineTo = k + 1; } return lineOf; };
   const nameAt = (i) => { XML_NAME.lastIndex = i; const m = XML_NAME.exec(s); return m ? m[0] : ''; };
   const space = (i) => { while (i < s.length && ' \t\r\n'.includes(s[i])) i++; return i; };
   // &…; at i: { text, end } | { entity, end } | { fail: [at, message] }.
@@ -186,7 +189,7 @@ function xmlParse(s) {
       a.ns = a.name === 'xmlns' || a.prefix === 'xmlns' ? XML_NS : a.prefix ? map.get(a.prefix) : '';
       if (a.ns === undefined) return error(j, 'Namespace prefix ' + a.prefix + ' for ' + a.local + ' on ' + name + ' is not defined', true);
     }
-    const el = { name, prefix, local, ns: map.get(prefix) || '', map, line: s.slice(0, i).split('\n').length, at: out.length };
+    const el = { name, prefix, local, ns: map.get(prefix) || '', map, line: lineAt(i), at: out.length };
     root = true;
     out.push({ t: 'start', name, prefix, local, ns: el.ns, attrs, map });
     if (s[j] === '/') {
@@ -933,6 +936,7 @@ export const XDTO_SERIALIZER = {
       const st = reader && reader.k === 'rec' && reader.host === XML_READER ? xmlState(reader) : null;
       if (!st) return null;
       while (!st.nodes[st.pos] || st.nodes[st.pos].t === 'pi') { const r = xmlStep(h, reader, st); if (!r) return null; }
+      if (h.a.options.computing && !args[1]) { const made = dcsOfReader(h, reader, ''); if (made) return made; }
       if (h.a.options.computing && hOk(args[1]) && args[1].k === 'type' && /^(Схема|Настройки)КомпоновкиДанных$/i.test(args[1].name)) return dcsOfReader(h, reader, args[1].name);
       const type = hOk(args[1]) ? (args[1].k === 'type' ? XDTO_TYPES[String(args[1].name).toLowerCase()] : null) : undefined;
       const r = type === null || (hOk(args[1]) && !type) ? null : xdtoRead(h, st.nodes, st.pos, type);

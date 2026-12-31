@@ -33,7 +33,7 @@ const canonPath = (path) => path.map((p, i) => (i === 2 && MEMBER_SINGULAR[Strin
 // Text of a descriptor as written in XML.
 const xmlText = (s) => String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
 // The Russian text of a multilingual property (<Synonym>) of the descriptor's own properties, not of its members.
-function ownText(text, tag) {
+export function ownText(text, tag) {
   const end = text.indexOf('<ChildObjects>');
   const own = end >= 0 ? text.slice(0, end) : text;
   const block = new RegExp('<' + tag + '>([\\s\\S]*?)</' + tag + '>').exec(own);
@@ -124,6 +124,23 @@ export function objectTypeTitle(source, name, kindTitle) {
 }
 
 // The synonym of an enumeration value (what a field shows): Перечисления.X.Y.
+// Do subscriptions make the presentation of this document (ПолучениеПредставления of its manager)?
+export function documentPresentations(source, name) {
+  const covered = remember(source, 'presentations', () => {
+    const out = new Set();
+    for (const owner of ['', ...source.extensions]) {
+      const conf = source.read(owner, 'Configuration.xml') || '';
+      for (const m of conf.matchAll(/<EventSubscription>([^<]+)<\/EventSubscription>/g)) {
+        const text = source.read(owner, 'EventSubscriptions/' + m[1].trim() + '.xml') || '';
+        if (!/<Event>PresentationGetProcessing<\/Event>/.test(text)) continue;
+        for (const t of text.matchAll(/>cfg:DocumentManager(?:\.([^<]+))?</g)) out.add(t[1] ? t[1].trim().toLowerCase() : '*');
+      }
+    }
+    return out;
+  });
+  return covered.has('*') || covered.has(String(name).toLowerCase());
+}
+
 export function enumValueSynonym(source, enumName, valueName) {
   return remember(source, 'enum|' + String(enumName).toLowerCase() + '|' + String(valueName).toLowerCase(), () => {
     for (const owner of ['', ...source.extensions]) {

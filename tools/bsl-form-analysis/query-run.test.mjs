@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import './bsl-query-schema-node.mjs';
 import { runQueryPackage, mockTables, QueryGap, QueryUnsupported } from './query-run.mjs';
-import { mockValue } from './mocks.mjs';
+import { canonRef, mockValue } from './mocks.mjs';
 import { ConfigIndex } from './config-index.mjs';
 import { runMethod } from './code-run.mjs';
 import { openCode, run as run1C } from '../bslrun/api.mjs';
@@ -310,4 +310,74 @@ test('nested joins, a nested query that reads the row outside, names without К�
   assert.deepEqual(rows(run(`ВЫБРАТЬ К.Наименование ИЗ Справочник.Контрагенты КАК К ГДЕ "А-2" В (ВЫБРАТЬ З.Номер ИЗ Документ.Заказ КАК З ГДЕ З.Контрагент = К.Ссылка)`)[0]), [['Петров ООО']]);
   assert.deepEqual(run('ВЫБРАТЬ З.Контрагент.Регион, З.Номер ИЗ Документ.Заказ КАК З')[0].columns, ['КонтрагентРегион', 'Номер']);
   assert.deepEqual(rows(run('ВЫБРАТЬ Справочник.Контрагенты.Регион КАК Р ИЗ Справочник.Контрагенты УПОРЯДОЧИТЬ ПО Р')[0]), [['Москва'], ['Тула']]);
+});
+
+// ГРУППИРУЮЩИМ НАБОРАМ as 1C 8.5.4 gave it (a server base; a file base leaves out the row of the set () beside other sets).
+test('grouping sets: a row for every set, NULL where the set lacks the expression, inside an aggregate too', () => {
+  const T = 'ВЫБРАТЬ 1 КАК А, 1 КАК Б, 10 КАК С ПОМЕСТИТЬ Т ОБЪЕДИНИТЬ ВСЕ ВЫБРАТЬ 1, 2, 20 ОБЪЕДИНИТЬ ВСЕ ВЫБРАТЬ 2, 1, 30; ';
+  const sets = (q) => rows(run(T + q)[1]);
+  assert.deepEqual(sets('ВЫБРАТЬ Т.А, Т.Б, СУММА(Т.С) КАК С, СГРУППИРОВАНОПО(Т.А) КАК ГА ИЗ Т КАК Т СГРУППИРОВАТЬ ПО ГРУППИРУЮЩИМ НАБОРАМ ((Т.А, Т.Б), (Т.Б), (Т.Б), ())'),
+    [[1, 1, 10, true], [1, 2, 20, true], [2, 1, 30, true], [null, 1, 40, false], [null, 2, 20, false], [null, 1, 40, false], [null, 2, 20, false], [null, null, 60, false]]);
+  assert.deepEqual(sets('ВЫБРАТЬ Т.А, СУММА(Т.С) КАК С ИЗ Т КАК Т СГРУППИРОВАТЬ ПО ГРУППИРУЮЩИМ НАБОРАМ (Т.А, (Т.С))'), [[1, null], [2, null], [null, 10], [null, 20], [null, 30]]);
+  assert.deepEqual(sets('ВЫБРАТЬ СУММА(Т.С) КАК С, Т.А + 1 КАК П, ВЫБОР КОГДА СГРУППИРОВАНОПО(Т.Б) ТОГДА 1 ИНАЧЕ 0 КОНЕЦ КАК К, Т.Б ИЗ Т КАК Т СГРУППИРОВАТЬ ПО ГРУППИРУЮЩИМ НАБОРАМ ((Т.А), (Т.Б), (Т.А, Т.Б)) ИМЕЮЩИЕ СУММА(Т.С) > 15 И СГРУППИРОВАНОПО(Т.А) УПОРЯДОЧИТЬ ПО С, К'),
+    [[20, 2, 1, 2], [30, 2, 0, null], [30, 3, 0, null], [30, 3, 1, 1]]);
+});
+
+test('bounds of virtual tables: МоментВремени and Граница', () => {
+  const at = { k: 'date', v: '20240305000000' }, doc = { k: 'mdenum', text: 'Документ.Ордер.Д2' };
+  const moment = { k: 'rec', moment: { date: at, ref: doc } }, edge = (value, shut) => ({ k: 'rec', edge: { value, shut } });
+  const ask = (text, value) => {
+    const tables = mockTables({ 'РегистрНакопления.ДС': REG.rows.map(([Период, r, НомерСтроки, Касса, Вид, s, Сумма, Вал]) => ({ Период, Регистратор: 'Документ.Ордер.' + r, НомерСтроки, Касса, Вид, ВидДвижения: s === '+' ? 'ВидДвиженияНакопления.Приход' : 'ВидДвиженияНакопления.Расход', Сумма, Вал })) }, (v) => mockValue(v));
+    return rows(runQueryPackage(parse(text), { temp: new Map(), table: (k) => tables.get(k), param: () => value, attribute: () => undefined, meta: REG.meta })[0])[0][0];
+  };
+  const left = 'ВЫБРАТЬ СУММА(Т.СуммаОстаток) КАК С ИЗ РегистрНакопления.ДС.Остатки(&Г, Касса = "А") КАК Т';
+  assert.deepEqual([at, moment, edge(at, false), edge(at, true), edge(moment, false), edge(moment, true)].map((x) => ask(left, x)), [100, 100, 80, 100, 80, 100]);
+  const turn = 'ВЫБРАТЬ СУММА(Т.СуммаРасход) КАК С ИЗ РегистрНакопления.ДС.Обороты(&Г, , , Касса = "А") КАК Т';
+  assert.deepEqual([at, moment, edge(at, true), edge(moment, true)].map((x) => ask(turn, x)), [110, 110, 80, 80]);
+});
+
+test('documents of one second and of different kinds: their order is asked, typeOrder answers', () => {
+  const tables = mockTables({ 'РегистрНакопления.ДС': [['Документ.А.1', '+', 10], ['Документ.Б.1', '-', 10]].map(([Регистратор, s, Сумма]) => ({ Период: '31.01.2024', Регистратор, НомерСтроки: 1, Касса: 'К', ВидДвижения: s === '+' ? 'ВидДвиженияНакопления.Приход' : 'ВидДвиженияНакопления.Расход', Сумма })) }, (v) => mockValue(v));
+  const ask = (text, typeOrder) => rows(runQueryPackage(parse(text), { temp: new Map(), table: (k) => tables.get(k), param: () => undefined, attribute: () => undefined, meta: REG.meta, typeOrder })[0]).map((r) => r.map((x) => (typeof x === 'string' ? x.split('.')[1] : x)));
+  const text = 'ВЫБРАТЬ Т.Регистратор, Т.СуммаНачальныйОстаток, Т.СуммаКонечныйОстаток ИЗ РегистрНакопления.ДС.ОстаткиИОбороты(, , Регистратор) КАК Т';
+  assert.throws(() => ask(text), (e) => e.kind === 'order' && e.name === 'Документ.А, Документ.Б');
+  assert.deepEqual(ask(text, ['документы.б', 'документы.а']), [['Б', 0, -10], ['А', -10, 0]]);
+  assert.throws(() => ask('ВЫБРАТЬ МАКСИМУМ(Т.Регистратор) КАК Р ИЗ РегистрНакопления.ДС КАК Т'), (e) => e.kind === 'order');
+  // The turnovers alone do not depend on it.
+  assert.equal(ask('ВЫБРАТЬ Т.Регистратор, Т.СуммаПриход, Т.СуммаРасход ИЗ РегистрНакопления.ДС.ОстаткиИОбороты(, , Регистратор) КАК Т').length, 2);
+});
+
+test('given rows of an accounting register: УточнениеПериода is a period, not a line; ОборотыДтКт without an account moves zero', () => {
+  const given = (name, list, text) => {
+    const tables = mockTables({ [name]: list }, (v) => mockValue(v));
+    return rows(runQueryPackage(parse(text), { temp: new Map(), table: (k) => tables.get(k), param: () => undefined, attribute: () => undefined, meta: () => null })[0]);
+  };
+  const row = (Период, УточнениеПериода, Счет, Субконто1, o, t) => ({ Период, УточнениеПериода, Регистратор: 'Документ.Операция.1', Счет, Субконто1, СуммаНачальныйОстатокДт: o, СуммаНачальныйОстатокКт: 0, СуммаОборотДт: t, СуммаОборотКт: 0, СуммаКонечныйОстатокДт: o + t, СуммаКонечныйОстатокКт: 0 });
+  assert.deepEqual(given('РегистрБухгалтерии.Хозрасчетный.ОстаткиИОбороты', [row('15.06.2025', 1, 'А', 'х', 0, 3), row('31.12.2025', 2, 'А', 'х', 3, 10)],
+    'ВЫБРАТЬ Т.Счет, Т.СуммаНачальныйОстатокДт, Т.СуммаКонечныйОстатокДт ИЗ РегистрБухгалтерии.Хозрасчетный.ОстаткиИОбороты(, , Регистратор) КАК Т'), [['А', 0, 3], ['А', 3, 13]]);
+  assert.deepEqual(given('РегистрБухгалтерии.Хозрасчетный.ОборотыДтКт', [{ СчетДт: 'ГТД', СчетКт: '', СуммаОборот: 5, КоличествоОборотДт: 270, КоличествоОборотКт: null }],
+    'ВЫБРАТЬ Т.СчетДт, Т.КоличествоОборотДт, Т.КоличествоОборотКт ИЗ РегистрБухгалтерии.Хозрасчетный.ОборотыДтКт КАК Т'), [['ГТД', 270, 0]]);
+});
+
+test('ПЕРВЫЕ 0 gives the columns alone', () => {
+  const [t] = run('ВЫБРАТЬ ПЕРВЫЕ 0 З.Номер, З.Контрагент.Регион, СУММА(З.Сумма) КАК С ИЗ Документ.Заказ КАК З СГРУППИРОВАТЬ ПО З.Номер, З.Контрагент.Регион');
+  assert.deepEqual([t.columns, t.rows.length], [['Номер', 'КонтрагентРегион', 'С'], 0]);
+});
+
+test('ИЗ А, Б, В: joined by the equalities of ГДЕ, not row by row', () => {
+  const n = 400, ref = (t, i) => `Справочник.${t}.${i}`;
+  const tables = mockTables({ 'Справочник.А': Array.from({ length: n }, (_, i) => ({ Ссылка: ref('А', i), Имя: 'а' + i })), 'Справочник.Б': Array.from({ length: n }, (_, i) => ({ Ссылка: ref('Б', i), Имя: 'б' + i })),
+    'РегистрСведений.В': Array.from({ length: n }, (_, i) => ({ А: ref('А', i), Б: ref('Б', n - 1 - i), С: i })) }, (v) => mockValue(v));
+  const [t] = runQueryPackage(parse('ВЫБРАТЬ А.Имя КАК И1, Б.Имя КАК И2, В.С ИЗ Справочник.А КАК А, Справочник.Б КАК Б, РегистрСведений.В КАК В ГДЕ В.А = А.Ссылка И Б.Ссылка = В.Б И В.С < 3 УПОРЯДОЧИТЬ ПО С'),
+    { temp: new Map(), table: (k) => tables.get(k), param: () => undefined, attribute: () => undefined });
+  assert.deepEqual(rows(t), [['а0', 'б399', 0], ['а1', 'б398', 1], ['а2', 'б397', 2]]);
+  assert.equal(runQueryPackage(parse('ВЫБРАТЬ КОЛИЧЕСТВО(*) КАК К ИЗ Справочник.А КАК А, Справочник.Б КАК Б ГДЕ А.Имя = "а1"'), { temp: new Map(), table: (k) => tables.get(k), param: () => undefined, attribute: () => undefined })[0].rows[0].get('к').v, n);
+});
+
+test('УПОРЯДОЧИТЬ ПО references of several kinds: the order of the base, asked for when it is not known', () => {
+  const tables = mockTables({ 'РегистрСведений.Р': [{ Д: 'Документ.Б.1', С: 1 }, { Д: 'Документ.А.1', С: 2 }] }, (v) => mockValue(v));
+  const go = (typeOrder) => rows(runQueryPackage(parse('ВЫБРАТЬ Т.С ИЗ РегистрСведений.Р КАК Т УПОРЯДОЧИТЬ ПО Т.Д'), { temp: new Map(), table: (k) => tables.get(k), param: () => undefined, attribute: () => undefined, typeOrder: typeOrder && typeOrder.map(canonRef) })[0]);
+  assert.throws(() => go(null), (e) => e.kind === 'order' && e.name === 'Документ.А, Документ.Б');
+  assert.deepEqual(go(['документ.б', 'документ.а']), [[1], [2]]);
+  assert.deepEqual(go(['документ.а', 'документ.б']), [[2], [1]]);
 });

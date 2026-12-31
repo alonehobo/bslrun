@@ -133,6 +133,13 @@ function lookValue(key, v) {
   if (v.type === 'Линия') { const t = v.props.get('типлинии'); return t ? (/НетЛинии$/.test(t.text) ? null : { w: p('толщина') || 1, s: t.text.replace(/^.*\./, '') }) : undefined; }
   return undefined;
 }
+/** A colour, a font or a line of the code as an appearance of a report writes it; undefined — not known. */
+export function lookPart(name, v) {
+  if (/^Цвет/.test(name)) { const c = lookValue('bg', v); return c === undefined || typeof c === 'number' ? undefined : /^ru:(WebЦвета|WebColors)\./i.test(c) && lookWebName(c) ? 'web:' + lookWebName(c) : c; }
+  if (name === 'Шрифт') { if (v.k === 'enum') return { font: true, ref: 'style:' + String(v.text).replace(/^.*\./, ''), size: 0 }; const f = lookValue('font', v); return f && typeof f === 'object' ? { font: true, ...f } : undefined; }
+  if (/^СтильГраницы|ЛинииШкал$/.test(name)) { const l = lookValue('l', v); return l === null ? { line: 'None', w: 0 } : l && typeof l === 'object' ? { line: LOOK_LINES[l.s.toLowerCase()] || l.s, w: l.w } : undefined; }
+  return undefined;
+}
 /** A property the code gave an area (0 — whole rows or columns). */
 export function lookSet(h, doc, prop, a, value) {
   if (!lookOn(h)) return;
@@ -241,13 +248,15 @@ export function lookXml(doc) {
   const texts = new Map();
   for (const [k, x] of doc.state) if (k.startsWith('c:')) { const [, r, c] = k.split(':').map(Number); if (!texts.has(r)) texts.set(r, new Map()); texts.get(r).set(c, x.k === 'raw' ? x.v : { text: null }); }
   const w = hKnown(doc, 'w') || 0;
-  let rows = '', merges = '';
+  let rows = '', merges = '', across = '';
+  const folds = hRaw(doc, 'folds') || { rows: [], columns: [] }, fold = (tagName, id, [a, b, side]) => `<${tagName}>${id}<b>${a}</b>${b > a ? `<e>${b}</e>` : ''}<g>${side}</g></${tagName}>`;
   // The first set of columns has no id: the rows without columns of their own take it.
   const setOf = (cols, last) => sets.of(Array.from({ length: last }, (_, i) => Math.round((cols[i + 1] ?? 63) / LOOK_WIDTH)).join(' '));
   for (let r = 1; r <= h; r++) {
     const row = lookRow(doc, r), own = texts.get(r) || new Map();
     const last = Math.max(1, w, row.cols.length - 1, ...own.keys(), ...[...row.cells].map(([c, x]) => c + (x.cs || 1) - 1));
     const set = setOf(row.cols, last);
+    for (const q of folds.columns) if (q[3] === r - 1) across += fold('hg', set ? `<columnsID>s${set}</columnsID>` : '', q);
     let cells = '';
     for (const c of [...new Set([...own.keys(), ...row.cells.keys()])].sort((a, b) => a - b)) {
       const cell = own.get(c), x = row.cells.get(c) || {}, param = cell && cell.kind === 'param', f = { ...row.all, ...x.f };
@@ -262,5 +271,5 @@ export function lookXml(doc) {
   if (!sets.at.size) setOf([], Math.max(1, w));
   const columns = [...sets.at].map(([key, id]) => { const all = key.split(' '); return `<columns>${id ? `<id>s${id}</id>` : ''}<size>${all.length}</size>` + all.map((x, i) => `<columnsItem><index>${i}</index><column><formatIndex>${formats.of(x === '0' ? '<hidden>true</hidden>' : `<width>${x}</width>`) + 1}</formatIndex></column></columnsItem>`).join('') + '</columns>'; }).join('');
   return '<?xml version="1.0" encoding="UTF-8"?><document xmlns="http://v8.1c.ru/8.2/data/spreadsheet" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:web="http://v8.1c.ru/8.1/data/ui/colors/web" xmlns:style="http://v8.1c.ru/8.1/data/ui/style" xmlns:win="http://v8.1c.ru/8.1/data/ui/colors/windows" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
-    + columns + rows + `<templateMode>false</templateMode><height>${h}</height><vgRows>${h}</vgRows>` + merges + [...lines.at.keys()].join('') + [...fonts.at.keys()].join('') + [...formats.at.keys()].map((x) => `<format>${x}</format>`).join('') + '</document>';
+    + columns + rows + `<templateMode>false</templateMode><height>${h}</height><vgRows>${h}</vgRows>` + folds.rows.map((q) => fold('vg', '', q)).join('') + across + merges + [...lines.at.keys()].join('') + [...fonts.at.keys()].join('') + [...formats.at.keys()].map((x) => `<format>${x}</format>`).join('') + '</document>';
 }

@@ -186,6 +186,8 @@ export function compileMocks(set) {
     filled: m.filledByBase === true,
     // The base's tables a query runs over (query-run.mjs): { "Документ.Заказ": [{ Поле: value }] }.
     tables: m.tables && typeof m.tables === 'object' && Object.keys(m.tables).length ? m.tables : null,
+    // The kinds of references as the base orders them: ["Документ.Заказ", "Документ.Оплата"].
+    typeOrder: Array.isArray(m.typeOrder) ? m.typeOrder.map((x) => canonRef(/\./.test(x) ? x : 'Документ.' + x)) : null,
     // No tables given: made up with the simplest values ({ rows }, query-gen.mjs).
     generate: m.generate && typeof m.generate === 'object' ? m.generate : null,
     // The files a run sees and the responses HTTP gives (bsl-files.mjs); null — none given: asked.

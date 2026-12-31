@@ -279,7 +279,7 @@ function bi_formatDate(dv, opts) {
   const s = (v) => ({ k: 'str', v });
   for (const k of opts.keys()) if (!['ДФ', 'ДЛФ', 'ДП', 'Л'].includes(k)) return null;
   const d = literalDate(dv);
-  if (/^0+$/.test(d) || d === '00010101000000') { if (opts.has('ДП')) return s(opts.get('ДП')); if (!opts.has('ДФ') && !opts.has('ДЛФ')) return s(''); }
+  if (/^0+$/.test(d) || d === '00010101000000') return s(opts.get('ДП') ?? '');
   const p = { y: +d.slice(0, 4), mo: +d.slice(4, 6), d: +d.slice(6, 8), h: +d.slice(8, 10), mi: +d.slice(10, 12), s: +d.slice(12, 14) };
   const two = (x) => String(x).padStart(2, '0');
   const dmy = two(p.d) + '.' + two(p.mo) + '.' + String(p.y).padStart(4, '0');
@@ -386,7 +386,7 @@ function bi_numberInWords(value, format, subject) {
 // «Март 2024 г.», a quarter «1 квартал 2024 г.», a year «2024 г.», whole
 // months «Январь 2024 г. - Июнь 2024 г.», whole days «05.03.2024 - 10.03.2024»,
 // else the two moments as Строка() gives them.
-function bi_periodPresentation(from, to) {
+export function bi_periodPresentation(from, to) {
   const a = literalDate(from), b = literalDate(to);
   const y = +a.slice(0, 4), m = +a.slice(4, 6), by = +b.slice(0, 4), bm = +b.slice(4, 6);
   const day = (d) => d.slice(6, 8) + '.' + d.slice(4, 6) + '.' + d.slice(0, 4);

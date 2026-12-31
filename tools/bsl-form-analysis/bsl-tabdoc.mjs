@@ -7,6 +7,7 @@
 // lost: true and reads as unknown.
 import { hostRec, hostRaw, hRaw, hSet, hKnown, hStr, hNum, hOk } from './bsl-host.mjs';
 import { parseXml } from './form-overlay.mjs';
+import { dcUnknown } from './bsl-dcs.mjs';
 import { lookOfTemplate, lookSet, lookMerge, lookSlice, lookPut, lookDrop } from './bsl-tabdoc-look.mjs';
 
 export function newTabDoc(h, type) {
@@ -22,6 +23,23 @@ function tabPut(h, rec, r, c, cell) {
 }
 function* tabCells(rec) {
   for (const [k, x] of rec.state) if (k.startsWith('c:')) { const [, r, c] = k.split(':'); yield [Number(r), Number(c), x.k === 'raw' ? x.v : { kind: 'text', text: null }]; }
+}
+
+// ---------- merged cells ----------
+// «mr:<row>» raw [[first column, last column, rows over this one, rows in all]]: a cell of a merged area is that area.
+const tabJoined = (doc, r) => hRaw(doc, 'mr:' + r) || [];
+function tabJoin(h, doc, a, on) {
+  if (!a.r1 || !a.c1 || a.r2 - a.r1 > 5000) return;
+  for (let r = a.r1; r <= a.r2; r++) {
+    const was = tabJoined(doc, r), left = was.filter(([c1, c2]) => c2 < a.c1 || c1 > a.c2);
+    if (on || left.length !== was.length) hSet(h, doc, 'mr:' + r, hostRaw(on ? [...left, [a.c1, a.c2, r - a.r1, a.r2 - a.r1 + 1]] : left));
+  }
+}
+// The merged area over a single cell; null — none.
+function tabJoinedArea(doc, a) {
+  if (!a.r1 || !a.c1 || a.r1 !== a.r2 || a.c1 !== a.c2) return null;
+  const x = tabJoined(doc, a.r1).find(([c1, c2]) => c1 <= a.c1 && a.c1 <= c2);
+  return x ? { r1: a.r1 - x[2], r2: a.r1 - x[2] + x[3] - 1, c1: x[0], c2: x[1] } : null;
 }
 
 // ---------- a template of the configuration ----------
@@ -69,6 +87,8 @@ function tabTemplate(xml) {
     const [r1, r2] = pair('beginRow', 'endRow'), [c1, c2] = pair('beginColumn', 'endColumn');
     out.names.push({ name: text(one(n, 'name')), r1, r2, c1, c2 });
   }
+  // Merges of cells; those of whole columns are only a look.
+  out.joined = el(doc, 'merge').map((m) => ({ r1: num(m, 'r', 0) + 1, c1: num(m, 'c', 0) + 1, h: num(m, 'h', 0), w: num(m, 'w', 0) })).filter((m) => m.r1 > 0 && m.c1 > 0);
   if (tabTemplates.size > 30) tabTemplates.clear();
   tabTemplates.set(xml, out);
   return out;
@@ -81,9 +101,40 @@ export function tabDocOfTemplate(h, xml) {
   rec.state.set('w', hNum(t.w));
   rec.state.set('names', hostRaw(t.names));
   rec.state.set('fmt', hostRaw([{ p: '*', a: TAB_ANY }]));
+  for (const m of t.joined) for (let r = 0; r <= m.h; r++) { const k = 'mr:' + (m.r1 + r), own = [m.c1, m.c1 + m.w, r, m.h + 1], was = rec.state.get(k); rec.state.set(k, hostRaw(was ? [...was.v, own] : [own])); }
   lookOfTemplate(h, rec, xml);
   return rec;
 }
+
+/** What a data composition gives (dcsSheetOf) put out at the end of a document, as Вывести does. */
+export function tabOfSheet(h, doc, sheet) {
+  if (!tabIs(doc) || !tabOk(doc)) return dcUnknown('документ, в который выводится отчёт');
+  const src = tabDocOfTemplate(h, sheet.xml), from = hKnown(doc, 'h');
+  let r = 0, w = 0;
+  // The groups of rows and columns: a group of columns is one of the columns of its row.
+  const folds = { rows: (sheet.outline || []).map(([a, b, side]) => [from + a, from + b, side]), columns: [] };
+  for (const b of sheet.blocks) {
+    const start = from + r;
+    for (const [x, y, side] of [...(b.hidden || []), ...b.rows.flatMap((row) => (row.group ? [row.group] : []))]) folds.rows.push([start + x, start + y, side || 'Begin']);
+    for (const [x, y, side] of b.across || []) folds.columns.push([x, y, side, start]);
+    w = Math.max(w, b.widths.length);
+    for (const row of b.rows) {
+      r++;
+      // The cells of values hold identifiers of the details, which nothing here opens.
+      for (const c of row.cells) if (c.chart) src.state.set('c:' + r + ':1', hostRaw({ kind: 'text', text: '', chart: c.chart }));
+      else if (c.field && c.part !== 'head' && c.part !== 'name') { const key = 'c:' + r + ':' + ((c.at || 0) + 1), own = src.state.get(key); src.state.set(key, hostRaw({ ...(own ? own.v : { kind: 'text', text: '' }), details: TAB_DETAILS })); }
+    }
+  }
+  src.state.set('w', hNum(w));
+  TAB_DOC.method(h, doc, 'вывести', [src]);
+  hSet(h, doc, 'last', hostRaw(null));
+  { const was = hRaw(doc, 'folds') || { rows: [], columns: [] }; hSet(h, doc, 'folds', hostRaw({ rows: [...was.rows, ...folds.rows], columns: [...was.columns, ...folds.columns] })); }
+  if (sheet.fixed) for (const name of ['фиксациясверху', 'fixedtop']) doc.props.set(name, hNum(from + sheet.fixed));
+  if (sheet.fixedColumns) for (const name of ['фиксацияслева', 'fixedleft']) doc.props.set(name, hNum(sheet.fixedColumns));
+  if (sheet.notes.length) hSet(h, doc, 'notes', hostRaw([...new Set([...(hRaw(doc, 'notes') || []), ...sheet.notes])]));
+  return doc;
+}
+const TAB_DETAILS = { k: 'unknown', text: 'расшифровка отчёта СКД' };
 
 // ---------- areas ----------
 const tabAreaName = (a) => a.name || (!a.r1 && !a.c1 ? 'T' : !a.c1 ? 'R' + a.r1 + (a.r2 !== a.r1 ? ':R' + a.r2 : '') : !a.r1 ? 'C' + a.c1 + (a.c2 !== a.c1 ? ':C' + a.c2 : '')
@@ -222,7 +273,7 @@ const TAB_AREA = {
       case 'право': case 'right': return h.num(a.c2);
       case 'текст': case 'text': case 'параметр': case 'parameter': case 'заполнение': case 'filltype': case 'значение': case 'value': {
         if (!tabOk(doc)) return null;
-        const list = a.r1 && a.c1 && (a.r2 - a.r1 + 1) * (a.c2 - a.c1 + 1) <= 5000 ? [...tabIn(a)].map(([r, c]) => tabCell(doc, r, c)) : null;
+        const list = a.r1 && a.c1 && (a.r2 - a.r1 + 1) * (a.c2 - a.c1 + 1) <= 5000 ? (a.merged ? [[a.r1, a.c1]] : [...tabIn(a)]).map(([r, c]) => tabCell(doc, r, c)) : null;
         if (!list || list.includes(null)) return null;
         // The text of a parameter's cell is Неопределено until it is put out.
         if (/^(текст|text)$/.test(l) && list.length === 1 && list[0].kind === 'param') return h.UNDEF;
@@ -290,7 +341,7 @@ const TAB_AREA = {
       const list = cells.sort((x, y) => x[1] - y[1] || x[0] - y[0]).map(([r, c]) => tabDetails(h, tabCell(doc, r, c)));
       return list.includes(null) ? null : h.array(list.filter((v) => v.k !== 'undef'));
     }
-    if (l === 'объединить' || l === 'merge') { rec.area.merged = true; if (rec.area.r2 > hKnown(rec.doc, 'h')) hSet(h, rec.doc, 'h', hNum(rec.area.r2)); if (rec.area.c2 > hKnown(rec.doc, 'w')) hSet(h, rec.doc, 'w', hNum(rec.area.c2)); hSet(h, rec.doc, 'm:' + tabAreaName(rec.area), hostRaw(true)); lookMerge(h, rec.doc, rec.area, true); return h.UNDEF; }
+    if (l === 'объединить' || l === 'merge') { rec.area.merged = true; if (rec.area.r2 > hKnown(rec.doc, 'h')) hSet(h, rec.doc, 'h', hNum(rec.area.r2)); if (rec.area.c2 > hKnown(rec.doc, 'w')) hSet(h, rec.doc, 'w', hNum(rec.area.c2)); hSet(h, rec.doc, 'm:' + tabAreaName(rec.area), hostRaw(true)); tabJoin(h, rec.doc, rec.area, true); lookMerge(h, rec.doc, rec.area, true); return h.UNDEF; }
     if (l === 'обвести' || l === 'outline') {
       const a = rec.area, doc = rec.doc;
       if (!tabOk(doc)) return h.UNDEF;
@@ -298,7 +349,7 @@ const TAB_AREA = {
       ['границаслева', 'границасверху', 'границасправа', 'границаснизу'].forEach((p, i) => { if (hOk(args[i])) tabFmtSet(h, doc, TAB_FORMAT.get(p), { ...a, ...[{ c2: a.c1 }, { r2: a.r1 }, { c1: a.c2 }, { r1: a.r2 }][i] }, args[i]); });
       return h.UNDEF;
     }
-    if (l === 'разъединить' || l === 'undomerge') { hSet(h, rec.doc, 'm:' + tabAreaName(rec.area), hostRaw(false)); lookMerge(h, rec.doc, rec.area, false); return h.UNDEF; }
+    if (l === 'разъединить' || l === 'undomerge') { hSet(h, rec.doc, 'm:' + tabAreaName(rec.area), hostRaw(false)); tabJoin(h, rec.doc, rec.area, false); lookMerge(h, rec.doc, rec.area, false); return h.UNDEF; }
     if (l === 'автовысотастроки' || l === 'установитьэлементуправления' || l === 'создатьформатстрок') return h.UNDEF;
     return undefined;
   },
@@ -380,6 +431,10 @@ function tabSlice(h, doc, a) {
   for (const [r, c, cell] of tabCells(doc)) if (cell && r >= r1 && r <= r2 && c >= c1 && c <= c2) { out.state.set('c:' + (r - r1 + 1) + ':' + (c - c1 + 1), hostRaw(cell)); w = Math.max(w, c - c1 + 1); }
   for (const [k, v] of doc.state) if (k.startsWith('p:')) out.state.set(k, v);
   out.state.set('fmt', hostRaw(tabFmtPart(doc, a, 1, 1)));
+  if (r2 - r1 < 20000) for (let r = r1; r <= r2; r++) {
+    const own = tabJoined(doc, r).filter(([x1, x2, up, n]) => x1 >= c1 && x2 <= c2 && r - up >= r1 && r - up + n - 1 <= r2);
+    if (own.length) out.state.set('mr:' + (r - r1 + 1), hostRaw(own.map(([x1, x2, up, n]) => [x1 - c1 + 1, x2 - c1 + 1, up, n])));
+  }
   lookSlice(h, doc, out, a, Math.max(0, r2 - r1 + 1));
   out.state.set('h', hNum(Math.max(0, r2 - r1 + 1)));
   out.state.set('w', hNum(a.c1 ? a.c2 - a.c1 + 1 : w));
@@ -408,7 +463,8 @@ const TAB_DOC = {
         if (a === undefined) h.fail('Область не найдена: ' + args[0].v, h.hostNode);
         if (!a) return null;
         if (l === 'получитьобласть' || l === 'getarea') return tabSlice(h, rec, a);
-        const area = { ...a };
+        const joined = hStr(args[0]) == null ? tabJoinedArea(rec, a) : null;
+        const area = joined ? { ...joined, merged: true } : { ...a };
         const m = rec.state.get('m:' + tabAreaName({ ...a, name: '' }));
         if (m && m.v) area.merged = true;
         return tabAreaRec(h, rec, area);
@@ -424,6 +480,7 @@ const TAB_DOC = {
         const rows = hKnown(src, 'h'), cols = hKnown(src, 'w');
         for (const [r, c, cell] of [...tabCells(src)]) if (cell) tabPut(h, rec, row + r - 1, col + c - 1, tabResolved(h, src, cell));
         tabFmtPut(h, rec, src, row, col, rows);
+        for (let r = 1; r <= rows; r++) { const own = tabJoined(src, r); if (own.length) hSet(h, rec, 'mr:' + (row + r - 1), hostRaw([...(col > 1 ? tabJoined(rec, row + r - 1) : []), ...own.map(([c1, c2, up, n]) => [c1 + col - 1, c2 + col - 1, up, n])])); }
         lookPut(h, rec, src, row, col, rows);
         hSet(h, rec, 'h', hNum(Math.max(hKnown(rec, 'h'), row + rows - 1)));
         hSet(h, rec, 'w', hNum(Math.max(hKnown(rec, 'w'), col + cols - 1)));
@@ -433,7 +490,7 @@ const TAB_DOC = {
         return tabAreaRec(h, rec, { r1: row, r2: row + rows - 1, c1: src.full ? 0 : col, c2: src.full ? 0 : col + cols - 1 });
       }
       case 'очистить': case 'clear': {
-        for (const k of [...rec.state.keys()]) if (/^(?:[cpm]:|lr:|lw$)/.test(k)) h.jdelete(rec.state, k);
+        for (const k of [...rec.state.keys()]) if (/^(?:[cpm]:|mr:|lr:|lw$)/.test(k)) h.jdelete(rec.state, k);
         hSet(h, rec, 'h', hNum(0)); hSet(h, rec, 'w', hNum(0)); hSet(h, rec, 'names', hostRaw([])); hSet(h, rec, 'last', hostRaw(null)); hSet(h, rec, 'lost', hostRaw(false)); hSet(h, rec, 'fmt', hostRaw([]));
         return h.UNDEF;
       }
@@ -452,7 +509,9 @@ const TAB_DOC = {
         const n = a.r2 - a.r1 + 1;
         tabFmtLost(h, rec);
         lookDrop(h, rec, a);
-        const cells = [...tabCells(rec)];
+        const cells = [...tabCells(rec)], joined = [];
+        for (let r = a.r1; r <= hKnown(rec, 'h'); r++) { const own = tabJoined(rec, r); if (!own.length) continue; h.jdelete(rec.state, 'mr:' + r); if (r > a.r2) joined.push([r - n, own.filter(([, , up]) => r - up > a.r2)]); }
+        for (const [r, own] of joined) hSet(h, rec, 'mr:' + r, hostRaw(own));
         for (const [r, c] of cells) if (r >= a.r1) h.jdelete(rec.state, 'c:' + r + ':' + c);
         for (const [r, c, cell] of cells) if (r > a.r2 && cell) hSet(h, rec, 'c:' + (r - n) + ':' + c, hostRaw(cell));
         hSet(h, rec, 'h', hNum(Math.max(0, hKnown(rec, 'h') - n)));

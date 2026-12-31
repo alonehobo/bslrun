@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import { lookRow } from '../bsl-form-analysis/bsl-tabdoc-look.mjs';
 import { tabIs } from '../bsl-form-analysis/bsl-tabdoc.mjs';
+import { CHART_CSS, chartSvg } from '../bsl-form-analysis/bsl-chart.mjs';
 import { hKnown, hRaw } from '../bsl-form-analysis/bsl-host.mjs';
 
 const MAX_ROWS = 2000, MAX_NODES = 60000, MAX_DEPTH = 8, MAX_TEXT = 20000;
@@ -13,9 +14,12 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const COUNT = (n) => n.toLocaleString('ru-RU');
 
 // ---------- spreadsheet document ----------
+// The colours of the standard style reports are drawn with.
+const STYLE_COLORS = { reportheaderbackcolor: '#F4ECC5', reportgroup1backcolor: '#F8F2D8', reportgroup2backcolor: '#FBF9EC', reportlinecolor: '#CCC085', negativetextcolor: '#FF0000', bordercolor: '#7F9DB9', fieldbackcolor: '#FFFFFF', formbackcolor: '#FFFFFF' };
 function colorOf(v) {
   if (!v) return '';
   if (/^#[\da-f]{6}$/i.test(v)) return v;
+  if (/^style:/.test(v)) return STYLE_COLORS[v.slice(6).toLowerCase()] || '';
   const ru = /^ru:WebЦвета\.(.+)$/i.exec(v);
   const web = ru ? RU_COLORS[ru[1].toLowerCase()] || ru[1] : (/^(?:d\d+p\d+:|web:)(\w+)$/.exec(v) || [])[1];
   if (web && /^[a-z]+$/i.test(web)) return WIN_COLORS[web.toLowerCase()] || web.toLowerCase();
@@ -55,7 +59,8 @@ function joinedCells(row, own, c, last) {
 function sheetHtml(doc) {
   const h = hKnown(doc, 'h'), w = hKnown(doc, 'w') || 0;
   if (h === undefined) return '<p class="note">Содержимое документа не вычислено.</p>';
-  const notes = hRaw(doc, 'lost') ? ['Документ изменён способом, который программа не прослеживает: показано то, что было до этого.'] : [];
+  const lost = hRaw(doc, 'lost'), notes = typeof lost === 'string' ? ['Не поддерживается ' + lost + '. Показано то, что было в документе до него.'] : lost ? ['Документ изменён способом, который программа не прослеживает: показано то, что было до этого.'] : [];
+  notes.push(...(hRaw(doc, 'notes') || []));
   if (!h) return notesHtml(notes) + '<p class="empty">Пустой документ</p>';
   if (h > MAX_ROWS) notes.push(`Показаны первые ${COUNT(MAX_ROWS)} строк из ${COUNT(h)}.`);
   const count = Math.min(h, MAX_ROWS), texts = new Map();
@@ -77,7 +82,7 @@ function sheetHtml(doc) {
     let mark = 0, before = false;
     const hidden = covered.get(i) || [];
     for (let c = 1; c <= last;) {
-      const look = row.cells.get(c) || {}, cell = own.get(c), cs = Math.max(1, Math.min(look.cs || joinedCells(row, own, c, last), last - c + 1)), rs = Math.max(1, Math.min(look.rs || 1, count - i));
+      const look = row.cells.get(c) || {}, cell = own.get(c), chart = cell && cell.chart, cs = Math.max(1, Math.min(look.cs || (chart && chart.cols) || joinedCells(row, own, c, last), last - c + 1)), rs = Math.max(1, Math.min(look.rs || (chart && chart.rows) || 1, count - i));
       const to = c + cs - 1, from = place.get(at[c - 1]), end = place.get(at[to]);
       const under = hidden.find(([a, b]) => from >= a && from < b);
       if (under) { mark = Math.max(mark, under[1]); c++; continue; }
@@ -86,7 +91,7 @@ function sheetHtml(doc) {
         for (let k = 1; k < rs; k++) { if (!covered.has(i + k)) covered.set(i + k, []); covered.get(i + k).push([from, end]); }
         const text = !cell ? '' : cell.kind === 'param' ? '<' + cell.name + '>' : cell.text;
         const f = { ...row.all, ...look.f, ...(cs > 1 && !look.cs ? { r: ((row.cells.get(to) || look).f || {}).r } : {}) }, next = own.get(to + 1);
-        const shown = text == null ? '<span class="unknown" title="Не вычислено">?</span>' : cell && cell.kind === 'param' ? `<span class="param">${esc(text)}</span>` : esc(text);
+        const shown = chart ? chartSvg(chart, Math.round(edges[end] - edges[from]), rs * 15 - 4, { color: colorOf }) : text == null ? '<span class="unknown" title="Не вычислено">?</span>' : cell && cell.kind === 'param' ? `<span class="param">${esc(text)}</span>` : esc(text);
         const full = (x) => !!x && (x.kind === 'param' || x.text !== ''), ha = String(f.ha || '').toLowerCase();
         const spill = !(ha !== 'right' && full(next)) && !((ha === 'right' || ha === 'center') && before), side = { center: 'center', right: 'flex-end' }[ha];
         const limit = row.h && /^wrap$/i.test(f.wrap || '') && rs === 1 ? row.h : row.max;
@@ -270,7 +275,7 @@ table{border-collapse:collapse}.scroll{overflow:auto;max-height:80vh;width:fit-c
 .tree button,.tree i{display:inline-block;width:18px;padding:0;border:0;background:none;color:var(--dim);font:inherit;text-align:left}.tree button{cursor:pointer}.tree button::before{content:'▾'}.tree button[aria-expanded=false]::before{content:'▸'}.tree td .num{display:inline}
 .tree tr[hidden]{display:none}.plain{font-size:16px}
 .paper{overflow:auto;max-width:100%;width:fit-content;padding:16px;background:#fff;color:#000;border:1px solid var(--line);color-scheme:light}
-.sheet{table-layout:fixed;font:8pt/1.2 Arial,sans-serif}.sheet td{padding:0 3px;overflow:hidden;white-space:pre}.sheet .param{color:#6b5300}.sheet .unknown{color:#a4161a}`;
+.sheet{table-layout:fixed;font:8pt/1.2 Arial,sans-serif}.sheet td{padding:0 3px;overflow:hidden;white-space:pre}.sheet .param{color:#6b5300}.sheet .unknown{color:#a4161a}${CHART_CSS}`;
 const SCRIPT = `document.addEventListener('click',e=>{const b=e.target.closest('.tree button');if(!b)return;const open=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',open);const row=b.closest('tr'),level=+row.dataset.level;let shut=null;for(let r=row.nextElementSibling;r&&+r.dataset.level>level;r=r.nextElementSibling){const l=+r.dataset.level;if(shut!==null&&l<=shut)shut=null;r.hidden=!open||shut!==null;const own=r.querySelector('button');if(shut===null&&own&&own.getAttribute('aria-expanded')!=='true')shut=l}})`;
 const STATUS = { done: 'Вычислено полностью', 'needs-answers': 'Нужны ответы: результат не окончательный', raised: 'Исключение', failed: 'Не выполнено', 'not-reached': 'Строка не достигнута' };
 
@@ -283,8 +288,8 @@ export function runPage(r, name = '') {
   const value = r.view && (r.kind === 'function' || r.target !== 'result') ? r.view : null;
   return `<!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${STYLE}</style></head>
-<body><h1>${esc(title)}</h1><div class="${r.status === 'done' ? 'dim' : r.status === 'needs-answers' ? 'note' : 'bad'}">${esc(STATUS[r.status] || r.status)}${r.error ? ': ' + esc(r.error) : ''}</div>
-${value ? `<main><h2>${esc(value.type || 'Значение')}</h2>${value.html}</main>` : ''}${list('Нужны ответы', (r.questions || []).map((q) => `<li>${esc(q.question)}</li>`))}${list('Сообщения', messages.map(item))}${list('Действия, которые выполнила бы 1С', actions.map(item))}
+<body><h1>${esc(title)}</h1><div class="${r.status === 'done' ? 'dim' : r.status === 'needs-answers' ? 'note' : 'bad'}">${esc(r.status === 'needs-answers' && !(r.questions || []).length && (r.not_supported || []).length ? 'Вычислено не полностью' : STATUS[r.status] || r.status)}${r.error ? ': ' + esc(r.error) : ''}</div>
+${value ? `<main><h2>${esc(value.type || 'Значение')}</h2>${value.html}</main>` : ''}${list('Не поддерживается', (r.not_supported || []).map((t) => `<li>${esc(t)}</li>`))}${list('Нужны ответы', (r.questions || []).map((q) => `<li>${esc(q.question)}</li>`))}${list('Сообщения', messages.map(item))}${list('Действия, которые выполнила бы 1С', actions.map(item))}
 <script>${SCRIPT}</script></body></html>
 `;
 }

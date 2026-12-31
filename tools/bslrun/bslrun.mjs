@@ -158,6 +158,7 @@ function print(r, out) {
   if (r.error) out((r.status === 'failed' ? 'Не выполнено: ' : 'Исключение: ') + r.error);
   else if (r.status === 'not-reached') out('Строка не достигнута');
   else if (r.value && (r.kind === 'function' || r.target !== 'result')) out('= ' + shown(r.value));
+  for (const t of r.not_supported || []) out('Не поддерживается: ' + t);
   if (r.questions.length) out('Нужны ответы:');
   for (const q of r.questions) out('  ' + q.question + ' -> ' + q.answer_in);
 }

@@ -618,6 +618,8 @@ function evaluateOnce(index, { rel, owner = '', line, variable = '', expression 
     // Parts of the value that are no value: data of the session (ТекущийПользователь), what an object
     // of the platform keeps and the analysis does not model — [{ kind: data | value, name }].
     notComputed: notComputedParts(a, value),
+    // What the run met and does not do: a report put out with it is not in its document.
+    unsupported: [...(a.unsupported || [])],
     // Questions: the method's own conditions first; values the result is
     // computed from (a call the analysis did not follow among them).
     conditions,
