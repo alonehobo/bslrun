@@ -30,7 +30,8 @@
     "!**/*.test.mjs",
     "!tools/bsl-form-analysis/*.1c.json",
     "!tools/bsl-form-analysis/*.1c85.json",
-    "!tools/bsl-form-analysis/xdto-sample"
+    "!tools/bsl-form-analysis/xdto-sample",
+    "!tools/bslrun/images"
   ],
   "scripts": {
     "test": "node --test"

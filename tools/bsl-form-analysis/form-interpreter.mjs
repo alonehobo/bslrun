@@ -68,6 +68,7 @@ const ASYNC_NAME = /(асинх|async)$/;
 const KEEPS_ARGS = new Set(['добавить', 'add', 'вставить', 'insert', 'удалить', 'delete', 'очистить', 'clear', 'найти', 'find', 'количество', 'count', 'установитьпараметр', 'setparameter']);
 // The column of a value table the analysis does not know the name of.
 const ANY_COLUMN = '*';
+const SECTION_TYPES = { 'xs:string': 'Строка', 'xs:decimal': 'Число', 'xs:boolean': 'Булево', 'xs:dateTime': 'Дата' };
 // A method's value in the call tree: a collection by its kind, the rest as the report shows it.
 function traceValue(v) {
   if (!v) return '';
@@ -397,6 +398,8 @@ export function valueTypeName(x) {
   if (x.k === 'array' && x.queryParams) return 'ПараметрыЗапроса';
   // A tabular section of the form's data and its rows, not an array of structures
   // (БСП's ПакетнаяОбработкаТабличнойЧасти branches on these types).
+  if (x.k === 'array' && x.part) return x.part;
+  if (x.k === 'struct' && x.owner && x.owner.part) return x.owner.part.replace('.', 'Строка.');
   if (x.k === 'array' && x.tabular) return 'ДанныеФормыКоллекция';
   if (x.k === 'struct' && x.ofData) return 'ДанныеФормыЭлементКоллекции';
   if (x.k === 'struct' && x.owner && x.owner.treeRows) return 'СтрокаДереваЗначений';
@@ -794,7 +797,8 @@ export class FormAnalyzer {
   action(kind, text, node) {
     if (kind === 'message' && this.jobMessages) { this.jobMessages.push(this.jobMessage(text)); return; }
     const src = this.srcHere(node);
-    const key = kind + '|' + text;
+    // A run shows every message, the same words again too; an analysis names each once.
+    const key = kind + '|' + text + (kind === 'message' && this.strict && !this.cond.length && this.actions.size < 10000 ? '|' + this.actions.size : '');
     if (!this.actions.has(key)) this.actions.set(key, { kind, text, src, cond: this.cond.length > 0 });
   }
 
@@ -3124,6 +3128,8 @@ export class FormAnalyzer {
       const key = this.force(this.eval(target.index));
       if (obj.k === 'items' && key.k === 'str') return; // Элементы["X"] = ... is not valid
       if (obj.k === 'struct' && (key.k === 'str' || obj.isMap)) {
+        // A cell of a typed column: converted as by its name.
+        if (!obj.isMap && obj.owner && obj.owner.columnTypes) { this.setMember(obj, key.v, key.v.toLowerCase(), value, node); return; }
         if (this.strict && !obj.isMap) this.getIndex(obj, key, node);
         this.setField(obj, this.keyOf(obj, key), { name: key.k === 'str' ? key.v : show(key), key, value }); return;
       }
@@ -3349,7 +3355,7 @@ export class FormAnalyzer {
         return;
       case 'struct':
         if (this.strict && !obj.isMap) {
-          if (obj.fixed) this.fail('Поле объекта недоступно для записи (' + name + ')', node);
+          if (obj.fixed || (obj.owner && obj.owner.part && /^(номерстроки|linenumber)$/.test(lname))) this.fail('Поле объекта недоступно для записи (' + name + ')', node);
           this.getMember(obj, name, lname, node);
         }
         // A column of a value table with a type takes Неопределено as the empty
@@ -3940,6 +3946,21 @@ export class FormAnalyzer {
     return t ? new Map(t.attributes.map((a) => [a.name.toLowerCase(), a.types[0]])) : null;
   }
 
+  // The tabular sections of an object just made: no rows yet, the columns of the metadata. An object an extension
+  // adopts has columns its descriptor does not name, so without the configuration nothing is taken as known.
+  newSections(rec, obj, type) {
+    if (!this.strict || !/Объект$/.test(type) || !this.index.objectMeta) return;
+    const dir = COLLECTIONS[String(obj.coll).toLowerCase()], own = dir && this.index.source.read('', dir + '/' + obj.name + '.xml');
+    if (!own || /<ObjectBelonging>\s*Adopted/.test(own)) return;
+    const meta = this.index.objectMeta(dir, obj.name);
+    for (const t of (meta && meta.tabular) || []) rec.props.set(t.name.toLowerCase(), this.born({ k: 'array', items: [], conds: [], tabular: true,
+      part: type.replace(/Объект$/, 'ТабличнаяЧасть') + '.' + obj.name + '.' + t.name, columns: new Map(t.attributes.map((a) => [a.name.toLowerCase(), a.types.length === 1 ? a.types[0] : ''])),
+      columnNames: new Map(t.attributes.map((a) => [a.name.toLowerCase(), a.name])), columnTypes: new Map(t.attributes.filter((a) => a.types.length).map((a) => [a.name.toLowerCase(), { k: 'typedesc', types: a.types.map((x) => SECTION_TYPES[x] || x), text: a.types.join(', ') }])) }));
+  }
+
+  // The number of a row in the tabular section of an object, null when it depends on a condition.
+  lineNumber(row) { const i = row.owner.items.indexOf(row); return i < 0 || this.someUncertain(row.owner.conds) ? null : num(i + 1); }
+
   ownerMeta() {
     if (this.ownerMetaCache === undefined) this.ownerMetaCache = this.index.formOwnerMeta ? this.index.formOwnerMeta(this.formName) : null;
     return this.ownerMetaCache;
@@ -4036,6 +4057,7 @@ export class FormAnalyzer {
         }
         const f = obj.map.get(l);
         if (f) return this.structField(obj, f, node);
+        if (obj.owner && obj.owner.part && (l === 'номерстроки' || l === 'linenumber')) return this.lineNumber(obj) || unknown(this.text(node));
         // A row of a tabular section: a column nobody filled is empty of its type.
         if (obj.columns && obj.columns.has(l)) return emptyOfType(obj.columns.get(l));
         if (obj.columns && obj.columns.has(ANY_COLUMN)) return unknown(this.text(node));
@@ -4723,7 +4745,7 @@ export class FormAnalyzer {
         if ((l === 'пустаяссылка' || l === 'emptyref') && !node.args.length) return { k: 'mdenum', text: obj.coll + '.' + obj.name + '.ПустаяСсылка' };
         // A new object of the metadata object: Справочники.X.СоздатьЭлемент(), РегистрыСведений.X.СоздатьНаборЗаписей().
         const created = !node.args.length && MANAGER_CREATES[String(obj.coll).toLowerCase()];
-        if (created && created[l]) { const rec = this.newRec(created[l] + '.' + obj.name); rec.exactType = true; return rec; }
+        if (created && created[l]) { const rec = this.newRec(created[l] + '.' + obj.name); rec.exactType = true; this.newSections(rec, obj, created[l]); return rec; }
         return unknown(this.text(node));
       }
       case 'form': {
@@ -5189,7 +5211,7 @@ export class FormAnalyzer {
           return unsure ? unknown(this.text(node)) : UNDEF;
         }
         // A value table: the first row whose column (of the listed ones) holds the value.
-        if (arr.valueTable && args[1]) {
+        if ((arr.valueTable || arr.part) && args[1]) {
           const cols = this.force(args[1]);
           if (cols.k !== 'str') return unknown(this.text(node));
           const names = cols.v.split(',').map((c) => c.trim().toLowerCase()).filter(Boolean);
@@ -5197,7 +5219,7 @@ export class FormAnalyzer {
           let unsure = false;
           for (const row of arr.items) for (const c of names) {
             const f = row.k === 'struct' && row.map.get(c);
-            const eq = equalValues(f ? this.force(f.value) : UNDEF, value);
+            const eq = equalValues(f ? this.force(f.value) : arr.part ? this.force(cellOf(row, c)) : UNDEF, value);
             if (eq === true) return row;
             if (eq === null) unsure = true;
           }
@@ -5245,7 +5267,10 @@ export class FormAnalyzer {
         const names = args[l === 'скопировать' || l === 'copy' ? 1 : 0];
         const list = names && this.force(names).k === 'str' ? this.force(names).v.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean) : null;
         const columns = new Map([...(arr.columns || new Map())].filter(([c]) => !list || list.includes(c)));
-        const copy = { k: 'array', items: [], conds: [], tabular: true, valueTable: true, columns, columnNames: arr.columnNames, columnTypes: arr.columnTypes };
+        // Выгрузить() of an object's tabular section has the numbers of the rows first.
+        const line = arr.part && (!list || list.includes('номерстроки'));
+        if (line) { const rest = [...columns]; columns.clear(); columns.set('номерстроки', 'xs:decimal'); for (const [c, t] of rest) columns.set(c, t); }
+        const copy = { k: 'array', items: [], conds: [], tabular: true, valueTable: true, columns, columnNames: line ? new Map([['номерстроки', 'НомерСтроки'], ...arr.columnNames]) : arr.columnNames, columnTypes: arr.columnTypes };
         if (l === 'скопировать' || l === 'copy') {
           // Скопировать(Отбор): the rows whose cells equal the structure's values;
           // Скопировать(МассивСтрок): those rows.
@@ -5267,6 +5292,7 @@ export class FormAnalyzer {
           arr.items.forEach((row, i) => {
             if (row.k !== 'struct' || (keep && !keep[i])) return;
             const map = new Map([...row.map].filter(([c]) => !list || list.includes(c)).map(([c, f]) => [c, { ...f }]));
+            if (line) map.set('номерстроки', { name: 'НомерСтроки', value: this.lineNumber(row) || unknown(this.text(node)) });
             copy.items.push(ownRow(copy, this.born({ k: 'struct', map, columns })));
             copy.conds.push(arr.conds[i]);
           });
@@ -5868,6 +5894,9 @@ export class FormAnalyzer {
       return UNDEF;
     }
     rec.calls.push({ name, args });
+    // A method of the object not followed here (Заполнить, one of its module) may change its rows.
+    if (!/^(записать|write|проверитьзаполнение|checkfilling|заблокировать|lock|разблокировать|unlock|установитьновый(номер|код)|setnew(number|code)|(установить|получить)ссылкунового|[gs]etnewobjectref|этоновый|isnew|модифицированность|modified|скопировать|copy|метаданные|metadata)$/.test(l))
+      for (const [k, x] of [...rec.props]) if (x && x.k === 'array' && x.part) this.jset(rec.props, k, unknown(this.text(node.callee.object || node) + '.' + x.part.split('.').pop()), 'prop');
     return unknown(this.text(node));
   }
 
@@ -6344,7 +6373,7 @@ export class FormAnalyzer {
         if (only && only.size) fields = fields.filter(([name]) => only.has(String(name).toLowerCase()));
         if (except) fields = fields.filter(([name]) => !except.has(String(name).toLowerCase()));
         // A row of a tabular section: НомерСтроки and Ссылка are read only, never filled.
-        if (target.ofData) fields = fields.filter(([name]) => !['номерстроки', 'linenumber', 'ссылка', 'ref'].includes(String(name).toLowerCase()));
+        if (target.ofData || (target.k === 'struct' && target.owner && target.owner.part)) fields = fields.filter(([name]) => !['номерстроки', 'linenumber', 'ссылка', 'ref'].includes(String(name).toLowerCase()));
         // An object of XDTO takes the properties it has; one whose filling is not known leaves it unknown.
         if (target.k === 'rec' && target.host && target.host.takes) {
           const h = this.hostSide();
@@ -6929,6 +6958,12 @@ function columnItems(vt) {
 }
 
 function loadRows(target, from, cond) {
+  // A tabular section of an object takes the columns it has.
+  if (target.part) {
+    target.items.length = 0; target.conds.length = 0;
+    for (const row of from.items) { target.items.push(ownRow(target, { k: 'struct', map: new Map([...row.map].filter(([c]) => target.columns.has(c))), columns: target.columns })); target.conds.push(cond); }
+    return;
+  }
   if (!target.columns) target.columns = new Map();
   for (const [c, type] of from.columns || []) if (!target.columns.has(c)) target.columns.set(c, type);
   if (from.columnNames) target.columnNames = new Map([...(target.columnNames || []), ...from.columnNames]);

@@ -5,6 +5,7 @@
 		<ChildObjects>
 			<Attribute uuid="5f0c1f0e-6a55-4a63-9d0b-0a4f6f1b7a05"><Properties><Name>Клиент</Name><Type><v8:Type>cfg:CatalogRef.Клиенты</v8:Type></Type></Properties></Attribute>
 			<Attribute uuid="5f0c1f0e-6a55-4a63-9d0b-0a4f6f1b7a06"><Properties><Name>Сумма</Name><Type><v8:Type>xs:decimal</v8:Type></Type></Properties></Attribute>
+			<TabularSection uuid="5f0c1f0e-6a55-4a63-9d0b-0a4f6f1b7a08"><Properties><Name>Товары</Name></Properties><ChildObjects><Attribute uuid="5f0c1f0e-6a55-4a63-9d0b-0a4f6f1b7a09"><Properties><Name>Товар</Name><Type><v8:Type>xs:string</v8:Type></Type></Properties></Attribute><Attribute uuid="5f0c1f0e-6a55-4a63-9d0b-0a4f6f1b7a0a"><Properties><Name>Количество</Name><Type><v8:Type>xs:decimal</v8:Type></Type></Properties></Attribute><Attribute uuid="5f0c1f0e-6a55-4a63-9d0b-0a4f6f1b7a0b"><Properties><Name>Цена</Name><Type><v8:Type>xs:decimal</v8:Type></Type></Properties></Attribute><Attribute uuid="5f0c1f0e-6a55-4a63-9d0b-0a4f6f1b7a0c"><Properties><Name>Сумма</Name><Type><v8:Type>xs:decimal</v8:Type></Type></Properties></Attribute></ChildObjects></TabularSection>
 		</ChildObjects>
 	</Document>
 </MetaDataObject>

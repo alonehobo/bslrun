@@ -64,10 +64,10 @@ test('check: errors fail the build, the baseline and --fail-on let it pass, repo
     const [result] = read('sarif').runs[0].results;
     assert.deepEqual([result.ruleId, result.level, result.locations[0].physicalLocation.region.startLine], ['execution', 'error', 20]);
     assert.doesNotMatch(result.locations[0].physicalLocation.artifactLocation.uri, /[А-я\\]/);
-    assert.match(fs.readFileSync(file('junit'), 'utf8'), /tests="1" failures="1" errors="0"[\s\S]*<failure message="20: Поле объекта/);
+    assert.match(fs.readFileSync(file('junit'), 'utf8'), /tests="2" failures="1" errors="0"[\s\S]*<failure message="20: Поле объекта/);
     assert.deepEqual(read('gitlab').map((e) => [e.severity, e.location.lines.begin]), [['major', 20]]);
     assert.deepEqual(read('sonar').issues.map((e) => [e.type, e.primaryLocation.textRange.startLine]), [['BUG', 20]]);
-    assert.equal(read('json').modules, 1);
+    assert.equal(read('json').modules, 2);
     assert.equal((await cli('check', src, '--write-baseline', file('base.json'))).code, 0);
     const known = await cli('check', src, '--baseline', file('base.json'));
     assert.deepEqual([known.code, /известных из базового списка 1/.test(known.out)], [0, true]);
@@ -324,4 +324,46 @@ test('a query: the presentation of a document, МоментВремени, Ун�
     assert.ok(own.questions.some((q) => /Документ\.Счет\.Представление/.test(q.question)));
     assert.equal(value('ВЫБРАТЬ ПРЕДСТАВЛЕНИЕ(Т.Ссылка) КАК Р ИЗ Документ.Счет КАК Т', { Представление: 'Свой 1' }), 'Свой 1');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('the tabular sections of a new object answer as 1C does', () => {
+  // The answers are those of 1C 8.5.4 to the same code over a document of its own.
+  const code = `Функция Т() Экспорт
+Ч = "Сумма"; Р = ""; З = Документы.Заказ.СоздатьДокумент(); Т = З.Товары;
+С = Т.Добавить(); Р = Р + "умолч=" + С[Ч] + ";номер=" + С.НомерСтроки;
+С[Ч] = 5; С2 = Т.Добавить(); С2[Ч] = 7; Р = Р + ";итог=" + Т.Итог(Ч) + ";всего=" + Т.Количество();
+Р = Р + ";равно=" + (ТипЗнч(Т) = Тип("ДокументТабличнаяЧасть.Заказ.Товары")) + (ТипЗнч(С) = Тип("ДокументТабличнаяЧастьСтрока.Заказ.Товары"));
+В = Т.Выгрузить(); Р = Р + ";колонка0=" + В.Колонки[0].Имя + ";колонок=" + В.Колонки.Количество() + ";номер=" + В[1].НомерСтроки;
+В = Т.Выгрузить(, Ч); Р = Р + ";с перечнем=" + В.Колонки.Количество();
+В = Т.Выгрузить(); В.Колонки.Добавить("Лишняя"); В.Добавить()[Ч] = 9; Т.Загрузить(В); Р = Р + ";после загрузки=" + Т.Итог(Ч) + "/" + Т[2].НомерСтроки;
+Т.Удалить(0); Р = Р + ";после удаления=" + Т[0].НомерСтроки;
+Т[0][Ч] = "12"; Р = Р + ";строка в число=" + Т[0][Ч] + ТипЗнч(Т[0][Ч]);
+Т[0].Сумма = "абв"; Р = Р + ";мусор в число=" + Т[0][Ч];
+С3 = Т.Добавить(); Н = Т.Найти(0, Ч); Р = Р + ";найти 0=" + ?(Н = Неопределено, "нет", Н.НомерСтроки);
+Попытка С3.НетТакого = 1; Исключение Р = Р + ";запись=" + КраткоеПредставлениеОшибки(ИнформацияОбОшибке()); КонецПопытки;
+Попытка С3.НомерСтроки = 1; Исключение Р = Р + ";номер запись=" + КраткоеПредставлениеОшибки(ИнформацияОбОшибке()); КонецПопытки;
+ЗаполнитьЗначенияСвойств(С3, Новый Структура("НетТакого,НомерСтроки," + Ч, 1, 77, 3)); Р = Р + ";заполнить=" + С3.НомерСтроки + "/" + С3[Ч];
+Возврат Р;
+КонецФункции`;
+  const r = run(openCode(code, { base: at('src/cf') }), { method: 'Т' });
+  assert.equal(r.status, 'done', JSON.stringify(r.questions));
+  assert.equal(r.value.text, 'умолч=0;номер=1;итог=12;всего=2;равно=ДаДа;колонка0=НомерСтроки;колонок=5;номер=2;с перечнем=1;после загрузки=21/3;после удаления=1;строка в число=12Число;мусор в число=0;найти 0=1;'
+    + 'запись=Поле объекта не обнаружено (НетТакого);номер запись=Поле объекта недоступно для записи (НомерСтроки);заполнить=3/3');
+  // What a method not followed here did to the rows is not known.
+  const filled = run(openCode('Функция Т() Экспорт\nЗ = Документы.Заказ.СоздатьДокумент(); З.Товары.Добавить(); З.Заполнить(Неопределено);\nВозврат З.Товары.Количество();\nКонецФункции', { base: at('src/cf') }), { method: 'Т' });
+  assert.equal(filled.status, 'needs-answers');
+});
+
+test('the examples of the view are computed in full', () => {
+  const module = openModule(at('src/cf/CommonModules/Просмотр/Ext/Module.bsl'));
+  const mocks = JSON.parse(fs.readFileSync(at('view.json'), 'utf8'));
+  for (const method of ['Продажи', 'ПродажиДеревом', 'НовыйЗаказ', 'Ответ', 'ПечатнаяФорма', 'Отчет']) {
+    const args = /Заказ|Форма/.test(method) ? { Клиент: 'Справочник.Клиенты.Ромашка' } : {};
+    assert.equal(run(module, { method, args, mocks }).status, 'done', method);
+  }
+});
+
+test('the same message twice is shown twice', () => {
+  const r = run(openCode('Функция Т() Экспорт\nДля Н = 1 По 2 Цикл Сообщить("а"); КонецЦикла;\nВозврат 1;\nКонецФункции'), { method: 'Т' });
+  assert.deepEqual(r.effects.map((x) => x.text), ['а', 'а']);
 });

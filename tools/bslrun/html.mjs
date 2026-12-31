@@ -195,15 +195,15 @@ class Viewer {
     if (part || what === 'НаборЗаписей') return this.records(v, part && sections.get(part.toLowerCase()));
     const attrs = new Map((meta ? meta.attributes : []).map((x) => [x.name.toLowerCase(), x]));
     const nameOf = (l) => (attrs.get(l) || sections.get(l) || {}).name || (v.names && v.names.get(l)) || l;
-    const order = [...attrs.keys()], given = [...v.props].filter(([l]) => !sections.has(l) && !(v.props.get(l) || {}).items?.length);
+    const order = [...attrs.keys()], empty = (l) => { const x = v.props.get(l); return !x || (x.k === 'array' && x.part && !x.items.length); }, given = [...v.props].filter(([l]) => !sections.has(l) && !(v.props.get(l) || {}).items?.length);
     given.sort((x, y) => (order.indexOf(x[0]) + 1 || 1e6) - (order.indexOf(y[0]) + 1 || 1e6));
     let out = given.length ? this.pairs(given.map(([l, x]) => [nameOf(l), x])) : '<p class="empty">Реквизиты кодом не заданы</p>';
     for (const [l, x] of v.props) {
-      if (given.some(([k]) => k === l)) continue;
+      if (given.some(([k]) => k === l) || empty(l)) continue;
       const rows = this.a.force(x);
-      out += `<h3>${esc(nameOf(l))}</h3>` + (rows && rows.k === 'rec' ? this.records(rows, sections.get(l)) : this.cell(x));
+      out += `<h3>${esc(nameOf(l))}</h3>` + (rows && rows.k === 'rec' ? this.records(rows, sections.get(l)) : rows && rows.k === 'array' ? this.list(rows) : this.cell(x));
     }
-    const rest = [...attrs.values(), ...sections.values()].filter((x) => !v.props.has(x.name.toLowerCase())).map((x) => x.name);
+    const rest = [...attrs.values(), ...sections.values()].filter((x) => empty(x.name.toLowerCase())).map((x) => x.name);
     return out + (rest.length ? `<details class="rest"><summary>Код не задавал (${rest.length})</summary><p>${esc(rest.join(', '))}</p></details>` : '');
   }
   records(v, meta) {
@@ -270,9 +270,9 @@ h1{font-size:18px;margin:0 0 2px}h2{font-size:15px;margin:22px 0 8px}h3{font-siz
 table{border-collapse:collapse}.scroll{overflow:auto;max-height:80vh;width:fit-content;max-width:100%;border:1px solid var(--line)}
 .grid th,.grid td,.props th,.props td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}
 .scroll>.grid{border-style:hidden}.grid thead th{position:sticky;top:0;background:var(--head);font-weight:600;z-index:1}.props>tbody>tr>th{background:var(--head);font-weight:500;white-space:nowrap}
-.n{color:var(--dim);text-align:right!important;font-weight:400}.num{display:block;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.props .num,.plain .num{display:inline}.str{white-space:pre-wrap;overflow-wrap:anywhere}
+.n{color:var(--dim);text-align:right!important;font-weight:400}.num{display:block;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.props>tbody>tr>td>.num,.plain .num{display:inline}.str{white-space:pre-wrap;overflow-wrap:anywhere}
 .maybe{opacity:.7;font-style:italic}details>summary{cursor:pointer;color:var(--link)}details[open]>summary{margin-bottom:6px}pre{margin:0;padding:10px;background:var(--head);overflow:auto;max-height:80vh;white-space:pre-wrap}
-.tree button,.tree i{display:inline-block;width:18px;padding:0;border:0;background:none;color:var(--dim);font:inherit;text-align:left}.tree button{cursor:pointer}.tree button::before{content:'▾'}.tree button[aria-expanded=false]::before{content:'▸'}.tree td .num{display:inline}
+.tree button,.tree i{display:inline-block;width:18px;padding:0;border:0;background:none;color:var(--dim);font:inherit;text-align:left}.tree button{cursor:pointer}.tree button::before{content:'▾'}.tree button[aria-expanded=false]::before{content:'▸'}.tree td:first-child .num{display:inline}
 .tree tr[hidden]{display:none}.plain{font-size:16px}
 .paper{overflow:auto;max-width:100%;width:fit-content;padding:16px;background:#fff;color:#000;border:1px solid var(--line);color-scheme:light}
 .sheet{table-layout:fixed;font:8pt/1.2 Arial,sans-serif}.sheet td{padding:0 3px;overflow:hidden;white-space:pre}.sheet .param{color:#6b5300}.sheet .unknown{color:#a4161a}${CHART_CSS}`;
