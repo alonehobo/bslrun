@@ -175,7 +175,7 @@ test('html: a spreadsheet document with its look', async () => {
     fs.writeFileSync(file, `Функция Печать() Экспорт
 	М = ПолучитьОбщийМакет("Лист"); Т = Новый ТабличныйДокумент; Т.Вывести(М.ПолучитьОбласть("R1"));
 	С = М.ПолучитьОбласть("Строка"); С.Параметры.Сумма = 5; Т.Вывести(С);
-	Т.Область("R2C2").ЦветФона = WebЦвета.Красный; Т.Область("R2C2").Текст = "код";
+	Т.Область("R2C2").ЦветФона = WebЦвета.Красный; Т.Область("R2C2").Текст = "код"; Т.Область("R2C3").ЦветФона = ЦветаСтиля.ЦветФонаПодсказки; Т.Область("R2C3").Текст = "стиль";
 	Возврат Т;
 КонецФункции`);
     const r = await cli('run', file, 'Печать', '--base', path.join(dir, 'src/cf'), '--html', html);
@@ -184,6 +184,7 @@ test('html: a spreadsheet document with its look', async () => {
     assert.match(page, /<col style="width:140px">/);
     assert.match(page, /<tr style="height:30px"><td colspan="2" style="font:bold 14pt[^"]*border-left:2px solid #000[^"]*text-align:center[^"]*">.*Заголовок/);
     assert.match(page, /<td style="background:#FFEEDD;text-align:right;[^"]*">5<\/td>|<td style="background:#FFEEDD;[^"]*">.*5</);
+    assert.match(page, /<td style="background:#FFFAD9;[^"]*">стиль<\/td>/);
     assert.match(page, /<td style="background:red;[^"]*">код<\/td>/);
     assert.equal((await cli('eval', '1', '--html')).code, 2);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
@@ -286,6 +287,7 @@ test('code the dump does not have: what it was given is not known, the call is a
   assert.deepEqual(go('Н = 1; Склад.Заполнить(Н); Возврат Н;').questions.map((q) => [q.question, q.answer_in]), [['Склад.Заполнить(Н)', 'mocks.calls']]);
   const answered = go('Н = 1; Х = Склад.Остаток(Н); Возврат Н + Х;', { calls: { 'Склад.Остаток(Н)': 5 } });
   assert.deepEqual([answered.status, answered.value.display], ['done', '6']);
+  assert.equal(go('Н = 1; Если Склад.Есть(Н) Тогда Возврат 7; КонецЕсли; Возврат 0;', { conditions: { 'Склад.Есть(Н)': true } }).status, 'done');
   assert.equal(go('Н = "а"; Сообщить(Н); Возврат ВРег(Н);').status, 'done');
   assert.deepEqual(checkRuntime(openCode('Процедура Т()\nН = Неопределено;\nСклад.Подготовить(Н);\nДля Каждого С Из Н Цикл КонецЦикла;\nКонецПроцедуры')).errors, []);
 });
@@ -366,4 +368,296 @@ test('the examples of the view are computed in full', () => {
 test('the same message twice is shown twice', () => {
   const r = run(openCode('Функция Т() Экспорт\nДля Н = 1 По 2 Цикл Сообщить("а"); КонецЦикла;\nВозврат 1;\nКонецФункции'), { method: 'Т' });
   assert.deepEqual(r.effects.map((x) => x.text), ['а', 'а']);
+});
+
+// A document posted by the code of its module over the tables of the mock. The facts of the platform (a new record,
+// the fields of an unloaded set, a cell of a merged area) are those of 1C 8.3.27.
+test('run: a document is written, posted and unposted over the tables', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bslrun-post-'));
+  try {
+    const cf = path.join(dir, 'cf'), put = (rel, text) => { const f = path.join(cf, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
+    const field = (tag, name, type) => `<${tag} uuid="1"><Properties><Name>${name}</Name><Type><v8:Type>${type}</v8:Type></Type></Properties></${tag}>`;
+    put('Configuration.xml', '<MetaDataObject><Configuration><Properties><Name>Т</Name></Properties><ChildObjects><Document>Заказ</Document><AccumulationRegister>Остатки</AccumulationRegister><InformationRegister>Статусы</InformationRegister><Subsystem>Продажи</Subsystem></ChildObjects></Configuration></MetaDataObject>');
+    put('Subsystems/Продажи.xml', '<MetaDataObject><Subsystem uuid="1"><Properties><Name>Продажи</Name><IncludeInCommandInterface>false</IncludeInCommandInterface></Properties><ChildObjects/></Subsystem></MetaDataObject>');
+    put('Documents/Заказ.xml', '<MetaDataObject><Document uuid="1"><Properties><Name>Заказ</Name><NumberType>String</NumberType><NumberLength>9</NumberLength><RegisterRecords><xr:Item xsi:type="xr:MDObjectRef">AccumulationRegister.Остатки</xr:Item></RegisterRecords></Properties><ChildObjects>'
+      + field('Attribute', 'Сумма', 'xs:decimal') + '<TabularSection uuid="1"><Properties><Name>Товары</Name></Properties><ChildObjects>' + field('Attribute', 'Товар', 'xs:string') + field('Attribute', 'Количество', 'xs:decimal') + field('Attribute', 'Сумма', 'xs:decimal') + '</ChildObjects></TabularSection></ChildObjects></Document></MetaDataObject>');
+    put('AccumulationRegisters/Остатки.xml', '<MetaDataObject><AccumulationRegister uuid="1"><Properties><Name>Остатки</Name><RegisterType>Balance</RegisterType></Properties><ChildObjects>' + field('Resource', 'Количество', 'xs:decimal') + field('Dimension', 'Товар', 'xs:string') + '</ChildObjects></AccumulationRegister></MetaDataObject>');
+    put('InformationRegisters/Статусы.xml', '<MetaDataObject><InformationRegister uuid="1"><Properties><Name>Статусы</Name><InformationRegisterPeriodicity>Nonperiodical</InformationRegisterPeriodicity><WriteMode>Independent</WriteMode></Properties><ChildObjects>' + field('Dimension', 'Заказ', 'cfg:DocumentRef.Заказ') + field('Resource', 'Статус', 'xs:string') + '</ChildObjects></InformationRegister></MetaDataObject>');
+    put('Documents/Заказ/Ext/ObjectModule.bsl', `Процедура ПередЗаписью(Отказ, РежимЗаписи, РежимПроведения)
+	Сумма = Товары.Итог("Сумма");
+	Если Сумма > 1000 Тогда Отказ = Истина; КонецЕсли;
+	ДополнительныеСвойства.Вставить("Новый", ЭтоНовый());
+КонецПроцедуры
+Процедура ОбработкаПроведения(Отказ, РежимПроведения)
+	З = Новый Запрос("ВЫБРАТЬ Т.Ссылка.Дата КАК Период, Т.Товар КАК Товар, СУММА(Т.Количество) КАК Количество ИЗ Документ.Заказ.Товары КАК Т ГДЕ Т.Ссылка = &С СГРУППИРОВАТЬ ПО Т.Ссылка.Дата, Т.Товар УПОРЯДОЧИТЬ ПО Товар");
+	З.УстановитьПараметр("С", Ссылка);
+	Движения.Остатки.Загрузить(З.Выполнить().Выгрузить());
+	Д = Движения.Остатки.ДобавитьРасход(); Д.Период = Дата; Д.Товар = "Я"; Д.Количество = "7";
+	Движения.Остатки.Записывать = Истина;
+	М = РегистрыСведений.Статусы.СоздатьМенеджерЗаписи(); М.Заказ = Ссылка; М.Прочитать();
+	Если НЕ М.Выбран() Тогда М.Заказ = Ссылка; М.Статус = "Проведён"; М.Записать(); КонецЕсли;
+КонецПроцедуры
+Процедура Удвоить() Экспорт
+	Для Каждого С Из Товары Цикл С.Количество = С.Количество * 2; КонецЦикла;
+КонецПроцедуры`);
+    put('AccumulationRegisters/Остатки/Ext/RecordSetModule.bsl', `Процедура ПередЗаписью(Отказ, Замещение)
+	Сообщить("Записей: " + Количество());
+КонецПроцедуры`);
+    const file = path.join(dir, 'т.bsl');
+    fs.writeFileSync(file, `Функция Набор(Ссылка)
+	Н = РегистрыНакопления.Остатки.СоздатьНаборЗаписей(); Н.Отбор.Регистратор.Установить(Ссылка); Н.Прочитать(); Возврат Н;
+КонецФункции
+Функция Провести(Ссылка) Экспорт
+	О = Ссылка.ПолучитьОбъект(); О.Удвоить(); О.Записать(РежимЗаписиДокумента.Проведение); Р = "";
+	Т = Набор(Ссылка).Выгрузить(); Для Каждого К Из Т.Колонки Цикл Р = Р + К.Имя + " "; КонецЦикла;
+	Для Каждого С Из Т Цикл Р = Р + "|" + С.НомерСтроки + С.ВидДвижения + С.Товар + С.Количество + (С.Регистратор = Ссылка) + С.Активность; КонецЦикла;
+	Возврат Р + "|" + Ссылка.Сумма + Ссылка.Проведен + О.ДополнительныеСвойства.Новый;
+КонецФункции
+Функция Отменить(Ссылка) Экспорт
+	О = Ссылка.ПолучитьОбъект(); О.Записать(РежимЗаписиДокумента.Проведение); А = Набор(Ссылка).Количество(); О.Записать(РежимЗаписиДокумента.ОтменаПроведения);
+	М = РегистрыСведений.Статусы.СоздатьМенеджерЗаписи(); М.Заказ = Ссылка; М.Прочитать();
+	Возврат "" + А + "/" + Набор(Ссылка).Количество() + "/" + О.Проведен + "/" + М.Статус;
+КонецФункции
+Функция Отказать(Ссылка) Экспорт
+	О = Ссылка.ПолучитьОбъект(); О.Товары[0].Сумма = 5000;
+	Попытка О.Записать(РежимЗаписиДокумента.Проведение); Исключение Возврат "отказ " + Ссылка.Сумма + "/" + Набор(Ссылка).Количество() + "/" + О.Проведен; КонецПопытки;
+КонецФункции
+Функция Новый_(Ссылка) Экспорт
+	О = Документы.Заказ.СоздатьДокумент(); Р = "" + О.ЭтоНовый() + О.Ссылка.Пустая() + О.Сумма + О.Проведен; О.Дата = '20260101'; С = О.Товары.Добавить(); С.Товар = "Б"; С.Количество = 1; С.Сумма = 3;
+	О.Записать(РежимЗаписиДокумента.Проведение);
+	Возврат Р + О.ЭтоНовый() + О.Движения.Остатки.Количество() + О.Ссылка.Сумма + О.Ссылка.Товары.Количество() + (О.Ссылка = Ссылка);
+КонецФункции
+Функция Копия(Ссылка) Экспорт
+	О = Документы.Заказ.СоздатьДокумент(); ЗаполнитьЗначенияСвойств(О, Ссылка, , "Номер"); Стр = Новый Структура("Сумма, Ссылка, Нет", 1, 2, 3); ЗаполнитьЗначенияСвойств(Стр, Ссылка);
+	Возврат "" + (О.Дата = Ссылка.Дата) + (О.Номер = "1") + О.Ссылка.Пустая() + О.Товары.Количество() + Стр.Сумма + (Стр.Ссылка = Ссылка) + Стр.Нет;
+КонецФункции
+Функция Запрос_(Текст, П)
+	З = Новый Запрос(Текст); З.УстановитьПараметр("П", П);
+	Попытка Возврат "" + З.Выполнить().Выгрузить().Количество(); Исключение Возврат СтрПолучитьСтроку(ИнформацияОбОшибке().Причина.Описание, 1); КонецПопытки;
+КонецФункции
+Функция Параметры_(Ссылка) Экспорт
+	О = Ссылка.ПолучитьОбъект(); М = Новый Массив; М.Добавить(О); Мс = Новый Массив; Мс.Добавить(Ссылка); Р = "ВЫБРАТЬ Д.Ссылка ИЗ Документ.Заказ КАК Д ГДЕ Д.Ссылка = &П"; В = "ВЫБРАТЬ Д.Ссылка ИЗ Документ.Заказ КАК Д ГДЕ Д.Ссылка В (&П)";
+	Возврат Запрос_(Р, Ссылка) + "|" + Запрос_(Р, О) + "|" + Запрос_(Р, Мс) + "|" + Запрос_(Р, 1) + "|" + Запрос_(В, Мс) + "|" + Запрос_(В, М) + "|" + Запрос_("ВЫБРАТЬ &П", О) + "|" + Запрос_("ВЫБРАТЬ 1", О);
+КонецФункции
+Функция Платформа(Ссылка) Экспорт
+	О = Ссылка.ПолучитьОбъект(); Н = О.Движения.Остатки; С = Н.Добавить();
+	Р = "" + Н.Записывать + Н.Выбран() + С.Активность + С.ВидДвижения + С.НомерСтроки + (С.Регистратор = Неопределено) + О.Движения.Количество() + (О.Движения.Найти("Нет") = Неопределено) + (О.Движения[0] = Н);
+	Р = Р + "|" + Метаданные.Документы.Заказ.Движения.Содержит(Метаданные.РегистрыНакопления.Остатки) + Метаданные.Документы.Заказ.Движения.Содержит(Метаданные.РегистрыСведений.Статусы);
+	Для Каждого П Из Метаданные.Подсистемы Цикл Р = Р + П.Имя + П.ВключатьВКомандныйИнтерфейс + П.Подсистемы.Количество(); КонецЦикла;
+	М = Новый МенеджерВременныхТаблиц; З = Новый Запрос("ВЫБРАТЬ 1 КАК А ПОМЕСТИТЬ ВТ"); З.МенеджерВременныхТаблиц = М; З.УстановитьПараметр("Аб", 5); З.Выполнить();
+	Р = Р + "|" + (М.Таблицы.Найти("ВТ") = Неопределено) + (М.Таблицы.Найти("Другая") = Неопределено) + З.Параметры.Свойство("аб") + З.Параметры.Аб;
+	Х = Новый(Тип("ДокументСсылка.Заказ")); Мс = Новый Массив; Мс.Добавить(3); Мс = Новый(Тип("Массив"), Мс); Р = Р + "|" + Х.Пустая() + Мс.Количество() + Х.УникальныйИдентификатор();
+	Т = Новый ТабличныйДокумент; Т.Область(2, 2, 3, 4).Объединить(); Т.Область(2, 2, 2, 2).Текст = "А";
+	Возврат Р + "|" + Т.Область(2, 3).Текст + "[" + Т.Область(2, 3, 2, 3).Текст + Т.Область("R2C3").Текст + "]";
+КонецФункции`);
+    const id = 'Документы.Заказ.11111111-1111-4111-8111-111111111111', mocks = path.join(dir, 'm.json');
+    fs.writeFileSync(mocks, JSON.stringify({ tables: {
+      'Документ.Заказ': [{ Ссылка: id, Номер: '1', Дата: '2026-08-04T10:00:00', Проведен: false, Сумма: 0, ПометкаУдаления: false }],
+      'Документ.Заказ.Товары': [{ Ссылка: id, НомерСтроки: 2, Товар: 'А', Количество: 3, Сумма: 15 }, { Ссылка: id, НомерСтроки: 1, Товар: 'Б', Количество: 2, Сумма: 10 }],
+      'РегистрНакопления.Остатки': [], 'РегистрСведений.Статусы': [] } }));
+    const of = async (method, more = mocks) => { const r = await cli('run', file, method, '--base', cf, '--arg', 'Ссылка=' + id, '--mocks', more); return { code: r.code, value: (/^= (.*)$/m.exec(r.out) || [])[1], out: r.out + r.err }; };
+    const posted = await of('Провести');
+    assert.equal(posted.value, 'Период Регистратор НомерСтроки Активность ВидДвижения Товар Количество МоментВремени |1ПриходА6ДаДа|2ПриходБ4ДаДа|3РасходЯ7ДаДа|25ДаНет', posted.out);
+    assert.equal(posted.code, 0);
+    assert.match(posted.out, /Записей: 3/);
+    // As in 1C 8.3.27: the reference and the tabular sections are not copied into an object; an object is no value of a query.
+    const copied = await of('Копия'); assert.equal(copied.value, 'ДаНетДа00Да3', copied.out);
+    const compared = 'Неверные параметры в операции сравнения. Нельзя сравнивать поля';
+    const params = await of('Параметры_'); assert.equal(params.value, `1|{(1, 55)}: ${compared}|{(1, 55)}: ${compared}|0|1|{(1, 58)}: Неверные параметры|{(1, 9)}: Неверные параметры|1`, params.out);
+    assert.match(posted.out, /\[записано в таблицы мока\] Документ\.Заказ: проведение/);
+    assert.equal((await of('Отменить')).value, '3/0/Нет/Проведён');
+    assert.equal((await of('Отказать')).value, 'отказ 0/0/Нет');
+    assert.equal((await of('Новый_')).value, 'ДаДа0НетНет231Нет');
+    assert.equal((await of('Платформа')).value, 'НетНетДаПриход0Да1ДаДа|ДаНетПродажиНет0|НетДаДа5|Да300000000-0000-0000-0000-000000000000|А[]');
+    // The table of the document is not given: it is asked.
+    fs.writeFileSync(mocks, JSON.stringify({ tables: { 'РегистрНакопления.Остатки': [] } }));
+    const asked = await of('Провести');
+    assert.equal(asked.code, 3);
+    assert.match(asked.out, /Таблица запроса: Документ\.Заказ -> mocks\.tables/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// The order, the texts and the numbers are those 1C 8.3.27 gave for the same configuration.
+test('run: subscriptions to events, refusals and numbers go as in 1C', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bslrun-subs-'));
+  try {
+    const cf = path.join(dir, 'cf'), put = (rel, text) => { const f = path.join(cf, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
+    const field = (tag, name, type, more = '') => `<${tag} uuid="1"><Properties><Name>${name}</Name>${more}<Type><v8:Type>${type}</v8:Type></Type></Properties></${tag}>`;
+    const subs = [['БПередЗаписью', 'BeforeWrite', 'cfg:DocumentObject.Заказ', 'ПередЗаписьюДок'], ['АПередЗаписью', 'BeforeWrite', 'cfg:DefinedType.Документы', 'ПередЗаписьюДок2'], ['ПриЗаписи', 'OnWrite', 'cfg:DocumentObject', 'ПриЗаписи'],
+      ['Проведение', 'Posting', 'cfg:DocumentObject.Заказ', 'Проведение'], ['Номер', 'OnSetNewNumber', 'cfg:DocumentObject.Заказ', 'Номер'], ['Набор', 'BeforeWrite', 'cfg:AccumulationRegisterRecordSet.Остатки', 'Набор'],
+      ['Чужая', 'BeforeWrite', 'cfg:DocumentObject.Счёт', 'ПередЗаписьюДок']];
+    put('Configuration.xml', '<MetaDataObject><Configuration><Properties><Name>Т</Name></Properties><ChildObjects><CommonModule>События</CommonModule>' + subs.map(([n]) => `<EventSubscription>${n}</EventSubscription>`).join('')
+      + '<DefinedType>Документы</DefinedType><Document>Заказ</Document><AccumulationRegister>Остатки</AccumulationRegister></ChildObjects></Configuration></MetaDataObject>');
+    for (const [name, event, source, method] of subs) put('EventSubscriptions/' + name + '.xml', `<MetaDataObject><EventSubscription uuid="1"><Properties><Name>${name}</Name><Source><v8:Type>${source}</v8:Type></Source><Event>${event}</Event><Handler>CommonModule.События.${method}</Handler></Properties></EventSubscription></MetaDataObject>`);
+    put('DefinedTypes/Документы.xml', '<MetaDataObject><DefinedType uuid="1"><Properties><Name>Документы</Name><Type><v8:Type>cfg:DocumentObject.Заказ</v8:Type></Type></Properties></DefinedType></MetaDataObject>');
+    put('CommonModules/События.xml', '<MetaDataObject><CommonModule uuid="1"><Properties><Name>События</Name><Server>true</Server></Properties></CommonModule></MetaDataObject>');
+    put('CommonModules/События/Ext/Module.bsl', `Процедура След(О, Имя) Экспорт
+	Сообщить(Имя + ?(О.ДополнительныеСвойства.Свойство("Отказ") И О.ДополнительныеСвойства.Отказ = Имя, "!", ""));
+КонецПроцедуры
+Процедура ПередЗаписьюДок(Источник, Отказ, РежимЗаписи, РежимПроведения) Экспорт
+	След(Источник, "Б"); Если Источник.ДополнительныеСвойства.Свойство("Отказ") И Источник.ДополнительныеСвойства.Отказ = "Б" Тогда Отказ = Истина; КонецЕсли;
+КонецПроцедуры
+Процедура ПередЗаписьюДок2(Источник, Отказ, РежимЗаписи, РежимПроведения) Экспорт
+	След(Источник, "А" + ?(Отказ, "(отказано)", ""));
+КонецПроцедуры
+Процедура ПриЗаписи(Источник, Отказ) Экспорт
+	След(Источник, "ПриЗаписи" + Источник.Проведен + Источник.ЭтоНовый());
+КонецПроцедуры
+Процедура Проведение(Источник, Отказ, РежимПроведения) Экспорт
+	След(Источник, "Проведение" + Источник.Движения.Остатки.Количество());
+КонецПроцедуры
+Процедура Номер(Источник, СтандартнаяОбработка, Префикс) Экспорт
+	Префикс = "Я" + Префикс; Сообщить("Номер");
+КонецПроцедуры
+Процедура Набор(Источник, Отказ, Замещение) Экспорт
+	Сообщить("Набор" + Источник.Количество());
+КонецПроцедуры`);
+    put('Documents/Заказ.xml', '<MetaDataObject><Document uuid="1"><Properties><Name>Заказ</Name><Synonym><v8:item><v8:lang>ru</v8:lang><v8:content>Заказ клиента</v8:content></v8:item></Synonym><NumberType>String</NumberType><NumberLength>9</NumberLength><NumberPeriodicity>Year</NumberPeriodicity><CheckUnique>true</CheckUnique><Autonumbering>true</Autonumbering><RegisterRecordsDeletion>AutoDelete</RegisterRecordsDeletion><RegisterRecords><xr:Item xsi:type="xr:MDObjectRef">AccumulationRegister.Остатки</xr:Item></RegisterRecords></Properties><ChildObjects>'
+      + field('Attribute', 'Сумма', 'xs:decimal', '<FillChecking>ShowError</FillChecking>') + '</ChildObjects></Document></MetaDataObject>');
+    put('Documents/Заказ/Ext/ObjectModule.bsl', `Процедура ПередЗаписью(Отказ, РежимЗаписи, РежимПроведения)
+	События.След(ЭтотОбъект, "м"); Если ДополнительныеСвойства.Свойство("Отказ") И ДополнительныеСвойства.Отказ = "м" Тогда Отказ = Истина; КонецЕсли;
+КонецПроцедуры
+Процедура ПриУстановкеНовогоНомера(СтандартнаяОбработка, Префикс)
+	Префикс = "М";
+КонецПроцедуры
+Процедура ОбработкаПроведения(Отказ, РежимПроведения)
+	Д = Движения.Остатки.ДобавитьПриход(); Д.Количество = Сумма; Движения.Остатки.Записывать = Истина;
+КонецПроцедуры
+Процедура ОбработкаУдаленияПроведения(Отказ)
+	Сообщить("Удаление" + Проведен);
+КонецПроцедуры`);
+    put('AccumulationRegisters/Остатки.xml', '<MetaDataObject><AccumulationRegister uuid="1"><Properties><Name>Остатки</Name><RegisterType>Balance</RegisterType></Properties><ChildObjects>' + field('Resource', 'Количество', 'xs:decimal') + '</ChildObjects></AccumulationRegister></MetaDataObject>');
+    const file = path.join(dir, 'т.bsl');
+    fs.writeFileSync(file, `Функция Заказ(Сумма, Отказ = "")
+	О = Документы.Заказ.СоздатьДокумент(); О.Дата = '20260101'; О.Сумма = Сумма; Если Отказ <> "" Тогда О.ДополнительныеСвойства.Вставить("Отказ", Отказ); КонецЕсли; Возврат О;
+КонецФункции
+Функция Весь() Экспорт
+	О = Заказ(5); О.Записать(РежимЗаписиДокумента.Проведение); Р = О.Номер + О.Проведен;
+	Сообщить("--"); О.Записать(РежимЗаписиДокумента.ОтменаПроведения); О2 = Заказ(6); О2.Записать(); Возврат Р + О.Проведен + О2.Номер;
+КонецФункции
+Функция Отказы(Кто) Экспорт
+	О = Заказ(5, Кто); Попытка О.Записать(); Возврат "записан"; Исключение Возврат ИнформацияОбОшибке().Причина.Описание + О.ЭтоНовый() + О.Номер; КонецПопытки;
+КонецФункции
+Функция Прочее() Экспорт
+	О = Заказ(0); Р = "" + О.ПроверитьЗаполнение(); О.Сумма = 3; Р = Р + О.ПроверитьЗаполнение(); О.Записать(РежимЗаписиДокумента.Проведение);
+	К = О.Скопировать(); Р = Р + "|" + К.Сумма + К.Номер + К.ЭтоНовый() + К.Проведен; К.Дата = '20260102'; К.Номер = О.Номер;
+	Попытка К.Записать(); Исключение Р = Р + "|" + ИнформацияОбОшибке().Причина.Описание; КонецПопытки;
+	О.УстановитьПометкуУдаления(Истина); Р = Р + "|" + О.Проведен + О.ПометкаУдаления;
+	С = О.Ссылка; О.Удалить(); Возврат Р + "|" + (С.ПолучитьОбъект() = Неопределено);
+КонецФункции`);
+    const mocks = path.join(dir, 'm.json'), data = { tables: { 'Документ.Заказ': [], 'РегистрНакопления.Остатки': [] } };
+    fs.writeFileSync(mocks, JSON.stringify(data));
+    const of = async (method, ...more) => { const r = await cli('run', file, method, '--base', cf, '--mocks', mocks, '--json', ...more); const o = JSON.parse(r.out); return { value: o.value && o.value.text, said: o.effects.filter((e) => e.kind === 'message').map((e) => e.text).join(' '), all: r.out, effects: o.effects }; };
+    const whole = await of('Весь');
+    assert.equal(whole.value, 'ЯМ0000001ДаНетЯМ0000002', whole.all);
+    assert.equal(whole.said, 'м Б А Номер ПриЗаписиДаНет Проведение1 Набор1 -- м Б А УдалениеДа Набор0 ПриЗаписиНетНет м Б А Номер ПриЗаписиНетНет');
+    // The module refused: the subscriptions are not called; a subscription refused: the next ones are.
+    const own = await of('Отказы', '--arg', 'Кто=м'); assert.deepEqual([own.value, own.said], ['Не удалось записать: "Заказ клиента"!Да', 'м!'], own.all);
+    const other = await of('Отказы', '--arg', 'Кто=Б'); assert.deepEqual([other.value, other.said], ['Не удалось записать: "Заказ клиента"!Да', 'м Б! А(отказано)'], other.all);
+    assert.ok(other.effects.some((e) => e.kind === 'refused' && /подписка БПередЗаписью/.test(e.text)), other.all);
+    const rest = await of('Прочее');
+    assert.equal(rest.value, 'НетДа|3ДаНет|Значение "ЯМ0000001" поля "Номер" не уникально|НетДа|Да', rest.all);
+    assert.match(rest.said, /^Поле "Сумма" не заполнено /);
+    fs.writeFileSync(mocks, JSON.stringify({ ...data, subscriptions: { АПередЗаписью: false } }));
+    assert.match((await of('Весь')).said, /^м Б Номер /);
+    fs.writeFileSync(mocks, JSON.stringify({ ...data, subscriptions: false }));
+    assert.match((await of('Весь')).said, /^м -- м /);
+    fs.writeFileSync(mocks, JSON.stringify({ ...data, subscriptions: { '*': false, Номер: true } }));
+    assert.match((await of('Весь')).said, /^м Номер -- м /);
+    // Data made from a base: absent tables are empty, constants, options with parameters, value storages, identifiers of metadata.
+    put('FunctionalOptions/Вариант.xml', '<MetaDataObject><FunctionalOption uuid="1"><Properties><Name>Вариант</Name><Location>InformationRegister.Настройки.Resource.Значение</Location></Properties></FunctionalOption></MetaDataObject>');
+    put('FunctionalOptionsParameters/Чей.xml', '<MetaDataObject><FunctionalOptionsParameter uuid="1"><Properties><Name>Чей</Name><Use><xr:Item xsi:type="xr:MDObjectRef">InformationRegister.Настройки.Dimension.Ключ</xr:Item></Use></Properties></FunctionalOptionsParameter></MetaDataObject>');
+    put('InformationRegisters/Настройки.xml', '<MetaDataObject><InformationRegister uuid="1"><Properties><Name>Настройки</Name><InformationRegisterPeriodicity>Nonperiodical</InformationRegisterPeriodicity><WriteMode>Independent</WriteMode></Properties><ChildObjects>' + field('Dimension', 'Ключ', 'xs:string') + field('Resource', 'Значение', 'xs:decimal') + '</ChildObjects></InformationRegister></MetaDataObject>');
+    // The time given holds in the compiled engine too: it looks at the clock, not only at the steps.
+    const endless = path.join(dir, 'в.bsl');
+    fs.writeFileSync(endless, 'Функция Вечно() Экспорт\n\tПока Истина Цикл Х = 1; КонецЦикла;\nКонецФункции');
+    const began = Date.now(), stopped = await cli('run', endless, 'Вечно', '--seconds', '1', '--steps', '2000000000');
+    assert.match(stopped.out + stopped.err, /превышено время выполнения: 1 с/);
+    assert.ok(Date.now() - began < 8000, 'stopped after ' + (Date.now() - began) + ' ms');
+    const made = path.join(dir, 'д.bsl');
+    fs.writeFileSync(made, `Функция Данные() Экспорт
+	З = Новый Запрос("ВЫБРАТЬ Н.Ключ ИЗ РегистрСведений.Настройки КАК Н"); Р = "" + З.Выполнить().Пустой();
+	Р = Р + Константы.Срок.Получить(); Константы.Срок.Установить(8); Р = Р + Константы.Срок.Получить();
+	Р = Р + "|" + ПолучитьФункциональнуюОпцию("Вариант", Новый Структура("Чей", "а")) + "|" + ПараметрыСеанса.Склад.Получить().Количество() + ПривилегированныйРежим();
+	Возврат Р + "|" + РегистрыНакопления.Остатки.СоздатьНаборЗаписей().Метаданные().Имя + Метаданные.РегистрыНакопления.Остатки.СтандартныеРеквизиты.Регистратор.Тип.СодержитТип(Тип("ДокументСсылка.Заказ")) + (Метаданные.Документы.Заказ.РасширениеКонфигурации() = Неопределено);
+КонецФункции`);
+    const given = async (tables) => { fs.writeFileSync(mocks, JSON.stringify({ emptyTables: true, data: { 'ПараметрыСеанса.Склад': { $qfcTyped: 'storage', value: { $qfcTyped: 'table', columns: ['А'], rows: [{ А: 1 }] } } }, tables: { Константы: [{ Срок: 5 }], ...tables } }));
+      const r = await cli('run', made, 'Данные', '--base', cf, '--mocks', mocks, '--json'); return { ...JSON.parse(r.out), all: r.out }; };
+    const absent = await given({}); assert.equal(absent.value.text, 'Да58|0|1Нет|ОстаткиДаДа', absent.all);
+    assert.ok(absent.effects.some((e) => e.kind === 'assumed' && /РегистрСведений\.Настройки/.test(e.text)), absent.all);
+    const kept = await given({ 'РегистрСведений.Настройки': [{ Ключ: 'а', Значение: 7 }] }); assert.equal(kept.value.text, 'Нет58|7|1Нет|ОстаткиДаДа', kept.all);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('run: what the posting of a real document of a big configuration asked of the interpreter', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bslrun-post-'));
+  try {
+    const cf = path.join(dir, 'cf'), put = (rel, text) => { const f = path.join(cf, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
+    const type = (t, more = '') => `<Type><v8:Type>${t}</v8:Type>${more}</Type>`;
+    const field = (tag, name, t, more = '') => `<${tag} uuid="1"><Properties><Name>${name}</Name>${type(t, more)}</Properties></${tag}>`;
+    const DAY = '<v8:DateQualifiers><v8:DateFractions>Date</v8:DateFractions></v8:DateQualifiers>', TIME = DAY.replace('>Date<', '>Time<'), TEN = '<v8:StringQualifiers><v8:Length>3</v8:Length><v8:AllowedLength>Variable</v8:AllowedLength></v8:StringQualifiers>';
+    put('Configuration.xml', '<MetaDataObject><Configuration><Properties><Name>Т</Name><DefaultLanguage>Language.Русский</DefaultLanguage><CompatibilityMode>Version8_3_24</CompatibilityMode></Properties><ChildObjects><Language>Русский</Language><Constant>Хранилище</Constant><Constant>Срок</Constant>'
+      + '<Enum>Показатели</Enum><Catalog>Ключи</Catalog><Document>Заказ</Document><AccumulationRegister>План</AccumulationRegister><InformationRegister>Аналитика</InformationRegister><InformationRegister>Пустой</InformationRegister></ChildObjects></Configuration></MetaDataObject>');
+    put('Languages/Русский.xml', '<MetaDataObject><Language uuid="1"><Properties><Name>Русский</Name><LanguageCode>ru</LanguageCode></Properties></Language></MetaDataObject>');
+    put('Constants/Хранилище.xml', '<MetaDataObject><Constant uuid="1"><Properties><Name>Хранилище</Name>' + type('v8:ValueStorage') + '</Properties></Constant></MetaDataObject>');
+    put('Constants/Хранилище/Ext/ValueManagerModule.bsl', 'Функция Настройки() Экспорт\n\tХ = Константы.Хранилище.Получить().Получить(); Возврат ?(Х = Неопределено, "пусто", Х);\nКонецФункции');
+    put('Constants/Срок.xml', '<MetaDataObject><Constant uuid="1"><Properties><Name>Срок</Name>' + type('xs:decimal') + '</Properties></Constant></MetaDataObject>');
+    put('Enums/Показатели.xml', '<MetaDataObject><Enum uuid="1"><Properties><Name>Показатели</Name></Properties><ChildObjects><EnumValue uuid="1"><Properties><Name>Заказано</Name></Properties></EnumValue><EnumValue uuid="1"><Properties><Name>Оформлено</Name></Properties></EnumValue></ChildObjects></Enum></MetaDataObject>');
+    put('Catalogs/Ключи.xml', '<MetaDataObject><Catalog uuid="1"><Properties><Name>Ключи</Name></Properties><ChildObjects></ChildObjects></Catalog></MetaDataObject>');
+    // The descriptor of a real export: InternalInfo stands before Properties.
+    put('Documents/Заказ.xml', '<MetaDataObject><Document uuid="1"><InternalInfo><xr:GeneratedType name="DocumentObject.Заказ" category="Object"/></InternalInfo><Properties><Name>Заказ</Name><Posting>Allow</Posting></Properties><ChildObjects>'
+      + field('Attribute', 'Отгрузка', 'xs:dateTime', DAY) + field('Attribute', 'Время', 'xs:dateTime', TIME) + field('Attribute', 'Коротко', 'xs:string', TEN)
+      + '<TabularSection uuid="1"><InternalInfo><xr:GeneratedType name="DocumentTabularSection.Заказ.Товары" category="TabularSection"/></InternalInfo><Properties><Name>Товары</Name></Properties><ChildObjects>' + field('Attribute', 'Количество', 'xs:decimal') + '</ChildObjects></TabularSection></ChildObjects></Document></MetaDataObject>');
+    put('AccumulationRegisters/План.xml', '<MetaDataObject><AccumulationRegister uuid="1"><Properties><Name>План</Name><RegisterType>Balance</RegisterType></Properties><ChildObjects>' + field('Dimension', 'Показатель', 'cfg:EnumRef.Показатели') + field('Resource', 'Сумма', 'xs:decimal') + field('Attribute', 'День', 'xs:dateTime', DAY) + '</ChildObjects></AccumulationRegister></MetaDataObject>');
+    for (const [name, more] of [['Аналитика', field('Dimension', 'Кто', 'xs:string') + field('Dimension', 'Где', 'xs:string') + field('Resource', 'Ключ', 'cfg:CatalogRef.Ключи')], ['Пустой', field('Dimension', 'А', 'xs:string') + field('Resource', 'Б', 'xs:decimal')]]) put('InformationRegisters/' + name + '.xml', '<MetaDataObject><InformationRegister uuid="1"><Properties><Name>' + name + '</Name><InformationRegisterPeriodicity>Nonperiodical</InformationRegisterPeriodicity><WriteMode>Independent</WriteMode></Properties><ChildObjects>' + more + '</ChildObjects></InformationRegister></MetaDataObject>');
+    const cases = {
+      // A date keeps the part its type has, a string its length (1C 8.3.27).
+      Части: ['О = Документы.Заказ.СоздатьДокумент(); Д = Дата(2026, 10, 30, 17, 31, 9); О.Отгрузка = Д; О.Время = Д; О.Коротко = "12345"; Н = РегистрыНакопления.План.СоздатьНаборЗаписей(); С = Н.Добавить(); С.День = Д; К = Новый ОписаниеТипов("Дата", , , Новый КвалификаторыДаты(ЧастиДаты.Время)); Ф = "ДФ=yyyyMMddHHmmss";'
+        + ' Возврат Формат(О.Отгрузка, Ф) + "|" + Формат(О.Время, Ф) + "|" + О.Коротко + "|" + Формат(С.День, Ф) + "|" + Формат(К.ПривестиЗначение(Д), Ф);', '20261030000000|00010101173109|123|20261030000000|00010101173109'],
+      // Перечисление.X is a table of its values; ЗНАЧЕНИЕ() of a query is the same reference as in the code.
+      Перечисление: ['З = Новый Запрос("ВЫБРАТЬ П.Ссылка КАК П, П.Порядок КАК Н ИЗ Перечисление.Показатели КАК П ГДЕ П.Ссылка В (ЗНАЧЕНИЕ(Перечисление.Показатели.Оформлено))"); Т = З.Выполнить().Выгрузить(); Возврат "" + Т.Количество() + Т[0].Н + XMLСтрока(Т[0].П) + (Т[0].П = Перечисления.Показатели.Оформлено) + Перечисления.Показатели.Индекс(Т[0].П);', '11ОформленоДа1'],
+      // A set written to a register the data do not have is read back; its filter by index and in a loop.
+      Набор: ['Н = РегистрыСведений.Аналитика.СоздатьНаборЗаписей(); Н.Отбор.Кто.Установить("я"); С = Н.Добавить(); С.Кто = "я"; Н.Записать(Ложь); М = РегистрыСведений.Аналитика.СоздатьНаборЗаписей(); М.Отбор.Кто.Установить("я"); М.Прочитать();'
+        + ' Имена = ""; Для Каждого Эл Из М.Отбор Цикл Имена = Имена + Эл.Имя + Эл.Использование; КонецЦикла; Возврат "" + М.Количество() + М.Отбор.Количество() + М.Отбор[1].Имя + Имена;', '12ГдеКтоДаГдеНет'],
+      // An empty register gives ВЫБРАТЬ * its columns: the parts of ОБЪЕДИНИТЬ agree.
+      Звезда: ['З = Новый Запрос("ВЫБРАТЬ Т.* ИЗ РегистрСведений.Пустой КАК Т ОБЪЕДИНИТЬ ВСЕ ВЫБРАТЬ ""а"", 2"); Т = З.Выполнить().Выгрузить(); Возврат "" + Т.Количество() + Т[0].А + Т[0].Б;', '1а2'],
+      // What the postings of six more documents asked (each answer checked in 1C 8.3.27).
+      Строки: ['Н = РегистрыНакопления.План.СоздатьНаборЗаписей(); С = Н.Добавить(); О = Документы.Заказ.СоздатьДокумент(); Возврат Строка(Н) + "|" + Строка(С) + "|" + Строка(О.Товары) + "|" + Строка(Новый ТаблицаЗначений) + "|" + ТипЗнч(С.Показатель) + "|" + ТипЗнч(Н);',
+        'РегистрНакопленияНаборЗаписей.План|РегистрНакопленияЗапись.План|ДокументТабличнаяЧасть.Заказ.Товары|ТаблицаЗначений|Показатели|Регистр накопления набор записей: План'],
+      Поиск: ['С = Справочники.Ключи; Возврат "" + С.НайтиПоНаименованию("ябвг о").Код + С.НайтиПоНаименованию("Ябвг", Истина).Код + С.НайтиПоНаименованию("вг").Пустая() + С.НайтиПоНаименованию("", Истина).Пустая() + С.НайтиПоНаименованию("Ябвг ", Истина).Код + С.НайтиПоКоду("1 ").Наименование + С.НайтиПоКоду(2).Код + С.НайтиПоКоду("3").Пустая();', '12ДаДа2Ябвг один2Да'],
+      ПоискОшибка: ['Попытка Х = Справочники.Ключи.НайтиПоРеквизиту("Наименование", "а"); Возврат "нет"; Исключение Возврат КраткоеПредставлениеОшибки(ИнформацияОбОшибке()); КонецПопытки;', 'Неверно указан реквизит'],
+      Знак: ['Н = РегистрыНакопления.План.СоздатьНаборЗаписей(); С = Н.Добавить(); С.ВидДвижения = ВидДвиженияНакопления.Расход; С.Сумма = 5; З = Новый Запрос("ВЫБРАТЬ Т.ВидДвижения КАК В, Т.Сумма КАК С ПОМЕСТИТЬ П ИЗ &Т КАК Т; ВЫБРАТЬ СУММА(ВЫБОР КОГДА Т.В = ЗНАЧЕНИЕ(ВидДвиженияНакопления.Расход) ТОГДА -(Т.С + 1) ИНАЧЕ Т.С КОНЕЦ) КАК С ИЗ П КАК Т"); З.УстановитьПараметр("Т", Н.Выгрузить());'
+        + ' Возврат "" + З.Выполнить().Выгрузить()[0].С;', '-6'],
+      ТипыЗвезды: ['З = Новый Запрос("ВЫБРАТЬ ПЕРВЫЕ 0 * ПОМЕСТИТЬ П ИЗ РегистрСведений.Пустой КАК Т; ВЫБРАТЬ Т.А КАК А, Т.Б КАК Б ИЗ П КАК Т"); К = З.Выполнить().Выгрузить().Колонки; Возврат "" + К.А.ТипЗначения.СодержитТип(Тип("Строка")) + К.Б.ТипЗначения.СодержитТип(Тип("Число")) + К.А.ТипЗначения.СодержитТип(Тип("Число"));', 'ДаДаНет'],
+      Схема: ['Сх = Новый СхемаЗапроса; Сх.УстановитьТекстЗапроса("ВЫБРАТЬ А.Б КАК Б ИЗ (ВЫБРАТЬ 1 КАК Б ОБЪЕДИНИТЬ ВСЕ ВЫБРАТЬ 2) КАК А"); О = Сх.ПакетЗапросов[0].Операторы[0]; Вл = О.Источники[0].Источник; Вл.Запрос.Операторы[0].ВыбираемыеПоля.Добавить("5"); Вл.Запрос.Колонки[1].Псевдоним = "Нов"; О.ВыбираемыеПоля.Добавить("А.Нов"); О.ВыбираемыеПоля.Добавить("&ЦФО");'
+        + ' Возврат "" + Вл.Запрос.Операторы.Количество() + СтрСоединить(СтрРазделить(Сх.ПолучитьТекстЗапроса(), Символы.ПС + Символы.Таб, Ложь), " ");', '2ВЫБРАТЬ А.Б КАК Б, А.Нов КАК Нов, &ЦФО КАК ЦФО ИЗ (ВЫБРАТЬ 1 КАК Б, 5 КАК Нов ОБЪЕДИНИТЬ ВСЕ ВЫБРАТЬ 2, NULL) КАК А'],
+      Идентификаторы: ['С = Новый Соответствие; К = Новый УникальныйИдентификатор; С.Вставить(К, 5); Возврат "" + (С[Новый УникальныйИдентификатор] = Неопределено) + С[Новый УникальныйИдентификатор(Строка(К))] + (Тип("Строка") = "Строка");', 'Да5Нет'],
+      Момент: ['Д = Документы.Заказ.НайтиПоНомеру("7"); Г = Новый Граница(Д.МоментВремени(), ВидГраницы.Исключая); Возврат Формат(Г.Значение.Дата, "ДФ=yyyyMMddHHmmss") + (Г.Значение.Ссылка = Д);', '20261030120000Да'],
+      Вложенная: ['З = Новый Запрос("ВЫБРАТЬ Т.Ссылка КАК С, Т.Товары.(Количество) КАК Т ИЗ Документ.Заказ КАК Т"); Т = З.Выполнить().Выгрузить(); В = З.Выполнить().Выбрать(); В.Следующий(); Возврат "" + ТипЗнч(Т[0].Т) + Т[0].Т.Итог("Количество") + ТипЗнч(В.Т);', 'Таблица значений8Результат запроса'],
+      ПорядокОбъединения: ['З = Новый Запрос("ВЫБРАТЬ 2 КАК А ИЗ Справочник.Ключи КАК Т ГДЕ Т.Код = ""1"" ОБЪЕДИНИТЬ ВСЕ ВЫБРАТЬ 1 УПОРЯДОЧИТЬ ПО А"); Т = З.Выполнить().Выгрузить(); Возврат "" + Т[0].А + Т[1].А;', '12'],
+      Заполнено: ['З = Новый Запрос("ВЫБРАТЬ 1 КАК А ГДЕ ЛОЖЬ"); Р = З.Выполнить(); Возврат "" + ЗначениеЗаполнено(Р) + ЗначениеЗаполнено(Р.Выбрать());', 'ДаДа'],
+      НайтиМетаданные: ['Возврат "" + (Метаданные.НайтиПоПолномуИмени("Документ.Заказ.ТабличнаяЧасть.Товары") = Метаданные.Документы.Заказ.ТабличныеЧасти.Товары) + (Метаданные.НайтиПоПолномуИмени("Документ.Нет") = Неопределено);', 'ДаДа'],
+      Константы: ['М = Константы.Хранилище.СоздатьМенеджерЗначения(); Возврат М.Настройки() + "|" + ТипЗнч(М.Значение) + "|" + Константы.Срок.Получить();', 'пусто|Не определено|0'],
+      Среда: ['С = Новый СистемнаяИнформация; Возврат С.ВерсияПриложения + "|" + ТекущийЯзык().КодЯзыка + "|" + (ПолучитьСкоростьКлиентскогоСоединения() = СкоростьКлиентскогоСоединения.Низкая);', '8.3.24.0|ru|Нет'],
+      // ВидДвижения in a grouping, a field the rows of the data do not have.
+      Группы: ['З = Новый Запрос("ВЫБРАТЬ Т.ВидДвижения КАК В, СУММА(Т.Сумма) КАК С, МАКСИМУМ(Т.День) КАК Д ИЗ &Т КАК Т СГРУППИРОВАТЬ ПО Т.ВидДвижения"); Н = РегистрыНакопления.План.СоздатьНаборЗаписей(); С = Н.Добавить(); С.Сумма = 2; С = Н.Добавить(); С.Сумма = 3; З.УстановитьПараметр("Т", Н.Выгрузить()); Т = З.Выполнить().Выгрузить(); Возврат "" + Т.Количество() + Т[0].В + Т[0].С;', '1Приход5'],
+      Поле: ['З = Новый Запрос("ВЫБРАТЬ Т.Сумма КАК С, Т.День КАК Д ИЗ РегистрНакопления.План КАК Т"); Т = З.Выполнить().Выгрузить(); Возврат "" + Т[0].С + (Т[0].Д = \'00010101\');', '4Да'],
+      Метаданные: ['М = Метаданные.Документы.Заказ; Возврат "" + М.ТабличныеЧасти.Количество() + М.ТабличныеЧасти[0].Реквизиты.Количество + (М.Проведение = Метаданные.СвойстваОбъектов.Проведение.Разрешить) + М.СтандартныеРеквизиты.Дата.Имя + (Метаданные.Документы["Заказ"] = М);'.replace('Количество +', 'Количество.Имя +'), '1КоличествоДаДатаДа'],
+      Запрос: ['З = Новый Запрос("ВЫБРАТЬ &А КАК А"); З.Параметры.Вставить("А", 7); П = З.Параметры; З.УстановитьПараметр("Б", 1); Возврат "" + П.Количество() + З.Выполнить().Выгрузить()[0].А;', '27'],
+      Пробел: ['З = Новый Запрос("ВЫБРАТЬ" + Символы.НПП + "1 КАК А"); Возврат "" + З.Выполнить().Выгрузить()[0].А;', '1'],
+      Колонка: ['Т = Новый ТаблицаЗначений; Т.Колонки.Добавить("А"); С = Т.Добавить(); С.А = 5; Т.Колонки.А.Имя = "Б"; Возврат "" + Т[0].Б + Т.Колонки[0].Имя;', '5Б'],
+      Выборка: ['Т = Новый ТаблицаЗначений; Т.Колонки.Добавить("А", Новый ОписаниеТипов("Число")); Т.Колонки.Добавить("Б", Новый ОписаниеТипов("Число")); Для Н = 1 По 4 Цикл С = Т.Добавить(); С.А = Цел((Н + 1) / 2); С.Б = Н; КонецЦикла;'
+        + ' З = Новый Запрос("ВЫБРАТЬ Т.А КАК А, Т.Б КАК Б ПОМЕСТИТЬ В1 ИЗ &Т КАК Т; ВЫБРАТЬ В1.А КАК А, В1.Б КАК Б ИЗ В1 УПОРЯДОЧИТЬ ПО Б"); З.УстановитьПараметр("Т", Т); В = З.Выполнить().Выбрать(); Р = ""; Пока В.СледующийПоЗначениюПоля("А") Цикл Р = Р + В.А + ":"; Пока В.Следующий() Цикл Р = Р + В.Б; КонецЦикла; КонецЦикла; Возврат Р;', '1:122:34'],
+    };
+    const file = path.join(dir, 'п.bsl'), mocks = path.join(dir, 'm.json');
+    fs.writeFileSync(file, Object.entries(cases).map(([n, [body]]) => 'Функция ' + n + '_() Экспорт\n\t' + body + '\nКонецФункции').join('\n'));
+    fs.writeFileSync(mocks, JSON.stringify({ emptyTables: true, tables: { 'РегистрНакопления.План': [{ Сумма: 4 }],
+      'Справочник.Ключи': [{ Ссылка: 'Справочники.Ключи.а1', Код: { $qfcTyped: 'string', value: '1' }, Наименование: 'Ябвг один' }, { Ссылка: 'Справочники.Ключи.а2', Код: { $qfcTyped: 'string', value: '2' }, Наименование: 'ябвг' }],
+      'Документ.Заказ': [{ Ссылка: 'Документы.Заказ.д1', Номер: { $qfcTyped: 'string', value: '7' }, Дата: '2026-10-30T12:00:00' }], 'Документ.Заказ.Товары': [{ Ссылка: 'Документы.Заказ.д1', НомерСтроки: 1, Количество: 3 }, { Ссылка: 'Документы.Заказ.д1', НомерСтроки: 2, Количество: 5 }] } }));
+    return Promise.all(Object.entries(cases).map(async ([n, [, want]]) => { const r = await cli('run', file, n + '_', '--base', cf, '--mocks', mocks, '--json'), o = JSON.parse(r.out); return [n, o.value && o.value.text, want, r.out]; })).then((all) => {
+      const wrong = [];
+      for (const [n, got, want, out] of all) if (got !== want) wrong.push(n + ': ' + got + ' / ' + want + '\n' + out.replace(/\s+/g, ' ').slice(0, 900));
+      assert.deepEqual(wrong, []);
+    }).finally(() => fs.rmSync(dir, { recursive: true, force: true }));
+  } catch (e) { fs.rmSync(dir, { recursive: true, force: true }); throw e; }
 });

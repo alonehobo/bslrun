@@ -14,7 +14,7 @@ import { objectSetColumns } from './dcs-object-sets.mjs';
 import { queryFieldsAt, valueShapeAt } from './value-shape.mjs';
 import { runDynamic } from './dynamic-debug.mjs';
 import { staticCheck } from './static-check.mjs';
-import { runMethod } from './code-run.mjs';
+import { hostRun, HOST_LIMITS } from './code-run.mjs';
 import { substituteTestContexts } from './test-substitute.mjs';
 import { checkObject, OBJECT_FOLDERS, configurationPlan, cachedConfigurationPlan, checkConfigurationBatch, configurationCursor } from './object-check.mjs';
 import { externalLocation, externalKind, externalRel, mountExternal, mountLoose, wrapFragment, pickLines, LOOSE_REL } from './external-module.mjs';
@@ -992,7 +992,7 @@ export function workerMain(scope) {
         const mounted = msg.job.external ? mountExternal(source, msg.job.external) : msg.job.loose ? mountLoose(source, msg.job.loose) : source;
         const checked = new ConfigIndex(editedSource(mounted, msg.job));
         const spelling = msg.job.run ? null : jobSpelling(msg);
-        const result = msg.job.run ? runMethod(checked, { limits: RUN_LIMITS, ...msg.job.run, rel: msg.job.rel, owner: msg.job.owner })
+        const result = msg.job.run ? hostRun(checked, { ...msg.job.run, rel: msg.job.rel, owner: msg.job.owner })
           : staticCheck(checked, { rel: msg.job.rel, owner: msg.job.owner, openGlobals: !!msg.job.openGlobals, spelling });
         if (!msg.job.run) {
           result.catalog = !!scope.BslPlatformCatalog;
@@ -1147,7 +1147,8 @@ function getWorker(scriptUrl) {
 // left waiting for an answer that never comes.
 const WORKER_JOB_MS = 120000;
 // A run of the code: what the interpreter gets through in that time (about 30 s).
-const RUN_LIMITS = { steps: 20_000_000, depth: 300 };
+// A run may take the seconds it asks for and what the reading of the sources needs.
+const jobTime = (job) => (job && job.run ? Math.max(WORKER_JOB_MS, (Math.min(HOST_LIMITS.seconds.max, Number(job.run.limits && job.run.limits.seconds) || 0) + 30) * 1000) : WORKER_JOB_MS);
 
 function runInWorker(scriptUrl, job, fileUrl, batchUrl, extra, signal) {
   if (signal) {
@@ -1164,7 +1165,7 @@ function runInWorker(scriptUrl, job, fileUrl, batchUrl, extra, signal) {
         fn(value);
       };
       const abort = () => finish(reject, signal.reason);
-      const timer = setTimeout(() => finish(reject, new Error('Истекло время расчёта формы')), WORKER_JOB_MS);
+      const timer = setTimeout(() => finish(reject, new Error('Истекло время расчёта формы')), jobTime(job));
       signal.addEventListener('abort', abort, { once: true });
       w.onerror = (e) => finish(reject, new Error(e.message || 'Ошибка фонового потока'));
       w.onmessage = ({ data }) => {
@@ -1183,8 +1184,8 @@ function runInWorker(scriptUrl, job, fileUrl, batchUrl, extra, signal) {
     try { w = getWorker(scriptUrl); } catch (err) { reject(err); return; }
     const id = nextId++;
     const timer = setTimeout(() => {
-      if (pending.has(id)) dropWorker('Анализ формы не уложился в ' + WORKER_JOB_MS / 1000 + ' с: фоновый поток остановлен');
-    }, WORKER_JOB_MS);
+      if (pending.has(id)) dropWorker('Анализ формы не уложился в ' + jobTime(job) / 1000 + ' с: фоновый поток остановлен');
+    }, jobTime(job));
     const done = (fn) => (value) => { clearTimeout(timer); fn(value); };
     pending.set(id, { resolve: done(resolve), reject: done(reject) });
     const abs = (u) => (u ? new URL(u, typeof location !== 'undefined' ? location.href : undefined).href : '');

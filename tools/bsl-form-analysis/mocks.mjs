@@ -64,6 +64,9 @@ export function mockValue(v, type) {
     return { k: 'str', v };
   }
   if (Array.isArray(v)) return { k: 'array', items: v.map(mockValue), conds: v.map(() => null) };
+  // { $qfcTyped: 'string', value }: a string that looks like a reference or a date, in a cell of a table too.
+  if (v && v.$qfcTyped === 'string') return { k: 'str', v: String(v.value ?? '') };
+  if (v && v.$qfcTyped === 'ref') return mockValue(v.value);
   // { $qfcTyped: 'map', value: [[Ключ, Значение], …] or [{ key, value }, …] } — Соответствие
   // (a key "Справочник.X.Метка" is a reference); { $qfcTyped: 'table', columns?, rows: [{ Колонка: … }] } — ТаблицаЗначений.
   if (v && v.$qfcTyped === 'map' && Array.isArray(v.value)) {
@@ -75,6 +78,11 @@ export function mockValue(v, type) {
     }
     return { k: 'struct', isMap: true, map };
   }
+  // { $qfcTyped: 'null' } — Null; { $qfcTyped: 'uuid', value } — УникальныйИдентификатор.
+  if (v && v.$qfcTyped === 'null') return { k: 'null' };
+  if (v && v.$qfcTyped === 'uuid') { const id = String(v.value).toLowerCase(); return { k: 'rec', type: 'УникальныйИдентификатор', text: 'Новый УникальныйИдентификатор', props: new Map(), calls: [], items: [], itemConds: [], exactType: true, uuid: id }; }
+  // { $qfcTyped: 'storage', value } — ХранилищеЗначения with the value.
+  if (v && v.$qfcTyped === 'storage') return { k: 'rec', type: 'ХранилищеЗначения', text: 'Новый ХранилищеЗначения', props: new Map(), exactType: true, shown: 'ХранилищеЗначения', stored: mockValue(v.value) };
   if (v && v.$qfcTyped === 'table' && Array.isArray(v.rows)) {
     const names = Array.isArray(v.columns) ? v.columns.map(String) : [...new Set(v.rows.flatMap((r) => Object.keys(r || {})))];
     const columns = new Map(names.map((c) => [c.toLowerCase(), '']));
@@ -165,6 +173,33 @@ function impliedConditions(conditions) {
   return out;
 }
 
+function identifiersOf(given) {
+  const byRef = new Map(), byId = new Map();
+  for (const [ref, id] of Object.entries(given && typeof given === 'object' ? given : {})) {
+    const text = refSpelling(ref), key = String(id).toLowerCase();
+    if (!/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/.test(key)) continue;
+    byRef.set(canonRef(text), key);
+    byId.set(canonRef(text).split('.').slice(0, 2).join('.') + '|' + key, text);
+  }
+  return { byRef, byId };
+}
+const REF_ID = /\.([\da-f]{8}-?[\da-f]{4}-?[\da-f]{4}-?[\da-f]{4}-?[\da-f]{12})$/i;
+const dashed = (id) => id.toLowerCase().replace(/^(.{8})-?(.{4})-?(.{4})-?(.{4})-?(.{12})$/, '$1-$2-$3-$4-$5');
+export const ZERO_ID = '00000000-0000-0000-0000-000000000000';
+/** The identifier of a reference by its text; null: not known (a name the data give no identifier for). */
+export function refId(mocks, text) {
+  if (/\.(ПустаяСсылка|EmptyRef)(\(\))?$/i.test(text)) return ZERO_ID;
+  const m = REF_ID.exec(text);
+  return m ? dashed(m[1]) : (mocks.identifiers && mocks.identifiers.byRef.get(canonRef(text))) || null;
+}
+/** The reference of a collection's object («Справочники.Валюты») by its identifier. */
+export function refById(mocks, owner, id) {
+  const key = dashed(String(id).trim());
+  if (!/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/.test(key)) return null;
+  const text = key === ZERO_ID ? owner + '.ПустаяСсылка' : (mocks.identifiers && mocks.identifiers.byId.get(canonRef(owner) + '|' + key)) || owner + '.' + key;
+  return { k: 'mdenum', text };
+}
+
 export function compileMocks(set) {
   const m = set || {};
   const lower = (o) => new Map(Object.entries(o || {}).map(([k, v]) => [norm(k), v]));
@@ -186,6 +221,12 @@ export function compileMocks(set) {
     filled: m.filledByBase === true,
     // The base's tables a query runs over (query-run.mjs): { "Документ.Заказ": [{ Поле: value }] }.
     tables: m.tables && typeof m.tables === 'object' && Object.keys(m.tables).length ? m.tables : null,
+    // Identifiers of references written by a name (predefined items): { "Справочники.X.Имя": "uuid" }, both ways.
+    identifiers: identifiersOf(m.identifiers),
+    // A table of the configuration the set does not hold is an empty one (named among the actions), not a question.
+    emptyTables: m.emptyTables === true,
+    // The subscriptions to events of objects written: false — none is run, { Имя: false } — not that one.
+    subscriptions: m.subscriptions === false || (m.subscriptions && typeof m.subscriptions === 'object') ? m.subscriptions : null,
     // The kinds of references as the base orders them: ["Документ.Заказ", "Документ.Оплата"].
     typeOrder: Array.isArray(m.typeOrder) ? m.typeOrder.map((x) => canonRef(/\./.test(x) ? x : 'Документ.' + x)) : null,
     // No tables given: made up with the simplest values ({ rows }, query-gen.mjs).

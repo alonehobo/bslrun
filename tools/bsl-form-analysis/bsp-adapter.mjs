@@ -25,6 +25,7 @@
 // call is then interpreted as ordinary code.
 
 import { mdByFullName } from './metadata.mjs';
+import { dbOn, dbReference } from './bsl-db-objects.mjs';
 
 export function isBspFormModule(name) {
   return /^(?:подключаемыекоманды|управлениесвойствами|управлениеконтактнойинформацией|запретредактированияреквизитовобъектов|датызапретаизменения)(?:клиентсервер|клиент|сервер|повтисп|переопределяемый)?$/i.test(name);
@@ -106,7 +107,7 @@ export function bspIntrinsic(an, moduleName, lname, args, node) {
       const v = args[0] && args[0].value && an.force(args[0].value);
       if (!v) return undefined;
       if (v.k === 'mdenum') return { k: 'bool', v: true };
-      if (['str', 'num', 'bool', 'date', 'undef', 'null', 'struct', 'array'].includes(v.k) || (v.k === 'data' && an.isMainData(v))) return { k: 'bool', v: false };
+      if (v.db || ['str', 'num', 'bool', 'date', 'undef', 'null', 'struct', 'array'].includes(v.k) || (v.k === 'data' && an.isMainData(v))) return { k: 'bool', v: false };
       return undefined;
     }
     if (lname === 'значениереквизитаобъекта' || lname === 'значенияреквизитовобъекта') {
@@ -118,6 +119,8 @@ export function bspIntrinsic(an, moduleName, lname, args, node) {
       const list = names.k === 'str' ? names.v.split(',').map((s) => s.trim()).filter(Boolean)
         : names.k === 'array' ? names.items.map((x) => (x.k === 'str' ? x.v : null))
         : names.k === 'struct' ? [...names.map.values()].map((f) => f.name) : null;
+      // A structure names the attribute in its value: { Псевдоним: "Партнер.Наименование" }.
+      if (names.k === 'struct' && [...names.map.values()].some((f) => { const v = an.force(f.value); return v.k !== 'undef' && !(v.k === 'str' && (!v.v || v.v.toLowerCase() === f.name.toLowerCase())); })) return undefined;
       if (!list || list.some((x) => x == null)) return undefined;
       const one = lname === 'значениереквизитаобъекта';
       if (ref.k === 'undef') {
@@ -126,7 +129,7 @@ export function bspIntrinsic(an, moduleName, lname, args, node) {
         return { k: 'struct', map };
       }
       if (ref.k !== 'mdenum') return undefined;
-      const values = list.map((n) => an.objectAttribute(ref.text, n));
+      const values = list.map((n) => an.objectAttribute(ref.text, n) || (dbOn(an) && /^[\p{L}_][\p{L}\d_]*$/u.test(n) && dbReference(an, ref, n.toLowerCase())) || null);
       if (values.some((v) => !v)) return undefined;
       if (one) return values[0];
       return { k: 'struct', map: new Map(list.map((n, i) => [n.toLowerCase(), { name: n, value: values[i] }])) };
@@ -146,6 +149,14 @@ export function bspIntrinsic(an, moduleName, lname, args, node) {
     const session = an.dataValue('ПараметрыСеанса.ТекущийПользователь');
     if (session && (session.k === 'mdenum' || session.k === 'undef')) return session;
     return { k: 'mdenum', text: 'Справочники.Пользователи.<текущий пользователь>' };
+  }
+  // Over the tables of a base the user is the current one with the roles of the data set.
+  if (m === 'пользователи' && lname === 'этополноправныйпользователь' && dbOn(an)) {
+    const user = args[0] && args[0].value ? an.force(args[0].value) : null, system = args[1] && args[1].value ? an.force(args[1].value) : null;
+    const own = user && user.k === 'mdenum' ? bspIntrinsic(an, 'Пользователи', 'авторизованныйпользователь', [], node) : null;
+    if ((user && user.k !== 'undef' && !(own && own.k === 'mdenum' && own.text === user.text)) || (system && system.k !== 'bool')) return undefined;
+    const has = (role) => { const given = an.mocks.roles.get(role); return typeof given === 'boolean' ? given : an.mocks.fullRights; };
+    return { k: 'bool', v: has('полныеправа') && (!system || !system.v || has('администраторсистемы')) };
   }
   if (m === 'пользователи' && lname === 'этосеансвнешнегопользователя') {
     const user = bspIntrinsic(an, 'Пользователи', 'авторизованныйпользователь', [], node);

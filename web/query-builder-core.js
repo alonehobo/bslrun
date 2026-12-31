@@ -207,7 +207,7 @@ var BslQueryBuilderCore = (() => {
       return char;
     }
     function isWhitespace(ch) {
-      return ch === " " || ch === "	" || ch === "\r" || ch === "\n";
+      return ch === " " || ch === "	" || ch === "\r" || ch === "\n" || ch !== "\uFEFF" && /^\s$/.test(ch);
     }
     function isDigit(ch) {
       return ch >= "0" && ch <= "9";

@@ -11,7 +11,7 @@
 // A virtual table (РегистрНакопления.Х.Остатки(&Дата, …)) is taken as given: its parameters are not applied.
 // Остатки, Обороты, ОстаткиИОбороты and ОборотыДтКт come as the platform builds them: grouped by the dimensions
 // the query reads, resources summed, a row whose resources are all zero left out.
-import { canonRef, refTypeOf } from './mocks.mjs';
+import { canonRef, refSpelling, refTypeOf } from './mocks.mjs';
 
 export class QueryGap extends Error {
   constructor(kind, name) { super((kind === 'table' ? 'Нет таблицы ' : kind === 'param' ? 'Нет параметра &' : kind === 'order' ? 'Не известен порядок видов ссылок ' : 'Нет поля ') + name); this.kind = kind; this.name = name; }
@@ -21,11 +21,41 @@ export class QueryUnsupported extends Error {}
 export class QueryFailure extends Error {}
 // «{(строка, колонка)}: текст» with <<?>> before the name after the word; undefined — the place not certain.
 function qPlaced(source, words, name, message) {
-  const hits = [...String(source || '').matchAll(new RegExp('(?<![\\p{L}\\d_])(?:' + words + ')\\s+(?=' + name + '(?![\\p{L}\\d_]))', 'giu'))];
+  return qMarked(source, new RegExp('(?<![\\p{L}\\d_])(?:' + words + ')\\s+(?=' + name + '(?![\\p{L}\\d_]))', 'giu'), message);
+}
+// The same at the end of the only match of a pattern.
+function qMarked(source, pattern, message) {
+  const hits = [...String(source || '').matchAll(pattern)];
   if (hits.length !== 1) return undefined;
   const at = hits[0].index + hits[0][0].length;
   const before = source.slice(0, at);
   return '{(' + before.split('\n').length + ', ' + (at - before.lastIndexOf('\n')) + ')}: ' + message + '\n' + before + '<<?>>' + source.slice(at);
+}
+
+// A parameter that is no value of a query — an object of the base, a collection — is refused before the rows are read,
+// where the text compares it, selects it or takes it into В (); one the text does not use is not looked at.
+const Q_COMPARES = new Set(['=', '<>', '!=', '<', '>', '<=', '>=']);
+const qObject = (v) => !!v && ((v.k === 'rec' && !!v.db) || v.k === 'struct' || v.k === 'array');
+function qCheckParameters(q, env) {
+  const object = (e, list) => {
+    if (!e || e.type !== 'Parameter') return false;
+    const v = env.param(String(e.name));
+    return list && v && v.k === 'array' ? v.items.some((x) => x && x.k === 'rec' && !!x.db) : qObject(v);
+  };
+  const refuse = (e, pattern, message) => { throw new QueryFailure(qMarked(env.source, new RegExp(pattern.replace('NAME', '&' + e.name + '(?![\\p{L}\\d_])'), 'giu'), message) || message); };
+  const walk = (x) => {
+    if (!x || typeof x !== 'object') return;
+    if (Array.isArray(x)) { x.forEach(walk); return; }
+    if (x.type === 'BinaryOp' && Q_COMPARES.has(x.operator)) {
+      const right = object(x.right), e = right ? x.right : object(x.left) ? x.left : null;
+      const message = 'Неверные параметры в операции сравнения. Нельзя сравнивать поля\n неограниченной длины и поля несовместимых типов.';
+      if (e) refuse(e, right ? '(?=' + x.operator + '\\s*NAME)' : '(?<=NAME\\s*)(?=' + x.operator + ')', message);
+    }
+    if (x.type === 'In' && Array.isArray(x.values)) for (const e of x.values) if (object(e, true)) refuse(e, '(?=NAME)', 'Неверные параметры');
+    if (x.type === 'Select') for (const f of x.fields || []) if (object(f.expression)) refuse(f.expression, '(?=NAME)', 'Неверные параметры');
+    for (const v of Object.values(x)) walk(v);
+  };
+  walk(q);
 }
 
 const Q_NULL = { k: 'null' };
@@ -47,6 +77,10 @@ const qTable = (columns, rows) => ({ columns, rows });
 
 // The tables of a data set: { "Документ.Заказ": [{ Поле: value }] } -> Map canonical name -> table.
 // value: the data set's value as the interpreter takes it (mocks.mjs mockValue).
+// A value of an enumeration of the platform (ВидДвиженияНакопления.Приход) in a table is as ЗНАЧЕНИЕ() of a query gives it, in the code — as the code has it.
+export const ofTable = (v) => (v && v.k === 'mdenum' && /^[^.]+\.[^.]+$/.test(v.text) ? { k: 'enum', text: v.text } : v);
+export const toTable = (v) => (v && v.k === 'enum' && !v.mock && /^[\p{L}]+\.[\p{L}\d]+$/u.test(v.text) ? { k: 'mdenum', text: v.text } : v);
+
 export function mockTables(given, value) {
   const out = new Map();
   for (const [name, rows] of Object.entries(given || {})) {
@@ -57,7 +91,7 @@ export function mockTables(given, value) {
       const row = new Map();
       for (const [k, v] of Object.entries(r || {})) {
         if (!seen.has(k.toLowerCase())) { seen.add(k.toLowerCase()); columns.push(k); }
-        row.set(k.toLowerCase(), value(v));
+        row.set(k.toLowerCase(), typeof v === 'string' && /^(ВидДвиженияНакопления|ВидДвиженияБухгалтерии|ВидСчета)\.[\p{L}\d]+$/u.test(v) ? { k: 'mdenum', text: v } : value(v));
       }
       return row;
     });
@@ -89,6 +123,7 @@ export function runQueryPackage(ast, env) {
       return null;
     }
     if (q.type !== 'Select') throw new QueryUnsupported('Вид запроса ' + q.type);
+    qCheckParameters(q, env);
     const result = run.select(q);
     if (q.into) {
       const key = String(q.into).toLowerCase();
@@ -101,7 +136,7 @@ export function runQueryPackage(ast, env) {
       for (const set of table.unique) qCheckUnique(table, set);
       env.temp.set(key, table);
       if (env.inner) return table;
-      return qTable(['Количество'], [new Map([['количество', qNum(result.rows.length)]])]);
+      return { ...qTable(['Количество'], [new Map([['количество', qNum(result.rows.length)]])]), placed: true };
     }
     return result;
   });
@@ -303,10 +338,10 @@ class qQueryRun {
       catch (e) { if (e instanceof QueryGap && e.kind === 'field' && given) return true; throw e; }
     };
     if (given) return condition ? { ...given, rows: given.rows.filter(holds(given)) } : given;
-    const base = this.env.table(tableKey(parts.slice(0, 2).join('.')));
+    const base = this.env.table(tableKey(parts.slice(0, 2).join('.'))) || (this.env.assumed && !this.env.generator && this.env.assumed(parts.slice(0, 2).join('.')));
     const fields = base && this.env.meta ? this.env.meta(parts.slice(0, 2).join('.')) : null;
     if (!fields || !fields.some((f) => f.dimension || f.resource)) return null;
-    const names = (test) => fields.filter(test).map((f) => f.name).filter((n) => base.columns.some((c) => c.toLowerCase() === n.toLowerCase()));
+    const names = (test) => fields.filter(test).map((f) => f.name).filter((n) => !base.rows.length || base.columns.some((c) => c.toLowerCase() === n.toLowerCase()));
     let dims = names((f) => f.dimension);
     let resources = names((f) => f.resource);
     const date = (n) => {
@@ -468,15 +503,23 @@ class qQueryRun {
       return this.paramTable(v, name);
     }
     if (this.env.temp.has(lname)) return this.env.temp.get(lname);
-    const given = this.env.table(tableKey(name));
+    const given = this.env.table(tableKey(name)) || this.constantTable(name);
     // A name of one word is a temporary table; none made and no manager given from outside: no such table.
     if (!given && this.env.ownTemp && !/^(Константы|Constants)$|[.%&]/iu.test(lname)) {
       const text = qPlaced(this.env.source, 'ИЗ|FROM|СОЕДИНЕНИЕ|JOIN', name, 'Таблица не найдена "' + name + '"');
       if (text) throw new QueryFailure(text);
     }
     const t = given || (this.env.generator ? this.env.generator.table(name) : null);
+    const empty = t ? null : this.env.assumed && this.env.assumed(name);
+    if (empty) return empty;
     if (!t) throw new QueryGap('table', name);
     return t;
+  }
+
+  // Константа.X over the table «Константы» of the data: one row with Значение.
+  constantTable(name) {
+    const m = /^(?:Константа|Constant)\.([^.]+)$/i.exec(name), all = m && this.env.table(tableKey('Константы')), v = all && all.rows[0] && all.rows[0].get(m[1].toLowerCase());
+    return v ? qTable(['Значение'], [new Map([['значение', v]])]) : null;
   }
 
   // A value table (or an array of structures) given as a parameter: ВЫБРАТЬ … ИЗ &Таблица.
@@ -486,8 +529,12 @@ class qQueryRun {
     const rows = v.items.map((item) => {
       const row = new Map();
       if (item && item.k === 'struct') for (const [k, f] of item.map) { row.set(k, f.value); if (!v.columnNames && !columns.some((c) => c.toLowerCase() === k)) columns.push(f.name || k); }
+      // A cell no code filled holds the empty value of its column.
+      if (v.columnNames && this.env.cell && item && item.k === 'struct') for (const c of columns) if (!row.has(c.toLowerCase())) { const x = this.env.cell(item, c.toLowerCase()); if (x && x.k !== 'unknown') row.set(c.toLowerCase(), x); }
       return row;
     });
+    // A tabular section or a set of records: its rows know their number, though no code put it there.
+    if ((v.part || v.set) && !columns.some((c) => /^(номерстроки|linenumber)$/i.test(c))) { columns.push('НомерСтроки'); rows.forEach((row, i) => row.set('номерстроки', qNum(i + 1))); }
     return qTable(columns, rows);
   }
 
@@ -606,7 +653,16 @@ class qQueryRun {
     }
     // УПОРЯДОЧИТЬ ПО after ОБЪЕДИНИТЬ: the parser keeps it with the last query.
     const last = (q.unions && q.unions.length) ? q.unions[q.unions.length - 1].statement : null;
-    if (last && last.orderBy) result = qTable(result.columns, this.orderOutput(result, last.orderBy));
+    // Т.Приоритет, a field of one of the queries, is the column it gives.
+    const column = (e) => {
+      const path = e && e.type === 'CompoundIdentifier' && e.parts.length > 1 ? qPathOf(e) : null;
+      for (const s of path ? [last, q, ...q.unions.map((u) => u.statement)] : []) {
+        const i = (s.fields || []).findIndex((f) => qPathOf(f.expression) === path);
+        if (i >= 0 && result.columns[i]) return { type: 'Identifier', name: result.columns[i] };
+      }
+      return e;
+    };
+    if (last && last.orderBy) result = qTable(result.columns, this.orderOutput(result, last.orderBy.map((it) => ({ ...it, expression: column(it.expression) }))));
     const totals = (last && last.totals) || q.totals;
     return totals ? { ...result, totals: this.totals(result, totals, q, (last && last.orderBy) || q.orderBy || [], !!(q.autoOrder || (last && last.autoOrder))) } : result;
   }
@@ -855,6 +911,7 @@ class qQueryRun {
   expandFields(fields, sources) {
     const out = [];
     const used = new Set();
+    let unnamed = 0;
     // Т.Сделка.Сумма without КАК is СделкаСумма.
     const pathName = (parts) => {
       const l = parts.map((x) => x.toLowerCase()), s = sources.find((x) => x.alias === l[0]);
@@ -874,7 +931,7 @@ class qQueryRun {
         for (const c of s.columns) out.push({ name: name(c), expression: { type: 'CompoundIdentifier', parts: [s.alias, c] } });
         return;
       }
-      const own = f.alias || (e.type === 'CompoundIdentifier' ? pathName(e.parts) : e.type === 'Identifier' ? e.name : e.type === 'MemberAccess' ? e.member : 'Поле' + (i + 1));
+      const own = f.alias || (e.type === 'CompoundIdentifier' ? pathName(e.parts) : e.type === 'Identifier' ? e.name : e.type === 'MemberAccess' ? e.member : e.type === 'TableProjection' && e.expression.type === 'CompoundIdentifier' ? e.expression.parts.at(-1) : 'Поле' + (++unnamed));
       out.push({ name: name(own), expression: e });
     });
     return out;
@@ -965,6 +1022,7 @@ class qQueryRun {
     if (!row.has(key) && src.table && src.table.generated) this.env.generator.addColumn(src.table, rest[0]);
     let v = row.get(key);
     if (v === undefined && Q_MOMENT_FIELD.test(key) && this.env.moment) v = this.momentOf(row, src.name);
+    if (v === undefined && this.env.absent) v = this.env.absent(src.name, rest[0]);
     if (v === undefined) throw new QueryGap('field', src.name + '.' + rest[0]);
     for (const f of rest.slice(1)) v = this.deref(v, f);
     return v;
@@ -994,6 +1052,10 @@ class qQueryRun {
     const a = this.env.attribute(v, field);
     if (a !== undefined && a !== null) return a;
     if (this.env.generator) return this.env.generator.attribute(v, field);
+    // A field of several types: an object whose kind has no such attribute gives NULL.
+    const fields = this.env.meta && this.env.meta(parts.slice(0, 2).join('.')), l = field.toLowerCase();
+    if (fields && fields.length && !fields.some((f) => f.name.toLowerCase() === l) && !/^(представление|presentation|версияданных|dataversion|предопределенный|predefined|имяпредопределенныхданных|predefineddataname|порядок|order|типзначения|valuetype)$/.test(l) && !Q_MOMENT_FIELD.test(l)
+      && !(/^[а-яё_\d]+$/.test(l) ? false : /^[a-z]+$/.test(l)) && !this.env.meta(parts.slice(0, 2).join('.') + '.' + field)) return Q_NULL;
     throw new QueryGap('field', text + '.' + field);
   }
 
@@ -1061,6 +1123,22 @@ class qQueryRun {
     return known.rows.get(key);
   }
 
+  // Т.Товары.(Номенклатура, Количество): the rows of the tabular section of the reference, a result in the field;
+  // without a reference (a join that found nothing) one of no rows. Checked in 1C 8.3.27.
+  projection(e, ctx) {
+    const x = e.expression, parts = x.type === 'CompoundIdentifier' ? x.parts : null, member = x.type === 'MemberAccess' ? x.member : parts ? parts[parts.length - 1] : null;
+    if (!member) throw new QueryUnsupported('Вложенная таблица выражения ' + x.type);
+    const head = parts && parts.slice(0, -1);
+    const source = head && (head.length === 0 ? ctx.sources.length === 1 && ctx.sources[0] : head.length === 1 && ctx.sources.find((s) => s.alias === head[0].toLowerCase()));
+    const owner = !parts ? this.eval(x.expression, ctx) : source ? this.field([source.alias, 'Ссылка'], ctx) : this.field(head, ctx);
+    if (qIsNull(owner) || owner.k === 'undef' || qEmptyRef(owner)) return { k: 'rows', columns: this.expandFields(e.fields, []).map((f) => f.name), rows: [] };
+    if (owner.k !== 'mdenum') throw new QueryUnsupported('Вложенная таблица значения вида ' + owner.k);
+    const name = owner.text.split('.').slice(0, 2).join('.') + '.' + member;
+    const own = this.selectOne({ type: 'Select', fields: e.fields, from: [{ source: { type: 'Table', name }, alias: member }],
+      where: { type: 'BinaryOp', operator: '=', left: { type: 'CompoundIdentifier', parts: [member, 'Ссылка'] }, right: { type: 'GivenValue', value: owner } } });
+    return { k: 'rows', columns: own.columns, rows: own.rows };
+  }
+
   truth(v) { return qIsNull(v) ? null : v.k === 'bool' ? v.v : null; }
 
   eval(e, ctx) {
@@ -1106,6 +1184,8 @@ class qQueryRun {
         return qBool(e.not ? !t : t);
       }
       case 'In': return this.inList(e, ctx);
+      case 'TableProjection': return this.projection(e, ctx);
+      case 'GivenValue': return e.value;
       case 'FunctionCall': return this.call(e, ctx);
       default: throw new QueryUnsupported('Выражение ' + e.type + (e.raw ? ' ' + e.raw : ''));
     }
@@ -1248,7 +1328,7 @@ class qQueryRun {
       case 'УНИКАЛЬНЫЙИДЕНТИФИКАТОР': case 'UUID': {
         const v = arg(0);
         if (qIsNull(v)) return Q_NULL;
-        const id = v.k === 'mdenum' && (qEmptyRef(v) ? '00000000-0000-0000-0000-000000000000' : (/\.([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})$/i.exec(v.text) || [])[1]);
+        const id = v.k === 'mdenum' && (qEmptyRef(v) ? '00000000-0000-0000-0000-000000000000' : this.env.refId ? this.env.refId(v.text) : (/\.([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})$/i.exec(v.text) || [])[1]);
         if (!id || !this.env.uuid) throw new QueryUnsupported('УНИКАЛЬНЫЙИДЕНТИФИКАТОР значения ' + (v.text || v.k));
         return this.env.uuid(id.toLowerCase());
       }
@@ -1257,7 +1337,7 @@ class qQueryRun {
         const x = e.args[0];
         const text = x.type === 'CompoundIdentifier' ? x.parts.join('.') : x.type === 'Identifier' ? x.name : null;
         if (!text) throw new QueryUnsupported('ЗНАЧЕНИЕ(' + x.type + ')');
-        return { k: 'mdenum', text };
+        return { k: 'mdenum', text: refSpelling(text) };
       }
       case 'ДАТАВРЕМЯ': case 'DATETIME': {
         const n = e.args.map((_, i) => qNumberOf(arg(i)));
@@ -1512,7 +1592,8 @@ function qEdge(v) {
 function qSameRef(a, b) { return a && b && a.k === 'mdenum' && b.k === 'mdenum' && canonRef(a.text) === canonRef(b.text); }
 
 // The grouping and the РАЗЛИЧНЫЕ key of a value; strings as the base compares them (case, trailing blanks).
-function qValueKey(v) {
+function qValueKey(given) {
+  const v = toTable(given);
   if (qIsNull(v)) return 'null';
   if (v.k === 'str') return 's' + v.v.replace(/\s+$/, '').toLowerCase();
   if (v.k === 'num') return 'n' + Number(v.v);
@@ -1528,6 +1609,7 @@ function qValueKey(v) {
 
 // Order of values of one kind; strings without regard to case and trailing blanks.
 function qCompareValues(a, b) {
+  a = toTable(a); b = toTable(b);
   if (a.k === 'num' && b.k === 'num') return Math.sign(Number(a.v) - Number(b.v));
   if ((a.k === 'num' || a.k === 'bool') && (b.k === 'num' || b.k === 'bool')) return Math.sign(qNumberOf(a) - qNumberOf(b));
   if (a.k === 'str' && b.k === 'str') return Q_ORDER.compare(a.v.trimEnd(), b.v.trimEnd());

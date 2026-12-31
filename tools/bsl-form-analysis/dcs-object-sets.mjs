@@ -13,7 +13,7 @@
 //   types: the analysis' type names; partial: the table has columns whose names the analysis does not know.
 import { evaluateAt, moduleOf } from './query-from-code.mjs';
 import { exprText } from './bsl-parser.mjs';
-import { queryResultColumns, queryTypeMeta, typeDescriptionOf } from './query-result-types.mjs';
+import { queryResultColumns, queryTypeMeta, typeDescriptionOf, dosParamTypes, dosTableColumns } from './query-result-types.mjs';
 import { parseErrorText } from './static-check.mjs';
 
 const DOS_EVENT = /^(прикомпоновкерезультата|oncomposeresult)$/;
@@ -46,54 +46,6 @@ export function initializeSites(parsed) {
     });
   }
   return sites.sort((a, b) => (b.event - a.event) || (a.line - b.line));
-}
-
-// The types of the query's parameters as the code set them: { types, quals } or a table's { columns }.
-const DOS_PLURAL_REF = { справочники: 'CatalogRef', документы: 'DocumentRef', перечисления: 'EnumRef', планывидовхарактеристик: 'ChartOfCharacteristicTypesRef',
-  планысчетов: 'ChartOfAccountsRef', планывидоврасчета: 'ChartOfCalculationTypesRef', планыобмена: 'ExchangePlanRef', бизнеспроцессы: 'BusinessProcessRef', задачи: 'TaskRef' };
-function dosParamTypes(params) {
-  const out = new Map();
-  for (const [key, v] of params || []) {
-    if (!v) continue;
-    if (v.k === 'str') out.set(key, { types: ['xs:string'], quals: null });
-    else if (v.k === 'num') out.set(key, { types: ['xs:decimal'], quals: null });
-    else if (v.k === 'date') out.set(key, { types: ['xs:dateTime'], quals: null });
-    else if (v.k === 'bool') out.set(key, { types: ['xs:boolean'], quals: null });
-    else if (v.k === 'mdenum') {
-      const m = /^([^.]+)\.([^.]+)\./.exec(String(v.text || ''));
-      const kind = m && DOS_PLURAL_REF[m[1].toLowerCase()];
-      if (kind) out.set(key, { types: ['cfg:' + kind + '.' + m[2]], quals: null });
-    } else if (v.k === 'array' && v.valueTable) out.set(key, { types: [], quals: null, columns: dosTableColumns(v).map((c) => ({ name: c.name, ...dosXmlTypes(c.td) })) });
-  }
-  return out;
-}
-
-// A type description of the analysis back as the dump's spellings, for a table passed to a query.
-const DOS_RU_XML = { СправочникСсылка: 'CatalogRef', ДокументСсылка: 'DocumentRef', ПеречислениеСсылка: 'EnumRef', ПланВидовХарактеристикСсылка: 'ChartOfCharacteristicTypesRef',
-  ПланСчетовСсылка: 'ChartOfAccountsRef', ПланВидовРасчетаСсылка: 'ChartOfCalculationTypesRef', БизнесПроцессСсылка: 'BusinessProcessRef', ЗадачаСсылка: 'TaskRef', ПланОбменаСсылка: 'ExchangePlanRef' };
-const DOS_RU_SIMPLE = { строка: 'xs:string', число: 'xs:decimal', булево: 'xs:boolean', дата: 'xs:dateTime', уникальныйидентификатор: 'v8:UUID' };
-function dosXmlTypes(td) {
-  if (!td) return { types: [], quals: null };
-  const types = [];
-  for (const t of td.types || []) {
-    const m = /^(\w+)\.(.+)$/.exec(t);
-    const x = m ? (DOS_RU_XML[m[1]] ? 'cfg:' + DOS_RU_XML[m[1]] + '.' + m[2] : '') : DOS_RU_SIMPLE[String(t).toLowerCase()] || '';
-    if (x) types.push(x);
-  }
-  const q = td.q || {};
-  const quals = q.str || q.num || q.date ? { ...(q.str ? { str: q.str } : {}), ...(q.num ? { num: q.num } : {}), ...(q.date ? { date: q.date } : {}) } : null;
-  return { types, quals };
-}
-
-// The columns of a value table of the analysis: [{ name, title, td }].
-export function dosTableColumns(vt) {
-  const out = [];
-  for (const [key, type] of vt.columns || []) {
-    if (key === '*') continue;
-    const td = (vt.columnTypes && vt.columnTypes.get(key)) || (type ? { k: 'typedesc', types: [type], text: type } : null);
-    out.push({ name: (vt.columnNames && vt.columnNames.get(key)) || key, title: (vt.columnTitles && vt.columnTitles.get(key)) || '', td });
-  }
-  return out;
 }
 
 // A type as the schema editor types it; '' for one it does not take (noted).

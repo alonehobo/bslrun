@@ -21,7 +21,7 @@ test('a text set, changed through the operator and the columns, and got back', (
     '\tС.ПакетЗапросов[0].Колонки.Найти("Дата").Псевдоним = "ДатаДок";', '\tО.ВыбиратьРазличные = Истина;',
     '\tВозврат С.ПолучитьТекстЗапроса();']);
   assert.equal(r.kind, 'str');
-  assert.equal(r.text, 'ВЫБРАТЬ РАЗЛИЧНЫЕ\n\tТ.Ссылка,\n\tТ.Дата КАК ДатаДок\nИЗ\n\tДокумент.Заказ КАК Т\nГДЕ\n\tТ.Проведен\n\tИ Т.Дата > &Д');
+  assert.equal(r.text, 'ВЫБРАТЬ РАЗЛИЧНЫЕ\n\tТ.Ссылка КАК Ссылка,\n\tТ.Дата КАК ДатаДок\nИЗ\n\tДокумент.Заказ КАК Т\nГДЕ\n\tТ.Проведен\n\tИ Т.Дата > &Д');
 });
 
 test('the package: its queries by index, a query put into a table removed, the count', () => {
@@ -38,7 +38,7 @@ test('a union: a field added to one operator is a column, the others get NULL', 
   const r = run(['\tС = Новый СхемаЗапроса;', '\tС.УстановитьТекстЗапроса("ВЫБРАТЬ 1 КАК А ОБЪЕДИНИТЬ ВСЕ ВЫБРАТЬ 2");',
     '\tЗ = С.ПакетЗапросов[0];', '\tЗ.Операторы[1].ВыбираемыеПоля.Добавить("3");', '\tЗ.Колонки[1].Псевдоним = "Б";',
     '\tВозврат Строка(З.Операторы.Количество()) + ";" + З.Колонки[1].Поля[0] + ";" + З.Колонки[1].Поля[1] + ";" + (З.Операторы[1].ТипОбъединения = ТипОбъединенияСхемыЗапроса.ОбъединитьВсе);']);
-  assert.equal(r.text, '2;NULL;3;Да');
+  assert.equal(r.text, '2;;3;Да'); // 1C 8.3.27: no field is Неопределено, the text has NULL КАК Б
 });
 
 test('sources: added, found by alias, joined with a condition', () => {
@@ -47,14 +47,14 @@ test('sources: added, found by alias, joined with a condition', () => {
     '\tИст = О.Источники.Найти("Т");', '\tСоединение = Ист.Соединения.Добавить("В", "Т.Валюта = В.Ссылка");',
     '\tСоединение.ТипСоединения = ТипСоединенияСхемыЗапроса.Внутреннее;',
     '\tВозврат О.Источники[1].Источник.ИмяТаблицы + ";" + Соединение.Условие + ";" + С.ПолучитьТекстЗапроса();']);
-  assert.equal(r.text, 'Справочник.Валюты;Т.Валюта = В.Ссылка;ВЫБРАТЬ\n\tТ.Ссылка\nИЗ\n\tДокумент.Заказ КАК Т\n\t\tВНУТРЕННЕЕ СОЕДИНЕНИЕ Справочник.Валюты КАК В\n\t\tПО Т.Валюта = В.Ссылка\nГДЕ\n\tТ.Проведен');
+  assert.equal(r.text, 'Справочник.Валюты;Т.Валюта = В.Ссылка;ВЫБРАТЬ\n\tТ.Ссылка КАК Ссылка\nИЗ\n\tДокумент.Заказ КАК Т\n\t\tВНУТРЕННЕЕ СОЕДИНЕНИЕ Справочник.Валюты КАК В\n\t\tПО Т.Валюта = В.Ссылка\nГДЕ\n\tТ.Проведен');
 });
 
 test('the order: a column added descending, its item a column', () => {
   const r = run(['\tС = Новый СхемаЗапроса;', '\tС.УстановитьТекстЗапроса(' + TEXT + ');', '\tЗ = С.ПакетЗапросов[0];',
     '\tЗ.Порядок.Добавить(З.Колонки[0], НаправлениеПорядкаСхемыЗапроса.Убывание);',
     '\tВозврат Строка(ТипЗнч(З.Порядок[0].Элемент)) + ";" +(ТипЗнч(З.Порядок[0].Элемент) = Тип("КолонкаСхемыЗапроса")) + ";" + С.ПолучитьТекстЗапроса();']);
-  assert.equal(r.text, 'Колонка схемы запроса;Да;ВЫБРАТЬ\n\tТ.Ссылка\nИЗ\n\tДокумент.Заказ КАК Т\nГДЕ\n\tТ.Проведен\n\nУПОРЯДОЧИТЬ ПО\n\tСсылка УБЫВ');
+  assert.equal(r.text, 'Колонка схемы запроса;Да;ВЫБРАТЬ\n\tТ.Ссылка КАК Ссылка\nИЗ\n\tДокумент.Заказ КАК Т\nГДЕ\n\tТ.Проведен\n\nУПОРЯДОЧИТЬ ПО\n\tСсылка УБЫВ');
 });
 
 test('a schema changed on a branch the analysis does not decide: its text is a question, an answer computes it', () => {
@@ -64,7 +64,7 @@ test('a schema changed on a branch the analysis does not decide: its text is a q
   const r = run(code);
   assert.equal(r.kind, 'unknown');
   assert.ok(r.conditions.includes('П.Отбор'));
-  assert.equal(run(code, { conditions: { 'П.Отбор': false } }).text, 'ВЫБРАТЬ\n\tТ.Ссылка\nИЗ\n\tДокумент.Заказ КАК Т\nГДЕ\n\tТ.Проведен');
+  assert.equal(run(code, { conditions: { 'П.Отбор': false } }).text, 'ВЫБРАТЬ\n\tТ.Ссылка КАК Ссылка\nИЗ\n\tДокумент.Заказ КАК Т\nГДЕ\n\tТ.Проведен');
 });
 
 test('an aggregate in an expression of the schema; a text that does not parse leaves it unknown', () => {

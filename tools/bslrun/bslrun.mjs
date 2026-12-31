@@ -25,6 +25,7 @@ run, eval:
   --base каталог       выгрузка конфигурации для кода вне выгрузки
   --ext каталог        выгрузка расширения (повторяется; по умолчанию src/cfe рядом)
   --steps N, --depth N предел шагов (100 млн) и вложенности вызовов (5000)
+  --seconds N          предел времени (не задан)
   --html файл.html     показать результат страницей: табличный документ, таблицы, объекты
   --json               полный результат в JSON
 
@@ -128,7 +129,7 @@ function parse(command, argv) {
     else if (a === '--expr') o.expression = next();
     else if (a === '--base') o.base = next();
     else if (a === '--ext') o.extensions.push(next());
-    else if (a === '--steps' || a === '--depth') { const n = Number(next()); if (!Number.isSafeInteger(n) || n < 1) throw new UsageError(a + ': целое число с 1'); o.limits[a.slice(2)] = n; }
+    else if (a === '--steps' || a === '--depth' || a === '--seconds') { const n = Number(next()); if (!Number.isSafeInteger(n) || n < 1) throw new UsageError(a + ': целое число с 1'); o.limits[a.slice(2)] = n; }
     else if (a === '--html') o.html = next();
     else if (a === '--json') o.json = true;
     else if (a.startsWith('--')) throw new UsageError('неизвестный параметр ' + a);
@@ -153,7 +154,7 @@ function print(r, out) {
     out(summary + (r.coverage ? ', ветвей ' + r.coverage.covered + ' из ' + r.coverage.ways : ''));
     return;
   }
-  for (const e of r.effects) out((e.kind === 'message' ? '' : '[не выполнено] ') + e.text + (e.conditional ? ' (по условию)' : ''));
+  for (const e of r.effects) out((e.kind === 'message' ? '' : e.kind === 'stored' ? '[записано в таблицы мока] ' : e.kind === 'refused' ? '[отказ] ' : e.kind === 'assumed' ? '[допущение] ' : '[не выполнено] ') + e.text + (e.conditional ? ' (по условию)' : ''));
   for (const e of r.errors) out('Ошибка, строка ' + e.line + ': ' + e.message + (e.when ? ' — при: ' + e.when.join('; ') : ''));
   if (r.error) out((r.status === 'failed' ? 'Не выполнено: ' : 'Исключение: ') + r.error);
   else if (r.status === 'not-reached') out('Строка не достигнута');

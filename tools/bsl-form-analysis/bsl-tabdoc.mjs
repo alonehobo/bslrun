@@ -463,7 +463,8 @@ const TAB_DOC = {
         if (a === undefined) h.fail('Область не найдена: ' + args[0].v, h.hostNode);
         if (!a) return null;
         if (l === 'получитьобласть' || l === 'getarea') return tabSlice(h, rec, a);
-        const joined = hStr(args[0]) == null ? tabJoinedArea(rec, a) : null;
+        // Only a cell given by its two numbers is the merged area over it: Область(2, 3); by a name or by all the four it is itself (1C).
+        const joined = hStr(args[0]) == null && !hOk(args[2]) && !hOk(args[3]) ? tabJoinedArea(rec, a) : null;
         const area = joined ? { ...joined, merged: true } : { ...a };
         const m = rec.state.get('m:' + tabAreaName({ ...a, name: '' }));
         if (m && m.v) area.merged = true;

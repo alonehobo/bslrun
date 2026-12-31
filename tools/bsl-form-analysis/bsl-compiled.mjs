@@ -413,8 +413,18 @@ function compiledRuntime(plan, options, callBuiltin, platform) {
   const limit=()=>Math.min(maxSteps,...budgets);
   // The step check of every statement compares with one number; budgets of
   // calls into other modules change it only when they are entered and left.
+  // A deadline makes it stop every CLOCK_STEPS as well, to look at the clock.
+  const CLOCK_STEPS = 100_000, deadline = options.deadline || 0;
+  const hard = () => (budgets.length ? limit() : maxSteps);
   let stepLimit = maxSteps;
-  const relimit = () => { stepLimit = budgets.length ? limit() : maxSteps; };
+  const relimit = () => { stepLimit = deadline ? Math.min(hard(), steps + CLOCK_STEPS) : hard(); };
+  const overLimit = () => {
+    if (steps > hard()) throw new CompiledDeclined('step budget');
+    if (Date.now() > deadline) throw new CompiledDeclined('time limit');
+    relimit();
+  };
+  if (deadline && Date.now() > deadline) throw new CompiledDeclined('time limit');
+  relimit();
   const owned = new WeakSet();
   const adopt = value => {
     // A string of an array or a structure is its text (compiledUnbox).
@@ -475,7 +485,7 @@ function compiledRuntime(plan, options, callBuiltin, platform) {
     },
     jump(label) { throw { compiledJump: true, label }; },
     jumpTarget(error, labels) { return error && error.compiledJump ? labels.indexOf(error.label) : -1; },
-    step() { if (++steps > stepLimit) throw new CompiledDeclined('step budget'); },
+    step() { if (++steps > stepLimit) overLimit(); },
     enter() { if (++depth > (options.full ? options.maxDepth : Math.min((options.maxDepth ?? 40) + 1, 41))) throw new CompiledDeclined('call depth'); },
     leave() { depth--; },
     loopOver() { if (options.full) return true; throw new CompiledDeclined('loop limit'); },

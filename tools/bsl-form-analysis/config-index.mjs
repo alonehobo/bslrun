@@ -8,7 +8,7 @@
 //                               or an extension name; rel uses '/'
 //   source.commonModules()   -> names of all common modules (configuration and extensions)
 import { parseModule, hasClientBranches } from './bsl-parser.mjs';
-import { registerFieldsOf, mergeObjectMeta, commonAttributeNames, parseCommonAttribute } from './object-meta.mjs';
+import { registerFieldsOf, resolveTypes, qualifiersOf, mergeObjectMeta, commonAttributeNames, parseCommonAttribute } from './object-meta.mjs';
 
 // Manager collection (Документы) and singular form-name kind (Документ) -> dump directory.
 // Lookups take a lower-cased name from the code: no prototype, so «constructor» is no collection.
@@ -309,6 +309,10 @@ export class ConfigIndex {
     return this.merged('obj:' + dir + '/' + parts[1].toLowerCase(), 'object', dir + '.' + parts[1] + '.МодульОбъекта', dir + '/' + parts[1] + '/Ext/ObjectModule.bsl');
   }
 
+  // The object module of an object by its folder, the module of a register's record sets.
+  objectModuleOf(dir, name) { return this.merged('obj:' + dir + '/' + name.toLowerCase(), 'object', dir + '.' + name + '.МодульОбъекта', dir + '/' + name + '/Ext/ObjectModule.bsl'); }
+  recordSetModule(dir, name) { return this.merged('set:' + dir + '/' + name.toLowerCase(), 'recordset', dir + '.' + name + '.МодульНабораЗаписей', dir + '/' + name + '/Ext/RecordSetModule.bsl'); }
+
   managerModule(collection, name) {
     const dir = COLLECTIONS[collection.toLowerCase()];
     if (!dir) return null;
@@ -356,7 +360,14 @@ export class ConfigIndex {
   registerFields(dir, name) {
     const key = 'register:' + dir + '/' + String(name).toLowerCase();
     if (!this.cache.has(key)) {
-      const own = ['', ...this.source.extensions].flatMap((owner) => registerFieldsOf(this.source.read(owner, dir + '/' + name + '.xml')));
+      const own = ['', ...this.source.extensions].flatMap((owner) => registerFieldsOf(this.source.read(owner, dir + '/' + name + '.xml')))
+        // A defined type is the types it stands for.
+        .map((f) => {
+          if (!f.types.some((t) => /DefinedType\./.test(t))) return f;
+          const read = (rel) => ['', ...this.source.extensions].map((o) => this.source.read(o, rel)).find(Boolean), one = f.types.map((t) => /DefinedType\.(.+)$/.exec(t)).find(Boolean);
+          const quals = f.quals || qualifiersOf(read('DefinedTypes/' + one[1] + '.xml') || '');
+          return { ...f, types: resolveTypes(f.types, read), ...(quals ? { quals } : {}) };
+        });
       const totals = own.filter((f) => f.resource).flatMap((f) => ['Остаток', 'НачальныйОстаток', 'КонечныйОстаток', 'Приход', 'Расход', 'Оборот', 'ОборотДт', 'ОборотКт', 'ОстатокДт', 'ОстатокКт'].map((t) => ({ name: f.name + t, types: ['xs:decimal'], total: true })));
       this.cache.set(key, own.length ? [...own, ...totals, { name: 'Период', types: ['xs:dateTime'] }, { name: 'Активность', types: ['xs:boolean'] }, { name: 'НомерСтроки', types: ['xs:decimal'] }] : null);
     }

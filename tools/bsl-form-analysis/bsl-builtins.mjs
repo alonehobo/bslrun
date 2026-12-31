@@ -152,6 +152,15 @@ export const GLOBAL_FUNCTIONS = (() => {
     if (x.k === 'num') return S(String(x.v));
     if (x.k === 'bool') return S(x.v ? 'true' : 'false');
     if (x.k === 'undef' || x.k === 'null') return S('');
+    if (x.k === 'rec' && x.uuid) return S(x.uuid);
+    // A reference by its identifier, a value of an enumeration by its name.
+    if (x.k === 'mdenum' && !x.mock) {
+      const list = /^(перечисления|enums)\./i.test(x.text), empty = /\.(ПустаяСсылка|EmptyRef)(\(\))?$/i.test(x.text);
+      if (list) return S(empty ? '' : x.text.split('.')[2]);
+      if (empty) return S('00000000-0000-0000-0000-000000000000');
+      const id = /\.([\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12})$/i.exec(x.text);
+      return id ? S(id[1].toLowerCase()) : null;
+    }
     if (x.k === 'date') { const d = literalDate(x.v); return S(d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6, 8) + 'T' + d.slice(8, 10) + ':' + d.slice(10, 12) + ':' + d.slice(12, 14)); }
     return null;
   });

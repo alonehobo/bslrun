@@ -3,7 +3,7 @@
 // «Собрать запрос по коду»). What the analysis cannot decide — a condition, a
 // functional option, a call — comes back as a question; the answers go in as a
 // data set (conditions, calls) and the method runs again.
-import { FormAnalyzer, PARAM_QUESTION, DIALOG_QUESTION, LOOP_QUESTION, ProbeTaken, MemoryBudgetExceeded, DepthExceeded, QUIET_OWNER, show, cloneValue, columnItems } from './form-interpreter.mjs';
+import { FormAnalyzer, PARAM_QUESTION, DIALOG_QUESTION, LOOP_QUESTION, ProbeTaken, MemoryBudgetExceeded, TimeExceeded, DepthExceeded, QUIET_OWNER, show, cloneValue, columnItems } from './form-interpreter.mjs';
 import { answerValue, numberText, dateText, mockKey } from './mocks.mjs';
 import { exprText } from './bsl-parser.mjs';
 import { COLLECTIONS, FORM_KINDS } from './config-index.mjs';
@@ -545,6 +545,7 @@ function evaluateOnce(index, { rel, owner = '', line, variable = '', expression 
     // The calls of the code nest as deep as the engine's own stack allows.
     const deep = err instanceof DepthExceeded || (err instanceof RangeError && /call stack/i.test(err.message));
     error = deep ? 'вложенность вызовов больше ' + (err instanceof DepthExceeded ? a.options.maxDepth.toLocaleString('ru-RU') + ' (' + err.message + ')' : 'допустимой')
+      : err instanceof TimeExceeded ? 'превышено время выполнения: ' + a.options.seconds + ' с'
       : err instanceof MemoryBudgetExceeded
       ? 'метод ветвится так, что состояния путей не помещаются в память — анализ остановлен по лимиту сохранённых значений (' + a.options.maxKept.toLocaleString('ru-RU') + ')'
       : err && err.constructor && err.constructor.name === 'BudgetExceeded'
@@ -686,7 +687,9 @@ function notComputedParts(a, value) {
   visit(value, 0);
   for (const name of a.lostResults || []) out.set(name, { kind: 'value', name });
   // Calls of code the dump does not have: what they give, and that they change nothing given, is the user's to say.
-  for (const name of a.lostCalls || []) out.set('call:' + name, { kind: 'call', name });
+  // A call inside a condition the caller answered is answered with it.
+  const answered = a.lostCalls ? [...a.mocks.conditions.keys(), ...a.mocks.values.keys()] : [];
+  for (const name of a.lostCalls || []) if (!answered.some((k) => k.includes(mockKey(name)))) out.set('call:' + name, { kind: 'call', name });
   return [...out.values()];
 }
 

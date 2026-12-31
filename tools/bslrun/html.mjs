@@ -15,11 +15,17 @@ const COUNT = (n) => n.toLocaleString('ru-RU');
 
 // ---------- spreadsheet document ----------
 // The colours of the standard style reports are drawn with.
-const STYLE_COLORS = { reportheaderbackcolor: '#F4ECC5', reportgroup1backcolor: '#F8F2D8', reportgroup2backcolor: '#FBF9EC', reportlinecolor: '#CCC085', negativetextcolor: '#FF0000', bordercolor: '#7F9DB9', fieldbackcolor: '#FFFFFF', formbackcolor: '#FFFFFF' };
+const STYLE_COLORS = { tooltipbackcolor: '#FFFAD9', tooltiptextcolor: '#000000', tableheaderbackcolor: '#F5F2DD', tableheadertextcolor: '#594304', tablefooterbackcolor: '#F5F2DD', tablefootertextcolor: '#594304', fieldselectionbackcolor: '#536AC2', fieldselectedtextcolor: '#FFFFFF', buttonbordercolor: '#B3AC86', fieldalternativebackcolor: '#F5FBF7', specialtextcolor: '#FF0000', reportheaderbackcolor: '#F4ECC5', reportgroup1backcolor: '#F8F2D8', reportgroup2backcolor: '#FBF9EC', reportlinecolor: '#CCC085', negativetextcolor: '#FF0000', bordercolor: '#7F9DB9', fieldbackcolor: '#FFFFFF', formbackcolor: '#FFFFFF' };
+const RU_STYLES = { цветфонаподсказки: 'tooltipbackcolor', цветтекстаподсказки: 'tooltiptextcolor', цветфонашапкитаблицы: 'tableheaderbackcolor', цветтексташапкитаблицы: 'tableheadertextcolor',
+  цветфонаподвалатаблицы: 'tablefooterbackcolor', цветтекстаподвалатаблицы: 'tablefootertextcolor', цветфонашапкиотчета: 'reportheaderbackcolor', цветфонагруппировкиотчета1: 'reportgroup1backcolor', цветфонагруппировкиотчета2: 'reportgroup2backcolor',
+  цветлинииотчета: 'reportlinecolor', цветотрицательногочисла: 'negativetextcolor', цветособоготекста: 'specialtextcolor', цветрамки: 'bordercolor', цветфонаполя: 'fieldbackcolor', цветфонаформы: 'formbackcolor',
+  цветфонавыделенияполя: 'fieldselectionbackcolor', цветтекставыделенияполя: 'fieldselectedtextcolor' };
 function colorOf(v) {
   if (!v) return '';
   if (/^#[\da-f]{6}$/i.test(v)) return v;
   if (/^style:/.test(v)) return STYLE_COLORS[v.slice(6).toLowerCase()] || '';
+  const own = /^ru:ЦветаСтиля\.(.+)$/i.exec(v);
+  if (own) return STYLE_COLORS[RU_STYLES[own[1].toLowerCase()] || own[1].toLowerCase()] || '';
   const ru = /^ru:WebЦвета\.(.+)$/i.exec(v);
   const web = ru ? RU_COLORS[ru[1].toLowerCase()] || ru[1] : (/^(?:d\d+p\d+:|web:)(\w+)$/.exec(v) || [])[1];
   if (web && /^[a-z]+$/i.test(web)) return WIN_COLORS[web.toLowerCase()] || web.toLowerCase();

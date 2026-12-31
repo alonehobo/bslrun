@@ -62,7 +62,8 @@ export function registerFieldsOf(text) {
   const out = [];
   for (const m of String(text || '').matchAll(/<(Dimension|Resource|Attribute) uuid="[^"]*">([\s\S]*?)<\/\1>/g)) {
     const name = nameOf(m[2]);
-    if (name) out.push({ name, types: typesOf(m[2]), resource: m[1] === 'Resource', dimension: m[1] === 'Dimension' });
+    const quals = qualifiersOf(m[2]);
+    if (name) out.push({ name, types: typesOf(m[2]), ...(quals ? { quals } : {}), resource: m[1] === 'Resource', dimension: m[1] === 'Dimension' });
   }
   return out;
 }

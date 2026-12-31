@@ -17,7 +17,8 @@
 import { evaluateAt } from './query-from-code.mjs';
 import { show, valueTypeName } from './form-interpreter.mjs';
 import { numberText, dateText } from './mocks.mjs';
-import { queryColumnsBudget, dosTableColumns, editorType } from './dcs-object-sets.mjs';
+import { queryColumnsBudget, editorType } from './dcs-object-sets.mjs';
+import { dosTableColumns } from './query-result-types.mjs';
 
 const SHAPE_LIMIT = 20;
 

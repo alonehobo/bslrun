@@ -81,7 +81,7 @@ function runOne(index, job) {
   const expression = job.expression || '';
   const r = evaluateAt(index, { rel, owner, line: at || method.line, variable: expression ? '' : variable, expression, mocks, executionInfo: true, effects: true, allQuestions: true, coverage: !!job.coverage, ...(job.view ? { view: job.view } : {}),
     // limits { steps, depth }: a run in full, held by these alone.
-    ...(job.limits ? { budget: { full: true, maxSteps: job.limits.steps, maxDepth: job.limits.depth, maxKept: 100_000_000 } } : {}) });
+    ...(job.limits ? { budget: { full: true, maxSteps: job.limits.steps, maxDepth: job.limits.depth, maxKept: 100_000_000, ...(job.limits.seconds ? { seconds: job.limits.seconds, deadline: job.limits.deadline || Date.now() + job.limits.seconds * 1000 } : {}) } } : {}) });
 
   const questions = [];
   const seen = new Set();
@@ -91,6 +91,13 @@ function runOne(index, job) {
     questions.push({ question, kind, ...extra });
   };
   const own = new Set([...r.conditions, ...r.values]);
+  // The data the run lacks go first: many of the other questions come of them.
+  // A query over mocks.tables that lacked a table, a field or a parameter: given in mocks.tables (or the query's parameter).
+  // A file or a response of HTTP the mocks do not give.
+  const outside = (g) => g.kind === 'file' || g.kind === 'http';
+  for (const g of (r.queryGaps || []).filter(outside)) ask((g.kind === 'file' ? 'Файл: ' : 'Ответ HTTP: ') + g.name, g.kind, { answer_in: g.kind === 'file' ? 'mocks.files' : 'mocks.http', name: g.name, own: true });
+  for (const g of (r.queryGaps || []).filter((x) => !outside(x))) ask((g.kind === 'table' ? 'Таблица запроса: ' : g.kind === 'param' ? 'Параметр запроса: &' : g.kind === 'order' ? 'Порядок видов в базе: ' : 'Поле запроса: ') + g.name, 'query-' + g.kind,
+    { answer_in: g.kind === 'param' ? 'Запрос.УстановитьПараметр в коде' : g.kind === 'order' ? 'mocks.typeOrder' : 'mocks.tables', name: g.name, own: true });
   for (const c of [...r.conditions, ...r.otherConditions]) ask(c, 'condition', { answer_in: 'mocks.conditions', answer: 'true | false', own: own.has(c) });
   for (const d of r.dialogs || []) ask(d.question, 'dialog', { answer_in: 'mocks.values', text: runClip(d.text, 300), variants: (d.variants || []).map((v) => v.value), own: !!d.own });
   for (const v of [...r.values, ...r.otherValues]) {
@@ -99,13 +106,7 @@ function runOne(index, job) {
     else if (v.startsWith(DIALOG_QUESTION)) ask(v, 'dialog', { answer_in: 'mocks.values', own: own.has(v) });
     else ask(v, 'value', { answer_in: 'mocks.values', value_kind: (r.valueKinds || {})[v] || 'any', own: own.has(v) });
   }
-  // A query over mocks.tables that lacked a table, a field or a parameter: given in mocks.tables (or the query's parameter).
   for (const x of r.notComputed || []) ask(x.name, 'value', { answer_in: x.kind === 'data' ? 'mocks.data' : x.kind === 'call' ? 'mocks.calls' : 'mocks.values', value_kind: 'any', own: true });
-  // A file or a response of HTTP the mocks do not give.
-  const outside = (g) => g.kind === 'file' || g.kind === 'http';
-  for (const g of (r.queryGaps || []).filter(outside)) ask((g.kind === 'file' ? 'Файл: ' : 'Ответ HTTP: ') + g.name, g.kind, { answer_in: g.kind === 'file' ? 'mocks.files' : 'mocks.http', name: g.name, own: true });
-  for (const g of (r.queryGaps || []).filter((x) => !outside(x))) ask((g.kind === 'table' ? 'Таблица запроса: ' : g.kind === 'param' ? 'Параметр запроса: &' : g.kind === 'order' ? 'Порядок видов в базе: ' : 'Поле запроса: ') + g.name, 'query-' + g.kind,
-    { answer_in: g.kind === 'param' ? 'Запрос.УстановитьПараметр в коде' : g.kind === 'order' ? 'mocks.typeOrder' : 'mocks.tables', name: g.name, own: true });
   const total = new Set([...r.conditions, ...r.otherConditions, ...r.values, ...r.otherValues, ...(r.dialogs || []).map((d) => d.question), ...(r.notComputed || []).map((x) => x.name)]).size + (r.queryGaps || []).length;
 
   // Lines of the caller's text: those of the module run, less the lines put before it.
@@ -186,7 +187,7 @@ export function checkRun(r, expect) {
     if (real.length) failures.push('ошибки выполнения: ' + real.map((x) => 'строка ' + x.line + ': ' + x.message).join('; '));
   }
   if (Array.isArray(expect.effects)) {
-    const texts = (r.effects || []).map((x) => String(x.text || ''));
+    const texts = (r.effects || []).filter((x) => x.kind !== 'assumed').map((x) => String(x.text || ''));
     if (!expect.effects.length && texts.length) failures.push('действия не ожидались: ' + texts.join('; '));
     for (const part of expect.effects) if (!texts.some((t) => t.toLowerCase().includes(String(part).toLowerCase())))
       failures.push('нет действия с «' + part + '»' + (texts.length ? ' (есть: ' + texts.join('; ') + ')' : ''));
@@ -218,16 +219,44 @@ export function coverageReport(runs) {
 // cases: the method run once per case; run's own args, mocks and expect are shared, a case's are
 // laid over them (args and each section of mocks by key). -> { status: 'cases', cases, passed, failed, coverage }.
 const RUN_MAX_CASES = 30;
+// Each section of the second data set over that of the first, by key: a table given again replaces the table.
+function mergeMocks(a, b) {
+  const out = { ...(a || {}) };
+  for (const [k, v] of Object.entries(b || {})) out[k] = v && typeof v === 'object' && !Array.isArray(v) && out[k] && typeof out[k] === 'object' && !Array.isArray(out[k]) ? { ...out[k], ...v } : v;
+  return out;
+}
+
+/** How far a run asked of the MCP goes: run.limits over these; a wrong one is refused. */
+export const HOST_LIMITS = { steps: { value: 100_000_000, max: 2_000_000_000 }, depth: { value: 300, max: 2000 }, seconds: { value: 45, max: 240 } };
+export function hostLimits(given) {
+  if (given != null && (typeof given !== 'object' || Array.isArray(given))) throw new Error('limits: { steps, depth, seconds }');
+  for (const k of Object.keys(given || {})) if (!HOST_LIMITS[k]) throw new Error('limits: нет предела «' + k + '». Есть: ' + Object.keys(HOST_LIMITS).join(', '));
+  return Object.fromEntries(Object.entries(HOST_LIMITS).map(([k, { value, max }]) => {
+    const n = given && given[k] != null ? given[k] : value;
+    if (!Number.isSafeInteger(n) || n < 1 || n > max) throw new Error('limits.' + k + ': целое число от 1 до ' + max.toLocaleString('ru-RU'));
+    return [k, n];
+  }));
+}
+/** A run asked of the MCP: limits as given within its bounds, mocks over those of the file (mocks_base, read by the host). */
+export function hostRun(index, job) {
+  const { mocks_base: base, mocks_file: file, limits: given, ...rest } = job;
+  if (base != null && (typeof base !== 'object' || Array.isArray(base))) throw new Error('mocks_file: в файле не объект JSON с данными: { "tables": {…}, "values": {…} }');
+  const limits = hostLimits(given);
+  limits.deadline = Date.now() + limits.seconds * 1000;
+  const hint = (r) => {
+    const m = r && r.error && /^(?:превышен предел шагов|(превышено время)|(вложенность вызовов))/.exec(r.error);
+    if (m) r.error += '. Предел меняет run.limits.' + (m[1] ? 'seconds' : m[2] ? 'depth' : 'steps') + ' (не больше ' + HOST_LIMITS[m[1] ? 'seconds' : m[2] ? 'depth' : 'steps'].max.toLocaleString('ru-RU') + ')';
+    return r;
+  };
+  const r = runMethod(index, { ...rest, limits, ...(base ? { mocks: mergeMocks(base, rest.mocks) } : {}) });
+  if (r.status === 'cases') r.cases.forEach(hint);
+  return hint(r);
+}
 function runCases(index, job) {
   if (!Array.isArray(job.cases) || !job.cases.length) throw new Error('cases: непустой массив [{ name, args, mocks, expect }]');
   if (job.cases.length > RUN_MAX_CASES) throw new Error('cases: не больше ' + RUN_MAX_CASES + ' случаев за вызов');
   const { cases: list, expect: shared, ...common } = job;
   const coverage = job.coverage !== false;
-  const merge = (a = {}, b = {}) => {
-    const out = { ...a };
-    for (const [k, v] of Object.entries(b)) out[k] = v && typeof v === 'object' && !Array.isArray(v) && a[k] && typeof a[k] === 'object' ? { ...a[k], ...v } : v;
-    return out;
-  };
   const results = [];
   const covers = [];
   let first = null;
@@ -237,7 +266,7 @@ function runCases(index, job) {
     const expect = c.expect != null ? { ...(shared || {}), ...c.expect } : shared;
     let r;
     try {
-      r = runOne(index, { ...common, args: { ...(common.args || {}), ...(c.args || {}) }, mocks: merge(common.mocks, c.mocks), coverage });
+      r = runOne(index, { ...common, args: { ...(common.args || {}), ...(c.args || {}) }, mocks: mergeMocks(common.mocks, c.mocks), coverage });
     } catch (e) {
       // A wrong method or parameter name is the same for every case: refused as one run is.
       if (i === 0) throw e;
