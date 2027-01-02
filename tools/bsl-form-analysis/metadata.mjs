@@ -26,7 +26,7 @@ const PLAIN_KINDS = [['Роли', 'Роль', 'Roles', 'Role'], ['ОбщиеМа
   ['НумераторыДокументов', 'НумераторДокументов', 'DocumentNumerators', 'DocumentNumerator'], ['Последовательности', 'Последовательность', 'Sequences', 'Sequence']];
 const PLAIN_COLLECTIONS = {}, PLAIN_SINGULAR = { общийреквизит: 'CommonAttributes', commonattribute: 'CommonAttributes', подписканасобытие: 'EventSubscriptions', eventsubscription: 'EventSubscriptions', язык: 'Languages', language: 'Languages',
   подсистема: 'Subsystems', subsystem: 'Subsystems', общиймодуль: 'CommonModules', commonmodule: 'CommonModules', общаяформа: 'CommonForms', commonform: 'CommonForms', общаякоманда: 'CommonCommands', commoncommand: 'CommonCommands',
-  определяемыйтип: 'DefinedTypes', definedtype: 'DefinedTypes' };
+  определяемыйтип: 'DefinedTypes', definedtype: 'DefinedTypes', константа: 'Constants', constant: 'Constants' };
 for (const [many, one, dir, en] of PLAIN_KINDS) { SINGULAR_TITLE[dir] = one; CONFIG_TAGS[dir] = en; PLAIN_COLLECTIONS[many.toLowerCase()] = PLAIN_COLLECTIONS[dir.toLowerCase()] = dir; PLAIN_SINGULAR[one.toLowerCase()] = PLAIN_SINGULAR[en.toLowerCase()] = dir; }
 const COLLECTION_TITLE = {
   Documents: 'Документы', Catalogs: 'Справочники', InformationRegisters: 'РегистрыСведений', AccumulationRegisters: 'РегистрыНакопления',
@@ -44,7 +44,9 @@ const MEMBER_SINGULAR = {
   'значенияперечисления': 'ЗначениеПеречисления', 'enumvalues': 'ЗначениеПеречисления',
   'стандартныереквизиты': 'СтандартныйРеквизит', 'standardattributes': 'СтандартныйРеквизит',
 };
-const canonPath = (path) => path.map((p, i) => (i === 2 && MEMBER_SINGULAR[String(p).toLowerCase()]) || p);
+const MEMBER_PLURAL = new Map([['реквизит', 'Реквизиты'], ['табличнаячасть', 'ТабличныеЧасти'], ['форма', 'Формы'], ['команда', 'Команды'], ['макет', 'Макеты'], ['измерение', 'Измерения'], ['ресурс', 'Ресурсы'], ['значениеперечисления', 'ЗначенияПеречисления'], ['стандартныйреквизит', 'СтандартныеРеквизиты'],
+  ['attribute', 'Реквизиты'], ['tabularsection', 'ТабличныеЧасти'], ['form', 'Формы'], ['command', 'Команды'], ['template', 'Макеты'], ['dimension', 'Измерения'], ['resource', 'Ресурсы'], ['enumvalue', 'ЗначенияПеречисления'], ['standardattribute', 'СтандартныеРеквизиты']]);
+const canonPath = (path) => path.map((p, i) => ((i === 2 || i === 4) && MEMBER_SINGULAR[String(p).toLowerCase()]) || p);
 // Text of a descriptor as written in XML.
 const xmlText = (s) => String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
 // The Russian text of a multilingual property (<Synonym>) of the descriptor's own properties, not of its members.
@@ -91,7 +93,29 @@ export function mdByFullName(fullName) {
   const parts = String(fullName).split('.');
   const dir = FORM_KINDS[(parts[0] || '').toLowerCase()];
   if (!dir || !parts[1]) return null;
-  return { k: 'md', path: [dir, ...parts.slice(1)] };
+  // «Документ.X.ТабличнаяЧасть.Y.Реквизит.Z»: the collections as the tree of metadata names them.
+  return { k: 'md', path: [dir, ...parts.slice(1).map((p, i) => (i % 2 && MEMBER_PLURAL.get(p.toLowerCase())) || p)] };
+}
+
+/** Состав of a criterion of the configuration and its extensions; null — there is none in the export. */
+export function filterCriterionContent(source, name) {
+  return remember(source, 'criterion|' + name.toLowerCase(), () => {
+    const texts = ['', ...source.extensions].map((o) => source.read(o, 'FilterCriteria/' + name + '.xml')).filter(Boolean);
+    if (!texts.length) return null;
+    return [...new Set(texts.flatMap((t) => [...((/<Content>([\s\S]*?)<\/Content>/.exec(t) || [])[1] || '').matchAll(/MDObjectRef">\s*([^<\s]+)/g)].map((m) => m[1])))].map((x) => mdByFullName(x)).filter(Boolean);
+  });
+}
+
+/** НайтиПоТипу over the export: the object a type of the configuration belongs to; null — a type of the platform. */
+export function mdOfType(source, name) {
+  const at = String(name).indexOf('.');
+  if (at < 0) return null;
+  const prefix = name.slice(0, at).toLowerCase(), rest = name.slice(at + 1).split('.');
+  const kind = Object.keys(FORM_KINDS).filter((k) => prefix.startsWith(k)).sort((a, b) => b.length - a.length)[0];
+  if (/^(константаменеджер|constantmanager)$/.test(prefix)) return { k: 'md', path: ['Constants', rest[0]] };
+  if (!kind) return null;
+  const md = mdByFullName((SINGULAR_TITLE[FORM_KINDS[kind]] || kind) + '.' + rest[0]);
+  return md && rest[1] && /^(табличнаячасть|tabularsection)/.test(prefix.slice(kind.length)) ? { k: 'md', path: [...md.path, 'ТабличныеЧасти', rest[1]] } : md;
 }
 
 /** НайтиПоПолномуИмени over the export: the object by its name as the configuration writes it; null — no such object,
@@ -147,14 +171,21 @@ const objectPresentation = (source, md) => ownProperty(source, md, 'ObjectPresen
 // НДС»); another one is its kind and the synonym («Справочник объект: Валюты»).
 // null when the type is not of an object of the configuration.
 export function objectTypeTitle(source, name, kindTitle) {
+  return remember(source, 'title|' + name, () => objectTypeTitleOf(source, name, kindTitle));
+}
+function objectTypeTitleOf(source, name, kindTitle) {
   const at = String(name).indexOf('.');
   if (at < 0) return null;
   const prefix = name.slice(0, at), objectName = name.slice(at + 1);
   const kind = Object.keys(FORM_KINDS).filter((k) => prefix.toLowerCase().startsWith(k)).sort((a, b) => b.length - a.length)[0];
+  if (!kind && /^Константа/.test(prefix)) return kindTitle(prefix) + ': ' + (synonym(source, { k: 'md', path: ['Constants', objectName] }) || objectName);
   if (!kind) return null;
   const md = { k: 'md', path: [FORM_KINDS[kind], objectName] };
   const syn = synonym(source, md);
   if (prefix.slice(kind.length).toLowerCase() === 'ссылка') return objectPresentation(source, md) || syn || objectName;
+  // A tabular section and its row: by the section alone (checked in 1C 8.3.27).
+  const part = objectName.indexOf('.');
+  if (part > 0) return kindTitle(prefix) + ': ' + ((mdProperty(source, { k: 'md', path: [FORM_KINDS[kind], objectName.slice(0, part), 'ТабличныеЧасти', objectName.slice(part + 1)] }, 'синоним', false) || {}).v || objectName.slice(part + 1));
   return kindTitle(prefix) + ': ' + (syn || objectName);
 }
 
@@ -256,6 +287,9 @@ function blockWidths(block) {
   if (/<v8:DateQualifiers>/.test(block)) q.date = value('DateFractions') || 'DateTime';
   return Object.keys(q).length ? { q } : {};
 }
+const SET_DIRS = { CatalogRef: 'Catalogs', DocumentRef: 'Documents', EnumRef: 'Enums', ChartOfCharacteristicTypesRef: 'ChartsOfCharacteristicTypes', ChartOfAccountsRef: 'ChartsOfAccounts', ChartOfCalculationTypesRef: 'ChartsOfCalculationTypes', BusinessProcessRef: 'BusinessProcesses', TaskRef: 'Tasks', ExchangePlanRef: 'ExchangePlans' };
+/** The type description of a block <v8:Type>…; null — a type not known is in it. */
+export const typeOfXml = (source, xml) => typeBlock(source, xml);
 function typeBlock(source, block) {
   const types = new Set(), widths = [blockWidths(block)];
   let widthless = false;
@@ -263,6 +297,9 @@ function typeBlock(source, block) {
     if (m[1] === 'TypeSet') {
       const d = /^cfg:(DefinedType|Characteristic)\.(.+)$/.exec(m[2]);
       const dt = d && (d[1] === 'DefinedType' ? definedType : characteristicType)(source, d[2]);
+      // «ДокументСсылка»: every document of the configuration; «ЛюбаяСсылка»: every reference.
+      const any = !d && /^cfg:(\w+Ref)$/.exec(m[2]), kinds = any && (/^Any(IB)?Ref$/.test(any[1]) ? Object.keys(XML_TYPE) : XML_TYPE[any[1]] ? [any[1]] : []);
+      if (any && kinds.length) { for (const k of kinds) for (const n of metadataNames(source, SET_DIRS[k]) || []) types.add(cfgType(k, n)); continue; }
       if (!dt) return null;
       for (const t of dt.types) types.add(t);
       if (dt.widthless) widthless = true; else if (dt.q) widths.push({ q: dt.q });
@@ -321,6 +358,7 @@ function mdSpecial(source, md, lname, isCall, name) {
   if (lname === 'имя' || lname === 'name') return { k: 'str', v: md.path[n - 1] };
   if (lname === 'синоним' || lname === 'synonym') return { k: 'str', v: ownText(text, 'Synonym') ?? '' };
   if (dir === 'Subsystems') {
+    if (lname === 'состав' || lname === 'content') return { k: 'md', path: [...md.path, 'Состав'] };
     if (lname === 'подсистемы' || lname === 'subsystems') return { k: 'md', path: [...md.path, 'Подсистемы'] };
     if (lname === 'включатьвкомандныйинтерфейс' || lname === 'includeincommandinterface') { const m = /<IncludeInCommandInterface>(true|false)</.exec(text); return m ? { k: 'bool', v: m[1] === 'true' } : undefined; }
   } else if (lname === 'разделениеданных' || lname === 'dataseparation') { const m = /<DataSeparation>(\w+)</.exec(text); return m && MD_SPLIT[m[1]] ? { k: 'enum', text: 'РазделениеДанныхОбщегоРеквизита.' + MD_SPLIT[m[1]] } : undefined; }
@@ -332,9 +370,11 @@ function mdSpecialMap(source, md) {
   const [dir] = md.path, moves = dir === 'Documents' && md.path.length === 3 && String(md.path[2]).toLowerCase() === 'движения';
   if (!moves && !((dir === 'Subsystems' || dir === 'CommonAttributes') && md.path.length % 2)) return null;
   return remember(source, 'special|' + md.path.join('/').toLowerCase(), () => {
-    const out = new Map(), file = moves ? 'Documents/' + md.path[1] + '.xml' : md.path.length === 1 ? 'Configuration.xml' : mdSpecialFile({ path: md.path.slice(0, -1) });
+    const out = new Map(), content = dir === 'Subsystems' && md.path[md.path.length - 1] === 'Состав', file = moves ? 'Documents/' + md.path[1] + '.xml' : md.path.length === 1 ? 'Configuration.xml' : mdSpecialFile({ path: md.path.slice(0, -1) });
     for (const owner of ['', ...source.extensions]) {
       const text = source.read(owner, file) || '';
+      // The objects of a subsystem, in the order of its content; one that is no more is written by its identifier.
+      if (content) { for (const m of (/<Content>([\s\S]*?)<\/Content>/.exec(text) || ['', ''])[1].matchAll(/>([^<>.\s]+\.[^<>\s]+)</g)) { const found = mdFindFull(source, m[1]) || mdByFullName(m[1]); if (found) out.set(m[1].toLowerCase(), { name: m[1], md: found }); } continue; }
       if (moves) { const list = /<RegisterRecords>([\s\S]*?)<\/RegisterRecords>/.exec(text); for (const m of list ? list[1].matchAll(/>(\w+Register)\.([^<]+)</g) : []) if (!out.has(m[2].toLowerCase())) out.set(m[2].toLowerCase(), { name: m[2], md: { k: 'md', path: [m[1] + 's', m[2]] } }); }
       else for (const m of text.matchAll(dir === 'Subsystems' ? /<Subsystem>([^<]+)<\/Subsystem>/g : /<CommonAttribute>([^<]+)<\/CommonAttribute>/g)) { const x = m[1].trim(); if (!out.has(x.toLowerCase())) out.set(x.toLowerCase(), { name: x, md: { k: 'md', path: [...md.path, x] } }); }
     }
@@ -350,6 +390,10 @@ const MD_LEVELS = { 'ВидРегистра': ['RegisterType', 'ВидРегис
   'Проведение Posting': ['Posting', 'Проведение', { Allow: 'Разрешить', Deny: 'Запретить' }],
   'ВидИерархии HierarchyType': ['HierarchyType', 'ВидИерархии', { HierarchyFoldersAndItems: 'ИерархияГруппИЭлементов', HierarchyOfItems: 'ИерархияЭлементов' }],
   'ТипКода CodeType': ['CodeType', 'ТипКодаСправочника', { String: 'Строка', Number: 'Число' }], 'ТипНомера NumberType': ['NumberType', 'ТипНомераДокумента', { String: 'Строка', Number: 'Число' }],
+  'ПовторноеИспользованиеВозвращаемыхЗначений ReturnValuesReuse': ['ReturnValuesReuse', 'ПовторноеИспользованиеВозвращаемыхЗначений', { DontUse: 'НеИспользовать', DuringRequest: 'НаВремяВызова', DuringSession: 'НаВремяСеанса' }],
+  'ЗаписьДвиженийПриПроведении RegisterRecordsWritingOnPost': ['RegisterRecordsWritingOnPost', 'ЗаписьДвиженийПриПроведении', { WriteModified: 'ЗаписыватьМодифицированные', WriteSelected: 'ЗаписыватьВыбранные' }],
+  'УдалениеДвижений RegisterRecordsDeletion': ['RegisterRecordsDeletion', 'УдалениеДвижений', { AutoDelete: 'УдалятьАвтоматически', AutoDeleteOnUnpost: 'УдалятьАвтоматическиПриОтменеПроведения', AutoDeleteOff: 'НеУдалятьАвтоматически' }],
+  'РежимУправленияБлокировкойДанных DataLockControlMode': ['DataLockControlMode', 'РежимУправленияБлокировкойДанныхПоУмолчанию', { Automatic: 'Автоматический', Managed: 'Управляемый', AutomaticAndManaged: 'АвтоматическийИУправляемый' }],
   'ДлинаКода CodeLength': ['CodeLength'], 'ДлинаНаименования DescriptionLength': ['DescriptionLength'], 'ДлинаНомера NumberLength': ['NumberLength'], 'КоличествоУровней LevelCount': ['LevelCount'],
   'Иерархический Hierarchical': ['Hierarchical'], 'Автонумерация Autonumbering': ['Autonumbering'], 'КонтрольУникальности CheckUnique': ['CheckUnique'], 'ОграничиватьКоличествоУровней LimitLevelCount': ['LimitLevelCount'],
   'РазрешитьРазделениеИтогов EnableTotalsSplitting': ['EnableTotalsSplitting'], 'Сервер Server': ['Server'], 'Глобальный Global': ['Global'], 'Привилегированный Privileged': ['Privileged'], 'РаспределеннаяИнформационнаяБаза DistributedInfoBase': ['DistributedInfoBase'] };
@@ -357,8 +401,18 @@ const MD_MEMBERS = { 'ПроверкаЗаполнения FillChecking': ['Fill
   'Индексирование Indexing': ['Indexing', 'Индексирование', { DontIndex: 'НеИндексировать', Index: 'Индексировать', IndexWithAdditionalOrder: 'ИндексироватьСДопУпорядочиванием' }],
   'ЗапрещатьНезаполненныеЗначения DenyIncompleteValues': ['DenyIncompleteValues'], 'Ведущее Master': ['Master'], 'ОсновнойОтбор MainFilter': ['MainFilter'], 'ИспользованиеВИтогах UseInTotals': ['UseInTotals'],
   'МногострочныйРежим MultiLine': ['MultiLine'], 'РежимПароля PasswordMode': ['PasswordMode'], 'РасширенноеРедактирование ExtendedEdit': ['ExtendedEdit'], 'Балансовый Balance': ['Balance'] };
+/** How 1C titles the types of the settings of the metadata (СвойстваОбъектов.X; checked in 8.3.27). */
+export const MD_SETTING_TITLES = { ПериодичностьРегистраСведений: 'Периодичность регистра сведений', РежимЗаписиРегистра: 'Режим записи', ВидРегистраНакопления: 'Вид регистра накопления', ТипКодаСправочника: 'Тип кода',
+  ВидИерархии: 'Вид иерархии', ПовторноеИспользованиеВозвращаемыхЗначений: 'Повторное использование возвращаемых значений', РежимСовместимости: 'Режим совместимости', ЗаписьДвиженийПриПроведении: 'Запись движений при проведении',
+  УдалениеДвижений: 'Удаление движений', РежимУправленияБлокировкойДанныхПоУмолчанию: 'Режим управления блокировкой данных по умолчанию', ПериодичностьНомераДокумента: 'Периодичность номера' };
 const byName = (all) => new Map(Object.entries(all).flatMap(([names, v]) => names.split(' ').map((n) => [n.toLowerCase(), v])));
 const MD_LEVEL_OF = byName(MD_LEVELS), MD_MEMBER_OF = byName(MD_MEMBERS);
+/** The text of an attribute's <ChoiceParameters> in the descriptor of its object, '' — none. */
+export function memberChoice(source, path) {
+  const members = mdChildMap(source, { k: 'md', path: path.slice(0, -1) }), member = members && members.get(String(path[path.length - 1]).toLowerCase());
+  const m = member && member.text && /<ChoiceParameters>([\s\S]*?)<\/ChoiceParameters>/.exec(member.text);
+  return m ? m[1].replace(/<(\/?)app:value\b/g, '<$1Value') : '';
+}
 function descriptorProperty(source, md, lname) {
   const [tag, kind, values] = (md.path.length === 2 ? MD_LEVEL_OF : MD_MEMBER_OF).get(lname) || [];
   if (!tag) return undefined;
@@ -401,10 +455,32 @@ export function mdProperty(source, md, lname, isCall, name = lname) {
     return (block && typeBlock(source, block[1])) || undefined;
   }
   if ((lname === 'тип' || lname === 'type') && (md.path.length === 4 || (md.path.length === 6 && /^(табличныечасти|tabularsections)$/i.test(md.path[2])))) return (!isCall && /^(стандартн|standard)/i.test(md.path[2]) && /^(регистратор|recorder)$/i.test(md.path[3]) && recorderType(source, md.path[0], md.path[1])) || memberType(source, md) || undefined;
+  // Метаданные.ОбщиеКоманды.X.ТипПараметраКоманды, of a command of an object too.
+  if (!isCall && (lname === 'типпараметракоманды' || lname === 'commandparametertype') && ((md.path.length === 2 && md.path[0] === 'CommonCommands') || (md.path.length === 4 && /^(команды|commands)$/i.test(md.path[2])))) {
+    const text = ['', ...source.extensions].map((o) => source.read(o, md.path[0] + '/' + md.path[1] + '.xml')).find(Boolean) || '';
+    const own = md.path.length === 2 ? text : (text.match(/<Command uuid="[^"]*">[\s\S]*?<\/Command>/g) || []).find((x) => (/<Name>([^<]+)</.exec(x) || [])[1]?.toLowerCase() === String(md.path[3]).toLowerCase()) || '';
+    const block = /<CommandParameterType>([\s\S]*?)<\/CommandParameterType>/.exec(own);
+    return (block && typeBlock(source, block[1])) || undefined;
+  }
+  // Метаданные.КритерииОтбора.X.Тип.
+  if (!isCall && (lname === 'тип' || lname === 'type') && md.path.length === 2 && md.path[0] === 'FilterCriteria') {
+    const block = /<Type>([\s\S]*?)<\/Type>/.exec(['', ...source.extensions].map((o) => source.read(o, 'FilterCriteria/' + md.path[1] + '.xml')).find(Boolean) || '');
+    return (block && typeBlock(source, block[1])) || undefined;
+  }
   // Метаданные.ПодпискиНаСобытия.X.Источник: the types of the objects it listens to.
   if (!isCall && (lname === 'источник' || lname === 'source') && md.path.length === 2 && md.path[0] === 'EventSubscriptions') {
     const block = /<Source>[\s\S]*?<\/Source>/.exec(['', ...source.extensions].map((o) => source.read(o, 'EventSubscriptions/' + md.path[1] + '.xml')).find(Boolean) || '');
     return (block && typeBlock(source, block[0])) || undefined;
+  }
+  // Метаданные.ФункциональныеОпции.X.Хранение: the constant, the resource or the attribute that holds it.
+  if (!isCall && (lname === 'хранение' || lname === 'location') && md.path.length === 2 && md.path[0] === 'FunctionalOptions') {
+    const at = /<Location>([^<]+)</.exec(['', ...source.extensions].map((o) => source.read(o, 'FunctionalOptions/' + md.path[1] + '.xml')).find(Boolean) || '');
+    return (at && mdFindFull(source, at[1].trim())) || undefined;
+  }
+  // A form or a template of an object keeps its synonym in a descriptor of its own.
+  if (!isCall && md.path.length === 4 && /^(формы|forms|макеты|templates)$/i.test(md.path[2]) && /^(синоним|synonym)$/.test(lname)) {
+    const rel = md.path[0] + '/' + md.path[1] + (/^(формы|forms)$/i.test(md.path[2]) ? '/Forms/' : '/Templates/') + md.path[3] + '.xml', text = ['', ...source.extensions].map((o) => source.read(o, rel)).find(Boolean);
+    if (text) return { k: 'str', v: ownText(text, 'Synonym') ?? '' };
   }
   const special = mdSpecial(source, md, lname, isCall, name);
   if (special !== null) return special;
@@ -417,6 +493,18 @@ export function mdProperty(source, md, lname, isCall, name = lname) {
     const tag = { 'имя': 'Name', 'name': 'Name', 'версия': 'Version', 'version': 'Version', 'поставщик': 'Vendor', 'vendor': 'Vendor' }[lname];
     if (tag) { const m = new RegExp('<' + tag + '>([^<]*)</' + tag + '>').exec(conf); return m ? { k: 'str', v: xmlText(m[1]) } : undefined; }
     if (lname === 'режимсовместимости' || lname === 'compatibilitymode') { const m = /<CompatibilityMode>(DontUse|Version\w+)</.exec(conf); return m ? { k: 'enum', text: 'РежимСовместимости.' + (m[1] === 'DontUse' ? 'НеИспользовать' : m[1].replace('Version', 'Версия')) } : undefined; }
+    const setting = { использоватьуправляемыеформывобычномприложении: ['UseManagedFormInOrdinaryApplication', Boolean], использоватьобычныеформывуправляемомприложении: ['UseOrdinaryFormInManagedApplication', Boolean],
+      основнойрежимзапуска: ['DefaultRunMode', { ManagedApplication: 'РежимЗапускаКлиентскогоПриложения.УправляемоеПриложение', OrdinaryApplication: 'РежимЗапускаКлиентскогоПриложения.ОбычноеПриложение' }],
+      режимиспользованиямодальности: ['ModalityUseMode', { Use: 'РежимИспользованияМодальности.Использовать', UseWithWarnings: 'РежимИспользованияМодальности.ИспользоватьСПредупреждениями', DontUse: 'РежимИспользованияМодальности.НеИспользовать' }],
+      режимуправленияблокировкойданных: ['DataLockControlMode', { Managed: 'РежимУправленияБлокировкойДанныхПоУмолчанию.Управляемый', Automatic: 'РежимУправленияБлокировкойДанныхПоУмолчанию.Автоматический', AutomaticAndManaged: 'РежимУправленияБлокировкойДанныхПоУмолчанию.АвтоматическийИУправляемый' }] }[lname];
+    if (setting) {
+      const m = new RegExp('<' + setting[0] + '>([^<]*)</').exec(conf);
+      if (!m) return undefined;
+      return setting[1] === Boolean ? { k: 'bool', v: m[1] === 'true' } : setting[1][m[1]] ? { k: 'enum', text: setting[1][m[1]] } : undefined;
+    }
+    if (lname === 'основнойязык' || lname === 'defaultlanguage') { const m = /<DefaultLanguage>Language\.([^<]+)</.exec(conf); return m ? { k: 'md', path: ['Languages', m[1]] } : undefined; }
+    if (lname === 'краткаяинформация' || lname === 'briefinformation') { const v = ownText(conf, 'BriefInformation'); return v != null ? { k: 'str', v } : undefined; }
+    if (lname === 'вариантвстроенногоязыка' || lname === 'scriptvariant') { const m = /<ScriptVariant>(Russian|English)</.exec(conf); return m ? { k: 'enum', text: 'ВариантВстроенногоЯзыка.' + (m[1] === 'Russian' ? 'Русский' : 'Английский') } : undefined; }
     if (lname === 'синоним' || lname === 'synonym') { const v = ownText(conf, 'Synonym'); return v != null ? { k: 'str', v } : undefined; }
   }
   // The default forms of an object (ОсновнаяФормаОбъекта...): the descriptor's Default*Form.
@@ -438,8 +526,13 @@ export function mdProperty(source, md, lname, isCall, name = lname) {
     if (own !== undefined) return own;
   }
   switch (lname) {
-    case 'полноеимя': case 'fullname': { const v = mdFullName(md); return v ? { k: 'str', v } : undefined; }
+    case 'полноеимя': case 'fullname': { const e = source.external, own = e && md.path[0] === e.dir && String(md.path[1]).toLowerCase() === e.name, v = own ? mdFullName(md).replace(/^/, 'Внешн' + (e.dir === 'Reports' ? 'ий' : 'яя')) : mdFullName(md); return v ? { k: 'str', v } : undefined; }
     case 'имя': case 'name': return md.path.length ? { k: 'str', v: md.path[md.path.length - 1] } : undefined;
+    case 'комментарий': case 'comment': {
+      if (isCall || md.path.length !== 2) return undefined;
+      const text = ['', ...source.extensions].map((o) => source.read(o, md.path[0] + '/' + md.path[1] + '.xml')).find(Boolean), m = text && /<Comment(?:\/>|>([^<]*)<)/.exec(text);
+      return m ? { k: 'str', v: (m[1] || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&') } : undefined;
+    }
     case 'представлениесписка': case 'listpresentation': case 'расширенноепредставлениесписка': case 'extendedlistpresentation':
     case 'представлениеобъекта': case 'objectpresentation': case 'расширенноепредставлениеобъекта': case 'extendedobjectpresentation': case 'пояснение': case 'explanation': {
       if (isCall || md.path.length !== 2) return undefined;
@@ -464,7 +557,12 @@ export function mdProperty(source, md, lname, isCall, name = lname) {
     case 'расширениеконфигурации': case 'configurationextension': {
       // An object of the main configuration belongs to no extension.
       if (!isCall || md.path.length !== 2) return undefined;
-      return source.read('', md.path[0] + '/' + md.path[1] + '.xml') != null ? { k: 'undef' } : undefined;
+      const file = md.path[0] + '/' + md.path[1] + '.xml', own = source.read('', file) == null && source.extensions.find((o) => source.read(o, file) != null);
+      if (!own) return { k: 'undef' };
+      const text = source.read(own, 'Configuration.xml') || '', name = (/<Name>([^<]+)<\/Name>/.exec(text) || [])[1] || own, props = new Map();
+      for (const n of ['имя', 'name']) props.set(n, { k: 'str', v: name });
+      for (const n of ['синоним', 'synonym']) props.set(n, { k: 'str', v: ownText(text, 'Synonym') || '' });
+      return { k: 'rec', type: 'РасширениеКонфигурации', text: name, exactType: true, shown: name, props, calls: [], items: [], itemConds: [] };
     }
     case 'родитель': case 'parent': return md.path.length > 2 ? { k: 'md', path: md.path.slice(0, 2) } : undefined;
     default: return isCall ? undefined : mdMember(md, name);

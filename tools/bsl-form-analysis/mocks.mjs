@@ -43,12 +43,41 @@
 // a date; other strings are strings.
 // Call time only: form-interpreter.mjs imports this module.
 import { Entries, mapKeyName, show } from './form-interpreter.mjs';
+import { typeDescriptionOf, typeName } from './query-result-types.mjs';
+import { zoneShift, zoneShiftLocal } from './bsl-timezone.mjs';
 
 export const UNKNOWN_VALUE = '<неизвестно>';
 const MD_PREFIX = /^(Перечисления|Справочники|Документы|ПланыВидовХарактеристик|ПланыСчетов|ПланыВидовРасчета|БизнесПроцессы|Задачи|ПланыОбмена|Enums|Catalogs|Documents|Перечисление|Справочник|Документ|ПланВидовХарактеристик|ПланСчетов|ПланВидовРасчета|БизнесПроцесс|Задача|ПланОбмена)\./;
 
 // type (optional): the value's type in the metadata as Form.xml writes it
 // (xs:string): a string attribute keeps a text that looks like a date or a reference.
+// Types with no ИмяТипа of XMLТип but known to the serializer: a key of a register's record, a manager of a constant, an object of a report.
+const MOCK_KIND_RU = { InformationRegister: 'РегистрСведений', AccumulationRegister: 'РегистрНакопления', AccountingRegister: 'РегистрБухгалтерии', CalculationRegister: 'РегистрРасчета', Constant: 'Константа',
+  DocumentJournal: 'ЖурналДокументов', Report: 'Отчет', DataProcessor: 'Обработка', Catalog: 'Справочник', Document: 'Документ' };
+const MOCK_PART_RU = { RecordKey: 'КлючЗаписи', RecordSet: 'НаборЗаписей', Manager: 'Менеджер', Object: 'Объект' };
+const mockTypeName = (xml) => {
+  const m = /^([A-Z]\w+?)(RecordKey|RecordSet|Manager|Object)\.(.+)$/.exec(xml);
+  return m && MOCK_KIND_RU[m[1]] ? MOCK_KIND_RU[m[1]] + MOCK_PART_RU[m[2]] + '.' + m[3] : typeName(xmlName(xml));
+};
+const xmlName = (t) => (/\./.test(t) ? 'cfg:' + t : /^(string|decimal|boolean|dateTime|base64Binary)$/.test(t) ? 'xs:' + t : 'v8:' + t);
+// { $qfcTyped: 'tree', columns: [Имя, …], rows: [{ Колонка: …, $rows: [rows below] }] } — ДеревоЗначений.
+function mockTree(v) {
+  const names = (v.columns || []).map(String), columns = new Map(names.map((c) => [c.toLowerCase(), '']));
+  const tree = { k: 'rec', type: 'ДеревоЗначений', calls: [], items: [], itemConds: [], props: new Map(), exactType: true, shown: 'ДеревоЗначений', isTree: true, holder: { columns, columnNames: new Map(names.map((c) => [c.toLowerCase(), c])) } };
+  const hidden = (row, name, value) => Object.defineProperty(row, name, { value, writable: true, configurable: true, enumerable: false });
+  const rowsOf = (list, parentRow) => {
+    const rows = { k: 'array', items: [], conds: [], tabular: true, treeRows: true, columns, tree, parentRow };
+    for (const r of list || []) {
+      const row = { k: 'struct', columns, map: new Map(names.map((c) => [c.toLowerCase(), { name: c, value: mockValue(r && Object.prototype.hasOwnProperty.call(r, c) ? r[c] : null) }])) };
+      hidden(row, 'owner', rows); hidden(row, 'treeChildren', rowsOf(r.$rows, row));
+      rows.items.push(row); rows.conds.push(null);
+    }
+    return rows;
+  };
+  tree.treeTop = rowsOf(v.rows, null);
+  return tree;
+}
+
 export function mockValue(v, type) {
   if (v === null || v === undefined) return { k: 'undef' };
   if (typeof v === 'boolean') return { k: 'bool', v };
@@ -82,14 +111,29 @@ export function mockValue(v, type) {
   if (v && v.$qfcTyped === 'null') return { k: 'null' };
   if (v && v.$qfcTyped === 'uuid') { const id = String(v.value).toLowerCase(); return { k: 'rec', type: 'УникальныйИдентификатор', text: 'Новый УникальныйИдентификатор', props: new Map(), calls: [], items: [], itemConds: [], exactType: true, uuid: id }; }
   // { $qfcTyped: 'storage', value } — ХранилищеЗначения with the value.
-  if (v && v.$qfcTyped === 'storage') return { k: 'rec', type: 'ХранилищеЗначения', text: 'Новый ХранилищеЗначения', props: new Map(), exactType: true, shown: 'ХранилищеЗначения', stored: mockValue(v.value) };
+  if (v && v.$qfcTyped === 'storage') return { k: 'rec', type: 'ХранилищеЗначения', text: 'Новый ХранилищеЗначения', props: new Map(), calls: [], items: [], itemConds: [], exactType: true, shown: 'ХранилищеЗначения', stored: mockValue(v.value) };
+  // { $qfcTyped: 'type', value: 'CatalogRef.Склады' } — Тип by its XML name.
+  if (v && v.$qfcTyped === 'type') { const name = mockTypeName(String(v.value)); return name ? { k: 'type', name } : { k: 'unknown', text: 'Тип ' + v.value }; }
+  // { $qfcTyped: 'types', value: ['CatalogRef.Склады', 'string', …], number?: [digits, fraction, nonnegative], string?: [length, fixed], date? } —
+  // ОписаниеТипов by the XML names of its types.
+  if (v && v.$qfcTyped === 'types' && Array.isArray(v.value)) {
+    const n = v.number, s = v.string, types = v.value.map(xmlName);
+    return typeDescriptionOf({ types, quals: { ...(n ? { num: { digits: n[0], frac: n[1], nonNegative: !!n[2] } } : {}), ...(s ? { str: { length: s[0], fixed: !!s[1] } } : {}), ...(v.date ? { date: v.date } : {}) } });
+  }
+  // { $qfcTyped: 'list', value: [[Значение, Представление, Пометка], …] } — СписокЗначений.
+  if (v && v.$qfcTyped === 'list' && Array.isArray(v.value)) {
+    const items = v.value.map((x) => { const [value, text, mark] = Array.isArray(x) ? x : [x]; return { k: 'struct', listItem: true, map: new Map([['значение', { name: 'Значение', value: mockValue(value) }],
+      ['представление', { name: 'Представление', value: { k: 'str', v: String(text ?? '') } }], ['пометка', { name: 'Пометка', value: { k: 'bool', v: !!mark } }]]) }; });
+    return { k: 'array', valueList: true, items, conds: items.map(() => null) };
+  }
   if (v && v.$qfcTyped === 'table' && Array.isArray(v.rows)) {
     const names = Array.isArray(v.columns) ? v.columns.map(String) : [...new Set(v.rows.flatMap((r) => Object.keys(r || {})))];
     const columns = new Map(names.map((c) => [c.toLowerCase(), '']));
     const items = v.rows.map((r) => ({ k: 'struct', columns,
       map: new Map(names.map((c) => [c.toLowerCase(), { name: c, value: mockValue(r && Object.prototype.hasOwnProperty.call(r, c) ? r[c] : null) }])) }));
-    return { k: 'array', items, conds: items.map(() => null), tabular: true, valueTable: true, columns };
+    return { k: 'array', items, conds: items.map(() => null), tabular: true, valueTable: true, columns, columnNames: new Map(names.map((c) => [c.toLowerCase(), c])) };
   }
+  if (v && v.$qfcTyped === 'tree' && Array.isArray(v.rows)) return mockTree(v);
   if (typeof v === 'object') {
     const map = new Map();
     for (const [key, x] of Object.entries(v)) map.set(key.toLowerCase(), { name: key, value: mockValue(x) });
@@ -200,8 +244,39 @@ export function refById(mocks, owner, id) {
   return { k: 'mdenum', text };
 }
 
+// common: { "Справочник.Склады": { Поле: value } } — the value of a field in the rows of the table that do not give it:
+// what most rows have alike (empty fields first of all) is written once.
+export function unpackMocks(set) {
+  if (!set || !set.common || !set.tables) return set;
+  const { common, ...rest } = set, tables = {};
+  for (const [name, rows] of Object.entries(set.tables)) tables[name] = common[name] && Array.isArray(rows) ? rows.map((r) => ({ ...structuredClone(common[name]), ...r })) : rows;
+  return { ...rest, tables };
+}
+const COMMON_ROWS = 4;
+export function packMocks(set) {
+  const m = unpackMocks(set);
+  if (!m || !m.tables) return m;
+  const common = {}, tables = {};
+  for (const [name, rows] of Object.entries(m.tables)) {
+    tables[name] = rows;
+    if (!Array.isArray(rows) || rows.length < COMMON_ROWS) continue;
+    const own = {};
+    for (const f of Object.keys(rows[0])) {
+      const met = new Map();
+      // A field one of the rows lacks is not known there: it has no common value.
+      if (!rows.every((r) => { if (!Object.prototype.hasOwnProperty.call(r, f)) return false; const k = JSON.stringify(r[f]); met.set(k, (met.get(k) || 0) + 1); return true; })) continue;
+      const [value, n] = [...met].reduce((a, b) => (b[1] > a[1] ? b : a));
+      if (n * 2 > rows.length) own[f] = value;
+    }
+    if (!Object.keys(own).length) continue;
+    common[name] = Object.fromEntries(Object.entries(own).map(([f, v]) => [f, JSON.parse(v)]));
+    tables[name] = rows.map((r) => Object.fromEntries(Object.entries(r).filter(([f, v]) => own[f] === undefined || own[f] !== JSON.stringify(v))));
+  }
+  return { ...m, tables, ...(Object.keys(common).length ? { common } : {}) };
+}
+
 export function compileMocks(set) {
-  const m = set || {};
+  const m = unpackMocks(set) || {};
   const lower = (o) => new Map(Object.entries(o || {}).map(([k, v]) => [norm(k), v]));
   return {
     environment: lower({ ...SESSION_FACTS, ...(m.environment || {}) }),
@@ -220,11 +295,15 @@ export function compileMocks(set) {
     contactKinds: Array.isArray(m.contactKinds) ? m.contactKinds : null,
     filled: m.filledByBase === true,
     // The base's tables a query runs over (query-run.mjs): { "Документ.Заказ": [{ Поле: value }] }.
-    tables: m.tables && typeof m.tables === 'object' && Object.keys(m.tables).length ? m.tables : null,
+    tables: m.tables && typeof m.tables === 'object' && (Object.keys(m.tables).length || m.emptyTables === true) ? m.tables : null,
     // Identifiers of references written by a name (predefined items): { "Справочники.X.Имя": "uuid" }, both ways.
     identifiers: identifiersOf(m.identifiers),
     // A table of the configuration the set does not hold is an empty one (named among the actions), not a question.
     emptyTables: m.emptyTables === true,
+    // Tables some rows of which have only the fields a query named ($read.some of mock-fill.mjs): table -> those fields.
+    partial: m.$read && m.$read.some ? new Map(Object.entries(m.$read.some).map(([k, v]) => [k, new Set(v)])) : null,
+    // References the base has no object by (broken ones): ["Справочники.Склады.<id>"].
+    gone: Array.isArray(m.gone) ? new Set(m.gone.map((x) => canonRef(String(x)))) : null,
     // The subscriptions to events of objects written: false — none is run, { Имя: false } — not that one.
     subscriptions: m.subscriptions === false || (m.subscriptions && typeof m.subscriptions === 'object') ? m.subscriptions : null,
     // The kinds of references as the base orders them: ["Документ.Заказ", "Документ.Оплата"].
@@ -235,14 +314,16 @@ export function compileMocks(set) {
     files: m.files && typeof m.files === 'object' ? m.files : null,
     http: m.http && typeof m.http === 'object' ? m.http : null,
     // The clock of a run: { local, universal, ms } or null (ТекущаяДата is data of the data set).
-    now: mockClock(m.now),
+    now: mockClock(m.now, m.timezone),
+    timezone: typeof m.timezone === 'string' ? m.timezone.trim() : '',
     empty: !m.environment && !m.data && !m.options && !m.roles && !m.conditions && !m.calls && !m.evals && !m.objects && !m.forms && !m.display && !m.properties && !m.contactKinds && m.changeProhibited === undefined && m.fullRights === undefined && !m.tables && !m.generate,
   };
 }
 
 // now: "2026-01-31T10:00:00+03:00", «31.01.2026 10:00:00» (the zone of this computer) or a number of
 // milliseconds; without a zone the universal time is by this computer's.
-export function mockClock(now) {
+// timezone: the zone of the session (Europe/Moscow), the local time without a zone of its own is by it.
+export function mockClock(now, timezone = '') {
   if (now === null || now === undefined || now === '') return null;
   const digits = (d) => d.toISOString().slice(0, 19).replace(/\D/g, '');
   const zone = typeof now === 'string' ? /(Z|[+-]\d\d:?\d\d)\s*$/i.exec(now) : null;
@@ -252,11 +333,15 @@ export function mockClock(now) {
     const local = dateDigits(now.slice(0, zone.index).replace(/\.\d+$/, ''));
     if (!local) return null;
     const ms = Date.UTC(+local.slice(0, 4), +local.slice(4, 6) - 1, +local.slice(6, 8), +local.slice(8, 10), +local.slice(10, 12), +local.slice(12, 14)) - shift * 60000;
-    return { local, universal: digits(new Date(ms)), ms: ms + CLOCK_ZERO };
+    return { local, universal: digits(new Date(ms)), ms: ms + CLOCK_ZERO, zone: 'GMT' + (shift ? z.slice(0, 3) + ':' + z.slice(-2) : '') };
   }
   let t;
   if (typeof now === 'number') t = new Date(now);
   else { const d = dateDigits(now); if (!d) return null; t = new Date(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8), +d.slice(8, 10), +d.slice(10, 12), +d.slice(12, 14)); }
+  if (timezone && zoneShift(timezone, 0) != null) {
+    const own = t.getTime() - t.getTimezoneOffset() * 60000, ms = typeof now === 'number' ? now : own - zoneShiftLocal(timezone, own) * 1000;
+    return { local: digits(new Date(ms + zoneShift(timezone, ms) * 1000)), universal: digits(new Date(ms)), ms: ms + CLOCK_ZERO };
+  }
   return { local: digits(new Date(t.getTime() - t.getTimezoneOffset() * 60000)), universal: digits(t), ms: t.getTime() + CLOCK_ZERO };
 }
 // ТекущаяУниверсальнаяДатаВМиллисекундах counts from 01.01.0001.
@@ -365,7 +450,9 @@ export function dateSeconds(digits) {
   const d = literalDate(digits);
   return utcSeconds(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8), +d.slice(8, 10), +d.slice(10, 12), +d.slice(12));
 }
+// There is no date before 01.01.0001: what comes earlier is the empty one.
 export function secondsDate(s) {
+  if (s < -62135596800) return EMPTY_DATE;
   const t = new Date(s * 1000);
   const p = (x, n = 2) => String(x).padStart(n, '0');
   return p(t.getUTCFullYear(), 4) + p(t.getUTCMonth() + 1) + p(t.getUTCDate()) + p(t.getUTCHours()) + p(t.getUTCMinutes()) + p(t.getUTCSeconds());

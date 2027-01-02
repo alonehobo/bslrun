@@ -8,37 +8,55 @@
 // platform rules (extension interceptors, form events with callType,
 // parameters passed by reference) whenever they carry the form or a mutable
 // value that may reach it.
+import { toolObject } from './bsl-tool-objects.mjs';
 import { exprText, parseModule } from './bsl-parser.mjs';
-import { parseFormXml, itemTypeOfTag, unassignedHandlers } from './form-model.mjs';
+import { parseFormXml, choiceOfXml, itemKindOfTag, itemEventOf, formXmlText, itemTypeOfTag, unassignedHandlers } from './form-model.mjs';
+import { itemPropOfXml } from './bsl-item-props.mjs';
 import { mergeExtensions } from './form-overlay.mjs';
 import { COLLECTIONS, FORM_KINDS, isClientMethod } from './config-index.mjs';
-import { MD_SINGULAR, resolveTypes, metadataRuntimeTypeName } from './object-meta.mjs';
-import { mdRoot, mdMember, mdProperty, mdEqual, mdShow, mdByFullName, mdFindFull, mdOtherKind, enumValueSynonym, documentPresentations, ownText, mdChildFind, mdChildren, objectTypeTitle } from './metadata.mjs';
-import { bspIntrinsic, isBspFormModule } from './bsp-adapter.mjs';
+import { MD_SINGULAR, parseEnumValues, parsePredefined, resolveTypes, metadataRuntimeTypeName } from './object-meta.mjs';
+import { MD_SETTING_TITLES, mdRoot, mdMember, mdProperty, mdEqual, mdShow, mdByFullName, mdFullName, metadataNames, mdFindFull, mdOfType, mdOtherKind, filterCriterionContent, enumValueSynonym, documentPresentations, ownText, mdChildFind, mdChildren, objectTypeTitle, typeOfXml, memberChoice } from './metadata.mjs';
+import { storageBytes } from './bsl-intern.mjs';
+import { expressionError } from './bsl-expr-check.mjs';
+import { argKind, propertyPut, argRefusals, refusedArg, argConverted, ARG_YES, platformEntry, platformLeast, platformProcedure, platformType, canonType } from './bsl-arg-types.mjs';
+import { isEnglish, russianAttribute, russianMember, russianMemberOfAny, russianGlobal, russianEnum, russianQuery } from './bsl-names.mjs';
+import { enumTitle, enumDefault } from './bsl-enum-titles.mjs';
+import { hostChild, mailSender, mailCalled } from './bsl-items.mjs';
+import { shapeOf, TYPE_SHOWN } from './bsl-shapes.mjs';
+import { MapOrder, mapKeyHash, mapFields } from './bsl-map-order.mjs';
+import { orderedTypes, referenceExists } from './bsl-type-order.mjs';
+import { ownZone, zoneShift, zoneShiftLocal, zoneStandard } from './bsl-timezone.mjs';
+import { bspIntrinsic, isBspFormModule, stableText } from './bsp-adapter.mjs';
 import { EffectSummary } from './effect-summary.mjs';
-import { GLOBAL_FUNCTIONS, formatValue, jsonOf, jsonFormat, JSON_DEFAULT, moduleTitle, decOp, decCompare, decNeg, decText, decQualify, TableRow } from './bsl-builtins.mjs';
+import { decParse, numberIn, jsonParse, JsonNumber, GLOBAL_FUNCTIONS, formatValue, jsonOf, jsonFormat, JSON_DEFAULT, moduleTitle, decOp, decCompare, decNeg, decText, decQualify, TableRow } from './bsl-builtins.mjs';
 import { BSL_STRING_OPS, bslStringSplit } from './bsl-strings.mjs';
-import { binOwnZip, binBuffer, bufferMethod } from './bsl-binary.mjs';
+import { binBase64, binOwnZip, binBuffer, bufferMethod } from './bsl-binary.mjs';
 // The names of system enumerations (window.BslSystemEnums), a script derived from 1C's help:
 // in a page the host loads it before this bundle.
 import '../../packages/1c-preview-core/browser/bsl-system-enums.js';
-import { textDocMethod, jsonReadMethod, jsonReadProperty, xmlWriteMethod, queryText } from './bsl-objects.mjs';
+import { textDocMethod, queryText } from './bsl-objects.mjs';
+import { jsonReadMethod, jsonReadProperty, jsonReadValue, jsonSource, jsonOpen, jsonPut, jsonWrite, xmlWriteMethod, markupProperty, markupSettings } from './bsl-markup.mjs';
 import { hostEnv, newMoment, hostNew, hostGlobal, hostFunction, isHostFunction, hostMethod, hostGet, hostSet, hostItems } from './bsl-host-objects.mjs';
-import { tabDocOfTemplate, tabOfSheet, newTabDoc } from './bsl-tabdoc.mjs';
+import { tabDocOfTemplate, tabOfSheet, newTabDoc, textDocProperty } from './bsl-tabdoc.mjs';
 import { lookPart } from './bsl-tabdoc-look.mjs';
-import { newPeriod, periodText } from './bsl-period.mjs';
+import { newPeriod, newStart, periodText } from './bsl-period.mjs';
 import { dcsSheetOf } from './bsl-dcs-sheet.mjs';
 import { hostRec, hostRaw, hSet } from './bsl-host.mjs';
-import { dcsOfXml } from './bsl-dcs.mjs';
+import { dcsNew, dcsOfXml, dcTextOf, dcDefault } from './bsl-dcs.mjs';
 import { writeTextFile } from './bsl-files.mjs';
-import { sdblCore, qsNew, qsMember, qsMethod, qsSet, qsItems, qsExprText } from './bsl-query-schema.mjs';
+import { clientCall, clientFileToMove } from './bsl-client.mjs';
+import { binEncoding } from './bsl-binary.mjs';
+import { xmlWriteCurrent } from './bsl-xml.mjs';
+import { sdblCore, parsedQuery, qsNew, qsMember, qsMethod, qsSet, qsItems, qsExprText } from './bsl-query-schema.mjs';
 // In node the query builder's parser for СхемаЗапроса (a page and the worker load its script).
 import './bsl-query-schema-node.mjs';
 import { dcsDataSets } from './dcs-check.mjs';
-import { queryPackageColumns, qrColumnNamed, queryTypeMeta, typeDescriptionOf, typeName, dosParamTypes, qrPartial } from './query-result-types.mjs';
-import { runQueryPackage, mockTables, ofTable, QueryGap, QueryUnsupported, QueryFailure } from './query-run.mjs';
+import { queryPackageColumns, queryResultColumns, qrColumnNamed, queryTypeMeta, typeDescriptionOf, typeName, dosParamTypes, dosXmlTypes, qrPartial } from './query-result-types.mjs';
+import { formattedParts } from './bsl-formatted-doc.mjs';
+import { qTable, qValueKey, queryTextError, queryTableMissing, queryReservedName, runQueryPackage, mockTables, ofTable, toTable, QueryGap, QueryUnsupported, QueryFailure } from './query-run.mjs';
 import { TableGenerator } from './query-gen.mjs';
-import { dbOn, dbSettings, dbPresentation, dbReference, dbObject, dbGetObject, dbMember, dbFill, dbOwns, dbOwnMethod, dbSet, dbSetMember, dbSetPut, dbSetMethod, dbNewRecord, dbWrite, dbObjectMethod, dbConstant, dbValueManager, dbValueModule, dbColumns, dbAbsent, dbMetadataId, dbMetadataName, dbFind, dbFinder, dbOption, dbTables, dbRecord, dbRecordMethod, dbTempTables } from './bsl-db-objects.mjs';
+import { needOwnId } from './mock-needs.mjs';
+import { dbOn, dbPartial, dbOptionContent, dbReadMoves, dbSettings, dbShown, dbReference, dbFieldAsk, dbObject, dbGetObject, dbMember, dbFill, dbOwns, dbGone, dbOwnMethod, dbSet, dbSetMember, dbSetPut, dbSetMethod, dbNewRecord, dbExtraKind, dbRegister, dbRecordKey, dbChanged, dbModified, DB_CHANGES, dbPlanContent, dbBranch, mdValueList, dbRegisterAsks, dbWrite, dbObjectMethod, dbConstant, dbValueManager, dbValueModule, dbColumns, dbAbsent, dbStar, dbRowMoment, dbMetadataId, dbMetadataName, dbFind, dbFinder, dbOption, dbTables, dbRecord, dbRecordMethod, dbTempTables } from './bsl-db-objects.mjs';
 import { compileMocks, mockValue, mockKey, objectAttribute, canonRef, refSpelling, refTypeOf, refId, refById, numberText, literalDate, UNKNOWN_VALUE, EMPTY_DATE, dateText, dateSeconds, secondsDate, utcSeconds, answerValue } from './mocks.mjs';
 
 const UNDEF = Object.freeze({ k: 'undef' });
@@ -65,6 +83,10 @@ const unknown = (text) => ({ k: 'unknown', text: text || '?' });
 // resolved with or the exception it is rejected with (Ждать gives or raises it).
 const promise = (value, error = null) => ({ k: 'promise', value: value || UNDEF, error });
 // A method of the platform the name of which ends so returns an Обещание.
+const NOTIFY_FIELDS = { 'имяпроцедуры': 'proc', 'procedurename': 'proc', 'модуль': 'owner', 'module': 'owner', 'дополнительныепараметры': 'extra', 'additionalparameters': 'extra',
+  'имяпроцедурыобработкиошибки': 'onError', 'errorhandlerprocedurename': 'onError', 'модульобработкиошибки': 'errorOwner', 'errorhandlermodule': 'errorOwner' };
+// Not objects of the platform: their methods are of the code.
+const CLIENT_NOT = new Set(['module', 'manager', 'form', 'item', 'items', 'unknown', 'lazy', 'data', 'global', 'mdenum', 'md']);
 const ASYNC_NAME = /(асинх|async)$/;
 // Methods of the platform's collections and of Запрос: they assign none of their arguments.
 const KEEPS_ARGS = new Set(['добавить', 'add', 'вставить', 'insert', 'удалить', 'delete', 'очистить', 'clear', 'найти', 'find', 'количество', 'count', 'установитьпараметр', 'setparameter']);
@@ -106,10 +128,17 @@ const OBJECT_PROCEDURES = new Map(Object.entries({
   СообщениеПользователю: ['Сообщить', 'УстановитьДанные'],
 }).map(([type, names]) => [type, new Set(names.map((x) => x.toLowerCase()))]));
 
+// The kind of a table of a query -> the collection of managers.
+const QUERY_COLLECTIONS = { справочник: 'справочники', документ: 'документы', перечисление: 'перечисления', регистрсведений: 'регистрысведений', регистрнакопления: 'регистрынакопления', регистрбухгалтерии: 'регистрыбухгалтерии', регистррасчета: 'регистрырасчета',
+  планвидовхарактеристик: 'планывидовхарактеристик', плансчетов: 'планысчетов', планвидоврасчета: 'планывидоврасчета', планобмена: 'планыобмена', бизнеспроцесс: 'бизнеспроцессы', задача: 'задачи' };
 const KNOWN = new Set(['str', 'num', 'bool', 'undef', 'null', 'date']);
 const CONSTANT = new Set([...KNOWN, 'type', 'enum', 'mdenum', 'typedesc', 'md']);
+// A collection the code made is a key by itself, not by what it holds (1C 8.3.27).
+const madeByCode = (k) => (k.k === 'array' || k.k === 'struct') && !k.mock && !k.open && !k.openList;
+const KEY_OF_OBJECT = new WeakMap();
+let keysOfObjects = 0;
 // A map's key the analysis knows: a miss by it is a miss.
-const definiteKey = (k) => k && (KNOWN.has(k.k) || ((k.k === 'enum' || k.k === 'mdenum') && !k.mock) || k.k === 'type' || k.k === 'md' || (k.k === 'rec' && !!k.uuid && !k.host));
+const definiteKey = (k) => k && (KNOWN.has(k.k) || ((k.k === 'enum' || k.k === 'mdenum') && !k.mock) || k.k === 'type' || k.k === 'md' || madeByCode(k) || (k.k === 'rec' && !!k.uuid && !k.host));
 
 // The entries of a structure or a map (name → { name, key, value, cond }) that
 // keep the names of the entries whose key may not be a known string (loose) or
@@ -121,12 +150,22 @@ export function mapKeyName(key) {
   if (key.k === 'str') return 's:' + key.v;
   if (key.k === 'enum' || key.k === 'mdenum') return 'r:' + canonRef(key.text);
   if (key.k === 'rec' && key.uuid) return 'u:' + key.uuid;
+  if (key.k === 'num' && key.d !== undefined) return 'num:' + decText(key.d, key.s, '.', '');
+  if (madeByCode(key)) { if (!KEY_OF_OBJECT.has(key)) KEY_OF_OBJECT.set(key, 'o:' + ++keysOfObjects); return KEY_OF_OBJECT.get(key); }
   // Metadata objects, types and the rest: the same object however it was spelled.
   return key.k + ':' + show(key).toLowerCase();
 }
 export class Entries extends Map {
   #loose = null;
   #vague = null;
+  // The table 1C would keep the entries in, made when the order is asked for or an entry goes; false: a key of no known hash.
+  #table = null;
+  // A map made of another one: its entries put in the order they are gone over.
+  static inOrderOf(s) {
+    const names = new Map([...s.map].map(([name, f]) => [f, name])), m = new Entries();
+    for (const f of mapFields(s)) m.set(names.get(f), { ...f });
+    return m;
+  }
   static of(entries) {
     const m = new Entries();
     for (const [name, entry] of entries) m.set(name, entry);
@@ -139,15 +178,33 @@ export class Entries extends Map {
       if (key && (!known || known.k !== 'str')) (this.#loose ||= new Set()).add(name); else if (this.#loose) this.#loose.delete(name);
       if (key && !definiteKey(known)) (this.#vague ||= new Set()).add(name); else if (this.#vague) this.#vague.delete(name);
     }
+    if (this.#table && !this.has(name)) this.#put(name, entry);
     return super.set(name, entry);
   }
+  #put(name, entry) {
+    const key = entry && entry.key ? (entry.key.k === 'lazy' && entry.key.done ? entry.key.value : entry.key) : entry && entry.name != null ? { k: 'str', v: entry.name } : null;
+    const hash = mapKeyHash(key);
+    if (hash == null) this.#table = false; else this.#table.add(name, hash);
+  }
+  #ordered() {
+    if (this.#table === null) { this.#table = new MapOrder(); for (const [name, entry] of this) { if (!this.#table) break; this.#put(name, entry); } }
+    return this.#table;
+  }
+  get orderKnown() { return this.size < 2 || !!this.#ordered(); }
+  /** The entries in the order 1C goes over a Соответствие. */
+  inOrder() {
+    const table = this.size > 1 && this.#ordered();
+    return table ? [...table.names()].map((name) => this.get(name)) : [...this.values()];
+  }
   delete(name) {
+    if (this.has(name) && this.#ordered()) this.#table.remove(name);
     if (this.#loose) this.#loose.delete(name);
     if (this.#vague) this.#vague.delete(name);
     return super.delete(name);
   }
   clear() {
     this.#loose = this.#vague = null;
+    if (this.#table !== null) this.#table = null;
     super.clear();
   }
   get allStr() { return !this.#loose || this.#loose.size === 0; }
@@ -194,8 +251,10 @@ function rowCollectionKind(type) {
   let kind = ROW_COLLECTIONS.get(type);
   if (kind === undefined) {
     kind = /^(Массив|Array)$/i.test(type) ? 'array'
-      : /^(Структура|Structure|Соответствие|Map)$/i.test(type) ? 'struct'
-      : /^(ОтборКомпоновкиДанных|DataCompositionFilter)$/i.test(type) ? 'filter' : '';
+      : /^(Соответствие|Map)$/i.test(type) ? 'map'
+      : /^(Структура|Structure)$/i.test(type) ? 'struct'
+      : /^(ОтборКомпоновкиДанных|DataCompositionFilter)$/i.test(type) ? 'filter'
+      : /^(СписокЗначений|ValueList)$/i.test(type) ? 'list' : /^(ТаблицаЗначений|ValueTable)$/i.test(type) ? 'table' : /^(УникальныйИдентификатор|UUID)$/i.test(type) ? 'uuid' : '';
     if (ROW_COLLECTIONS.size < 1024) ROW_COLLECTIONS.set(type, kind);
   }
   return kind;
@@ -335,7 +394,7 @@ export const QUIET_OWNER = '\u0000';
 export class ProbeTaken extends Error {}
 // An exception of the 1C code (ВызватьИсключение, a runtime error inside
 // Попытка): it goes up the calls to the nearest Попытка.
-class BslException extends Error {}
+export class BslException extends Error {}
 // Код and ДополнительнаяИнформация of an error raised without them.
 const NO_ERROR_INFO = { code: str(''), extra: str('') };
 
@@ -344,8 +403,13 @@ const dec = (x) => (Number.isFinite(x) && x !== 0 ? Number(x.toPrecision(15)) : 
 // How long a loop with a known condition may run before it counts as one the
 // analysis cannot follow.
 const LOOP_LIMIT = 100_000;
+const ENDLESS_ROUNDS = 20;
+const UNSURE_STEPS = 250_000;
+const JOINED_CELLS_A_STEP = 32;
+const literalTrue = (n) => { while (n.t === 'paren') n = n.e; return n.t === 'lit' && n.v.k === 'bool' && n.v.v; };
 const ITEM_COMMON = new Set(['имя', 'name', 'заголовок', 'title', 'видимость', 'visible', 'доступность', 'enabled', 'родитель', 'parent', 'подсказка', 'tooltip', 'ширина', 'width', 'высота', 'height']);
 // Parts of an item the platform does not list among its subordinate ones: the tooltip, the menu, the command bar, the search.
+const PLURALS_OF_DIR = { Catalogs: 'Справочники', ChartsOfCharacteristicTypes: 'ПланыВидовХарактеристик', ChartsOfAccounts: 'ПланыСчетов', ChartsOfCalculationTypes: 'ПланыВидовРасчета' };
 const ITEM_OWN_PARTS = /^(ExtendedTooltip|ContextMenu|AutoCommandBar|\w+Addition)$/;
 // The methods a fixed array, structure or map lacks.
 const FIXED_CHANGES = /^(добавить|add|вставить|insert|удалить|delete|очистить|clear|установить|set)$/;
@@ -386,7 +450,7 @@ function compareValues(a, b) {
 
 function newUuid() {
   const h = (n) => Array.from({ length: n }, () => Math.floor(Math.random() * 16).toString(16)).join('');
-  return h(8) + '-' + h(4) + '-4' + h(3) + '-' + (8 + Math.floor(Math.random() * 4)).toString(16) + h(3) + '-' + h(12);
+  return needOwnId(h(8) + '-' + h(4) + '-4' + h(3) + '-' + (8 + Math.floor(Math.random() * 4)).toString(16) + h(3) + '-' + h(12));
 }
 
 // A primitive value a property, an iterator or a condition fails on: not a
@@ -397,7 +461,23 @@ function isCollection(v) {
 }
 
 // The platform type of a value as ТипЗнч gives it, or null.
+const PREDEFINED_DIRS = new Set(['Catalogs', 'ChartsOfCharacteristicTypes', 'ChartsOfAccounts', 'ChartsOfCalculationTypes']);
+// ОбработкаОшибок.КраткоеПредставлениеОшибки(…): the texts the functions of the global context give.
+function errorManagerCall(node, frame) {
+  const c = node.callee;
+  if (!c || c.t !== 'member' || !c.obj || c.obj.t !== 'id' || !/^(обработкаошибок|errorprocessing)$/.test(c.obj.lname) || !/^(краткоепредставлениеошибки|brieferrordescription|подробноепредставлениеошибки|detailerrordescription)$/.test(c.lname) || (frame && frame.vars.has(c.obj.lname))) return null;
+  return { ...node, callee: { ...c, t: 'id', obj: undefined } };
+}
+const MD_OBJECT_LISTS = /^(реквизиты|attributes|табличныечасти|tabularsections|формы|forms|макеты|templates|команды|commands|измерения|dimensions|ресурсы|resources|значенияперечисления|enumvalues)$/i;
+const MD_VALUE_LISTS = /^(движения|registerrecords|вводитсянаосновании|basedon|владельцы|owners)$/i;
+const MANAGER_LISTS = { Documents: 'Документы', Catalogs: 'Справочники', InformationRegisters: 'РегистрыСведений', AccumulationRegisters: 'РегистрыНакопления', AccountingRegisters: 'РегистрыБухгалтерии', CalculationRegisters: 'РегистрыРасчета',
+  Enums: 'Перечисления', DataProcessors: 'Обработки', Reports: 'Отчеты', ChartsOfCharacteristicTypes: 'ПланыВидовХарактеристик', ChartsOfAccounts: 'ПланыСчетов', ChartsOfCalculationTypes: 'ПланыВидовРасчета',
+  ExchangePlans: 'ПланыОбмена', BusinessProcesses: 'БизнесПроцессы', Tasks: 'Задачи', Constants: 'Константы', DocumentJournals: 'ЖурналыДокументов' };
 export function valueTypeName(x) {
+  if (x.k === 'array' && x.formSet) return 'ДанныеФормыСтруктураСКоллекцией';
+  if (x.k === 'struct' && x.owner && x.owner.formSet) return 'ДанныеФормыЭлементКоллекции';
+  if (x.k === 'array' && x.formData) return 'ДанныеФормыКоллекция';
+  if (x.k === 'struct' && x.owner && x.owner.formData) return 'ДанныеФормыЭлементКоллекции';
   if (x.k === 'array' && x.valueTable) return 'ТаблицаЗначений';
   if (x.k === 'array' && x.treeRows) return 'КоллекцияСтрокДереваЗначений';
   if (x.k === 'array' && x.queryParams) return 'ПараметрыЗапроса';
@@ -416,16 +496,21 @@ export function valueTypeName(x) {
   if (x.k === 'struct' && x.isMap) return x.fixed ? 'ФиксированноеСоответствие' : 'Соответствие';
   if (x.k === 'struct' && x.fixed && !x.dcsType) return 'ФиксированнаяСтруктура';
   if (x.k === 'struct' && x.dcsType) return x.dcsType;
-  const t = { str: 'Строка', num: 'Число', bool: 'Булево', undef: 'Неопределено', null: 'Null', date: 'Дата', array: 'Массив', struct: 'Структура', typedesc: 'ОписаниеТипов', type: 'Тип', form: 'ФормаКлиентскогоПриложения', promise: 'Обещание' }[x.k];
+  const t = { params: 'ДанныеФормыСтруктура', str: 'Строка', num: 'Число', bool: 'Булево', undef: 'Неопределено', null: 'Null', date: 'Дата', array: 'Массив', struct: 'Структура', typedesc: 'ОписаниеТипов', type: 'Тип', form: 'ФормаКлиентскогоПриложения', promise: 'Обещание' }[x.k];
   if (t) return t;
-  if (x.k === 'md') return 'ОбъектМетаданных';
+  if (x.k === 'md' && !x.path.length) return 'ОбъектМетаданныхКонфигурация';
+  if (x.k === 'md' && x.path.length === 1 && /^(ОсновныеРоли|DefaultRoles)$/i.test(x.path[0])) return 'КоллекцияЗначенийСвойстваОбъектаМетаданных';
+  if (x.k === 'md') return x.path.length === 1 || (x.path.length === 3 && MD_OBJECT_LISTS.test(x.path[2])) ? 'КоллекцияОбъектовМетаданных' : x.path.length === 3 && MD_VALUE_LISTS.test(x.path[2]) ? 'КоллекцияЗначенийСвойстваОбъектаМетаданных' : 'ОбъектМетаданных';
   if (x.k === 'module') return 'ОбщийМодуль';
   // Справочники.X and Справочники themselves.
   if (x.k === 'manager') {
     const ref = refTypeOf(x.coll + '.' + x.name + '.X');
-    const one = ref ? ref.split('.')[0].replace(/Ссылка$/, '') : { InformationRegisters: 'РегистрСведений', AccumulationRegisters: 'РегистрНакопления', AccountingRegisters: 'РегистрБухгалтерии', CalculationRegisters: 'РегистрРасчета', DataProcessors: 'Обработка', Reports: 'Отчет' }[COLLECTIONS[String(x.coll).toLowerCase()]];
+    const one = ref ? ref.split('.')[0].replace(/Ссылка$/, '') : { InformationRegisters: 'РегистрСведений', AccumulationRegisters: 'РегистрНакопления', AccountingRegisters: 'РегистрБухгалтерии', CalculationRegisters: 'РегистрРасчета', DataProcessors: 'Обработка', Reports: 'Отчет', Constants: 'Константа', DocumentJournals: 'ЖурналДокументов', SettingsStorages: 'ХранилищеНастроек' }[COLLECTIONS[String(x.coll).toLowerCase()]];
     return one ? one + 'Менеджер.' + x.name : null;
   }
+  if (x.k === 'mdcoll') { const dir = COLLECTIONS[String(x.name).toLowerCase()]; return dir && MANAGER_LISTS[dir] ? MANAGER_LISTS[dir] + 'Менеджер' : null; }
+  if (x.k === 'rec' && x.type === 'КоллекцияКолонок' && x.vt) return x.shown || null;
+  if (x.k === 'rec' && QUERY_TYPES.test(x.type)) return x.type;
   // An object of a platform type the analysis made (Новый, ДвоичныеДанные, a buffer).
   if (x.k === 'rec' && x.exactType) return x.type;
   return null;
@@ -447,17 +532,33 @@ function numberOf(x) {
   if (x.k === 'bool') return num(x.v ? 1 : 0);
   if (x.k === 'str') {
     if (x.v !== '' && !x.v.trim()) return num(0);
-    const m = /^\s*([-+]?)(\d*)(?:[.,](\d*))?\s*$/.exec(x.v);
-    return m && (m[2] || m[3]) ? num(Number((m[1] === '-' ? '-' : '') + (m[2] || '0') + '.' + (m[3] || '0'))) : false;
+    const m = /^\s*([-+]?)(\d*)(?:[.,](\d*))?\s*$/.exec(x.v.replace(/\u00a0/g, ''));
+    return m && (m[2] || m[3]) ? decParse(m[1] + (m[2] || '0') + '.' + (m[3] || '0')) : /^\s*[-+]\s*$/.test(x.v) ? num(0) : false;
   }
   return false;
 }
 
 // Arguments of string functions (bsl-builtins.mjs) a number or a date comes to as its text.
 const STRING_ARGS = { трег: [0], title: [0], кодсимвола: [0], charcode: [0], стрчислострок: [0], strlinecount: [0], стрполучитьстроку: [0], strgetline: [0],
-  стрчисловхождений: [0, 1], stroccurrencecount: [0, 1], стрсравнить: [0, 1], strcompare: [0, 1], найти: [0, 1], find: [0, 1] };
+  стрчисловхождений: [0, 1], stroccurrencecount: [0, 1], стрсравнить: [0, 1], strcompare: [0, 1], найти: [0, 1], find: [0, 1],
+  представлениекодалокализации: [0], localecodepresentation: [0], представлениечасовогопояса: [0], timezonepresentation: [0], получитьсклонениястроки: [0], getstringdeclensions: [0],
+  вычислитьсохраняемоезначениепароляпользователя: [0], evaluatestoreduserpasswordvalue: [0], проверитьсоответствиепароляпользователясохраняемомузначению: [0], checkuserpasswordmatchesstoredvalue: [0] };
 
 // Functions of numbers and of dates whose argument may come as a string.
+// The rights ПравоДоступа is asked for; those a catalog has not.
+const NO_CATALOG_RIGHTS = new Set(('проведение posting отменапроведения undoposting интерактивноепроведение interactiveposting интерактивноепроведениенеоперативное interactivepostingregular '
+  + 'интерактивнаяотменапроведения interactiveundoposting интерактивноеизменениепроведенных interactivechangeofposted использование use получение get установка set управлениеитогами totalscontrol '
+  + 'администрирование administration монопольныйрежим exclusivemode').split(' '));
+const ACCESS_RIGHTS = new Set([...NO_CATALOG_RIGHTS, ...('чтение read добавление insert изменение update удаление delete просмотр view интерактивноедобавление interactiveinsert редактирование edit '
+  + 'интерактивноеудаление interactivedelete интерактивнаяпометкаудаления interactivesetdeletionmark интерактивноеснятиепометкиудаления interactivecleardeletionmark '
+  + 'интерактивноеудалениепомеченных interactivedeletemarked вводпостроке inputbystring интерактивныйстарт interactivestart старт start интерактивнаяактивация interactiveactivate '
+  + 'интерактивноевыполнение interactiveexecute администрированиеданных dataadministration обновлениеконфигурациибазыданных updatedatabaseconfiguration активныепользователи activeusers '
+  + 'журналрегистрации eventlog тонкийклиент thinclient вебклиент webclient мобильныйклиент mobileclient толстыйклиент thickclient внешнеесоединение externalconnection automation '
+  + 'сохранениеданныхпользователя saveuserdata режимвсефункции allfunctionsmode администрированиерасширенийконфигурации configurationextensionsadministration '
+  + 'интерактивноеоткрытиевнешнихобработок interactiveopenextdataprocessors интерактивноеоткрытиевнешнихотчетов interactiveopenextreports вывод output '
+  + 'режимосновноеокно mainwindowmodenormal режимдлявнешнихокон mainwindowmodeworkplace').split(' ')]);
+const NUMBER_AT = { лев: [1], left: [1], прав: [1], right: [1], сред: [1, 2], mid: [1, 2], символ: [0], char: [0], кодсимвола: [1], charcode: [1], стрполучитьстроку: [1], strgetline: [1], pow: [0, 1],
+  sqrt: [0], exp: [0], log: [0], log10: [0], sin: [0], cos: [0], tan: [0], asin: [0], acos: [0], atan: [0] };
 const NUMBER_ARGS = new Set(['окр', 'round', 'цел', 'int', 'pow', 'sqrt', 'exp', 'log', 'log10', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan']);
 const DATE_ARG = new Set(['год', 'year', 'месяц', 'month', 'день', 'day', 'час', 'hour', 'минута', 'minute', 'секунда', 'second', 'деньгода', 'dayofyear',
   'неделягода', 'weekofyear', 'деньнедели', 'weekday', 'началодня', 'begofday', 'конецдня', 'endofday', 'началомесяца', 'begofmonth', 'конецмесяца', 'endofmonth',
@@ -482,6 +583,13 @@ function isIdentifier(name) {
 // them as it is, else the first type's value of it or its empty value; no
 // types — the value as it is. null for other types (references).
 const SIMPLE_TYPES = { число: 1, number: 1, строка: 1, string: 1, дата: 1, date: 1, булево: 1, boolean: 1 };
+// A date of its text: ГГГГММДД, with ЧЧММ or ЧЧММСС, or «Д.М.ГГГГ Ч:ММ:СС»; null — another text or no such day.
+function dateOfText(text) {
+  const t = text.trim(), whole = /^\d{8}(?:\d{4}(?:\d{2})?)?$/.test(t) ? t.padEnd(14, '0') : null;
+  const m = whole ? null : /^(\d{1,2})\.(\d{1,2})\.(\d{1,4}) (\d{1,2}):(\d{2}):(\d{2})$/.exec(t), two = (x) => x.padStart(2, '0');
+  const d = whole || (m && m[3].padStart(4, '0') + two(m[2]) + two(m[1]) + two(m[4]) + m[5] + m[6]);
+  return d && Number(d.slice(0, 4)) > 0 && secondsDate(dateSeconds(d)) === d ? date(d) : null;
+}
 function adjustValue(td, value) {
   const names = td.types.map((t) => String(t).toLowerCase());
   if (!names.length) return value;
@@ -502,6 +610,7 @@ function adjustValue(td, value) {
   }
   if (several && names.includes('null')) {
     const rest = td.types.filter((t) => !/^null$/i.test(t));
+    if (value.k === 'str' && ((/^(дата|date)$/i.test(rest[0]) && dateOfText(value.v)) || (/^(булево|boolean)$/i.test(rest[0]) && strBool(value.v) !== null))) return adjustValue({ ...td, types: rest }, value);
     if (rest.length > 1 || holds) return adjustValue({ ...td, types: rest }, value);
     if (/^(строка|string)$/i.test(rest[0]) || (/^(число|number)$/i.test(rest[0]) && (value.k === 'bool' || (value.k === 'str' && /^\s*[-+]?(\d+[.,]?\d*|[.,]\d+)\s*$/.test(value.v)))) || (/^(булево|boolean)$/i.test(rest[0]) && value.k === 'num')) return adjustValue({ ...td, types: rest }, value);
     return UNDEF;
@@ -510,6 +619,8 @@ function adjustValue(td, value) {
   if (kinds.some((k) => !k)) return null;
   if (kinds.length > 1 && !kinds.includes(value.k)) {
     if (value.k === 'undef' || value.k === 'null') return UNDEF;
+    const read = value.k === 'str' ? (kinds.includes('date') && dateOfText(value.v)) || (kinds.includes('bool') && strBool(value.v) !== null && bool(strBool(value.v))) : null;
+    if (read) return adjustValue({ ...td, types: [read.k === 'date' ? 'Дата' : 'Булево'] }, read);
     if (kinds.includes('str')) return adjustValue({ ...td, types: ['Строка'] }, value);
     if (kinds.includes('num') && (value.k === 'bool' || (value.k === 'str' && /^\s*[-+]?(\d+[.,]?\d*|[.,]\d+)\s*$/.test(value.v)))) return adjustValue({ ...td, types: ['Число'] }, value);
     if (kinds.includes('bool') && value.k === 'num') return bool(value.v !== 0);
@@ -519,8 +630,8 @@ function adjustValue(td, value) {
     switch (kinds[0]) {
       case 'num': return (isPrimitive(value) && numberOf(value)) || num(0);
       case 'str': return str(isPrimitive(value) || value.k === 'date' ? plain(value) : '');
-      case 'date': return date(EMPTY_DATE);
-      case 'bool': return value.k === 'num' ? bool(value.v !== 0) : FALSE;
+      case 'date': return (value.k === 'str' && dateOfText(value.v)) || date(EMPTY_DATE);
+      case 'bool': return value.k === 'num' ? bool(value.v !== 0) : value.k === 'str' ? bool(strBool(value.v) === true) : FALSE;
       default: return null;
     }
   })();
@@ -546,11 +657,14 @@ function isWritable(v) {
   return true;
 }
 
-const TYPE_TITLES = { 'РасчетСистемЛинейныхУравнений': 'РасчетСистемЛинейныхУравнений', 'ГенераторСлучайныхЧисел': 'ГенераторСлучайныхЧисел',
+const TYPE_TITLES = { 'ОписаниеПомещенногоФайла': 'Описание помещенного во временное хранилище файла', 'ОбщийМодуль': 'Общий Модуль', 'РасчетСистемЛинейныхУравнений': 'РасчетСистемЛинейныхУравнений', 'ГенераторСлучайныхЧисел': 'ГенераторСлучайныхЧисел',
   'ЧтениеZipФайла': 'Чтение ZIP файла', 'ЗаписьZipФайла': 'Запись ZIP файла', 'ПараметрыЧтенияФайлаАрхива': 'Параметры извлечения файлов из архива',
-  'ДокументDOM': 'Документ  DOM', 'ЭлементОтбораКомпоновкиДанных': 'Элемент отбора сравнение компоновки данных', 'ДанныеРасшифровкиКомпоновкиДанных': 'Информация расшифровки компноновки данных', 'НаборДанныхОбъектСхемыКомпоновкиДанных': 'Набор данных схемы компоновки данных - объект', 'ПотокВПамяти': 'Файловый поток' };
+  'ДокументDOM': 'Документ  DOM', 'КомментарийDOM': 'Комментарий  DOM', 'СекцияCDATADOM': 'Секция CDATA DOM', 'РазыменовательПространствИменDOM': 'Разыменователь пространств имен DOM XPath', 'ХешированиеДанных': 'ХешированиеДанных', 'ИндексыКоллекции': 'Коллекция индексов таблицы значений', 'ИндексКоллекции': 'Индекс таблицы значений', 'ЭлементОтбораКомпоновкиДанных': 'Элемент отбора сравнение компоновки данных', 'ДанныеРасшифровкиКомпоновкиДанных': 'Информация расшифровки компноновки данных', 'ОформлениеКомпоновкиДанных': 'Оформление', 'ГруппаЭлементовОтбораКомпоновкиДанных': 'Элемент отбора группа компоновки данных', 'НаборДанныхОбъектСхемыКомпоновкиДанных': 'Набор данных схемы компоновки данных - объект', 'ПотокВПамяти': 'Файловый поток' };
 function typePresentation(name) {
   if (Object.hasOwn(TYPE_TITLES, name)) return TYPE_TITLES[name];
+  if (Object.hasOwn(TYPE_SHOWN, name) && TYPE_SHOWN[name][0]) return TYPE_SHOWN[name][0];
+  // The types of the data of a form are shown by their names.
+  if (/^ДанныеФормы\p{Lu}/u.test(name)) return String(name);
   const words = String(name).replace(/([а-яёa-z\d])([А-ЯЁA-Z])/g, '$1 $2').replace(/([А-ЯЁ])([А-ЯЁ][а-яё])/g, '$1 $2').split(' ');
   return words.map((w, i) => (i && !/^[A-Z]+$/.test(w) ? w.toLowerCase() : w)).join(' ');
 }
@@ -558,11 +672,17 @@ function typePresentation(name) {
 // Строка(Тип) as 1C gives it: the types of the configuration's objects by their
 // metadata (the configuration of the analyzer made last), Неопределено is «Не определено».
 let typeSource = null;
+// The names of a list in lower case, kept by the list.
+const LOWER_NAMES = new WeakMap();
+// The text of an expression and its keys among the answers, its own and that of a method the probe is not in: node -> { text, own, callee }.
+const ANSWER_KEYS = new WeakMap();
+function namesInLower(names) { let s = LOWER_NAMES.get(names); if (!s) LOWER_NAMES.set(names, s = new Set(names.map((n) => n.toLowerCase()))); return s; }
 function typeTitle(name) {
   if (/^(неопределено|undefined)$/i.test(name)) return 'Не определено';
+  if (Object.hasOwn(MD_SETTING_TITLES, name)) return MD_SETTING_TITLES[name];
   // A system enumeration is shown by its name (when the list of them is loaded).
   if (globalThis.BslSystemEnums && globalThis.BslSystemEnums.has(String(name))) return String(name);
-  return (typeSource && objectTypeTitle(typeSource, name, typePresentation)) || typePresentation(name);
+  return (typeSource && objectTypeTitle(typeSource, name, typePresentation)) || typePresentation(name).replace(/ ганта$/, ' Ганта');
 }
 
 function isUnknownValue(v) {
@@ -690,6 +810,7 @@ export class FormAnalyzer {
     this.lastErrorUnknown = undefined; this.methodTexts = undefined; this.moduleLines = undefined; this.itemNames = undefined; this.choiceLines = undefined;
     // check_code run: the branches each Если/ИначеЕсли took (code-run.mjs coverage); null when not asked.
     this.coverage = options.coverage ? new Map() : null;
+    this.userMessages = null; this.formMoves = null; this.listParams = null;
     this.phase = undefined; this.idleQueue = undefined; this.refused = undefined; this.newObjectCache = undefined;
     this.newObjectSensitive = undefined; this.openingOpaque = undefined; this.trace = undefined;
     this.eventWrites = undefined; this.opaque = undefined; this.formEventDepth = undefined;
@@ -705,6 +826,7 @@ export class FormAnalyzer {
     this.formName = formName;
     typeSource = index && index.source;
     this.options = { maxSteps: 8_000_000, callSteps: 1_500_000, nestedCallSteps: 50_000, maxDepth: 40, pureSteps: 5_000, pureDepth: 3, maxRecursion: 6, assumeFullRights: true, maxKept: 8_000_000, ...options };
+    this.needs = this.options.needs || null; // what the run lacks, collected for a base (mock-needs.mjs)
     const xml = index.formXml(formName);
     this.baseModel = parseFormXml(xml.base);
     this.extModels = xml.exts.map((e) => ({ name: e.name, model: parseFormXml(e.text) }));
@@ -836,7 +958,7 @@ export class FormAnalyzer {
     const src = this.srcHere(node);
     // A run shows every message, the same words again too; an analysis names each once.
     const key = kind + '|' + text + (kind === 'message' && this.strict && !this.cond.length && this.actions.size < 10000 ? '|' + this.actions.size : '');
-    if (!this.actions.has(key)) this.actions.set(key, { kind, text, src, cond: this.cond.length > 0 });
+    if (!this.actions.has(key)) this.actions.set(key, { kind, text, src, cond: this.cond.length > 0 || !!this.reusedUnder });
   }
 
   note(kind, text) {
@@ -891,6 +1013,18 @@ export class FormAnalyzer {
     return (this.hostEnv ||= hostEnv(this, {
       UNDEF, str, num, bool,
       text: (v) => this.stringOf(v),
+      // Whether the configuration has an object by its full name; undefined — not known.
+      hasObject: (name) => { const m = this.strict && this.index.source && (this.hasConfiguration ??= !!this.index.source.read('', 'Configuration.xml')) ? mdFindFull(this.index.source, name) : undefined; return m === undefined ? undefined : !!m; },
+      // The inner string of a value that has the identifiers of the base in it (types, references): over its data a text of
+      // its own, the same for the same value, which ЗначениеИзСтрокиВнутр gives the value back from.
+      innerStandIn: (v) => {
+        const t = v && dbOn(this) ? stableText(this, v) : null;
+        if (t == null) return null;
+        const s = '{"#",' + t + '}';
+        (this.innerStrings ||= new Map()).set(s, this.copyValue(v));
+        return str(s);
+      },
+      innerOfStandIn: (s) => { const v = this.innerStrings && this.innerStrings.get(s); return v ? this.copyValue(v) : null; },
       format: (v, fmt) => { const r = formatValue(v, str(fmt)); return r && r.k === 'str' ? r.v : null; },
       numText: (v) => (v.d !== undefined ? decText(v.d, v.s, '.', '') : formatValue(v, str('ЧРД=.; ЧГ=0; ЧН=0')).v),
       uuidOf: (t) => { const r = this.newRec('УникальныйИдентификатор', 'Новый УникальныйИдентификатор'); r.exactType = true; r.uuid = String(t).toLowerCase(); return r; },
@@ -903,7 +1037,7 @@ export class FormAnalyzer {
       },
       look: (type, args) => lookRec(this.newRec(type, type + '(' + args.map(show).join(', ') + ')'), args),
       sdbl: () => sdblCore(),
-      number: (t) => num(Number(t)),
+      number: (t) => numberIn(String(t)),
       compare: compareValues,
       // The records of a data composition ({ cells: Map(field -> value), children }) put into a value table or
       // tree; columns: [{ l, name, title }]. loseTable — what is in it is not known from here on.
@@ -951,16 +1085,25 @@ export class FormAnalyzer {
         if (!entry || ![entry.base, entry.ext, entry.change].some((m) => m && m.exported)) return null;
         return this.force(this.invokeEntry(module, entry, args.map((value) => ({ value, ref: null })), false, null));
       },
+      // A function of a manager, «Константы.Валюта.Получить», with the values of its arguments.
+      callManager: (name, args) => {
+        const expr = parseModule('Функция __Вызов()\nВозврат ' + name + '(' + args.map(() => '0').join(', ') + ');\nКонецФункции').methods.get('__вызов').body[0].value;
+        expr.args.forEach((x, i) => { x.given = { value: args[i] }; });
+        const probe = this.probe;
+        this.probe = null;
+        try { return this.force(this.eval(expr)); } finally { this.probe = probe; }
+      },
       today: () => this.force(this.mocks.now && !this.mocks.data.has('текущаядата') ? { k: 'date', v: this.mocks.now.local } : this.dataValue('ТекущаяДата')),
       periodText: (rec) => periodText(this.hostSide(), rec),
       newPeriod: (args) => newPeriod(this.hostSide(), args),
+      newStart: (args) => newStart(this.hostSide(), args),
       valueList: (items) => ({ k: 'array', valueList: true, conds: items.map(() => null), items: items.map(([value, text, mark]) => this.born({ k: 'struct', listItem: true, map: new Map([['значение', { name: 'Значение', value }], ['представление', { name: 'Представление', value: str(text) }], ['пометка', { name: 'Пометка', value: bool(mark) }]]) })) }),
       newUuid: () => newUuid(),
       // A whole value put to a ЗаписьJSON with the default settings; null — its text is not known.
       jsonWrite: (w, text) => { w.jsonOut = text != null && w.jsonOut === '' && w.jsonFmt === JSON_DEFAULT ? text : null; },
-      jsonWhole: (r) => (r && r.k === 'rec' && /^(чтениеjson|jsonreader)$/i.test(r.type || '') && r.jsonTokens === undefined ? r.jsonText ?? null : null),
+      jsonWhole: (r) => (r && r.k === 'rec' && /^(чтениеjson|jsonreader)$/i.test(r.type || '') && r.jsonTokens === undefined && !r.jsonWhole ? r.jsonText ?? null : null),
       errorInfo: ({ error, info, full }) => {
-        const r = this.newRec('ИнформацияОбОшибке');
+        const r = Object.assign(this.newRec('ИнформацияОбОшибке'), { exactType: true });
         r.errorTexts = { brief: str(error), detail: str(full) };
         for (const n of ['описание', 'description']) r.props.set(n, str(error));
         for (const n of ['причина', 'cause']) r.props.set(n, UNDEF);
@@ -978,12 +1121,85 @@ export class FormAnalyzer {
         const a = REGISTER_DIRS[kind.toLowerCase()] ? at(this.index.registerFields(dir, name)) : at((this.index.objectMeta(dir, name) || {}).attributes);
         return !!(a && a.quals && a.quals.date === 'Date' && a.types.length === 1);
       },
-      runQuery: (text, params) => {
+      // An attribute of a reference by the rows of its table; null — ask with a query.
+      refField: (v, name) => { if (name.includes('.') || !v || v.k !== 'mdenum') return null; const own = dbReference(this, v, name.toLowerCase()), got = own && this.force(own); return got && got.k !== 'unknown' && got.k !== 'lazy' ? got : null; },
+      // The place of a value in its enumeration; -1 — not known.
+      enumPlace: (text) => {
+        const [, name, value] = text.split('.'), key = String(name).toLowerCase(), known = (this.enumPlaces ||= new Map());
+        if (!known.has(key)) known.set(key, ['', ...this.index.source.extensions].flatMap((owner) => parseEnumValues(this.index.source.read(owner, 'Enums/' + name + '.xml') || '')).map((v) => String(v.name || v).toLowerCase()));
+        return known.get(key).indexOf(String(value).toLowerCase());
+      },
+      // What the metadata call a field of a table and the attributes after it: «Номенклатура.Использовать упаковки»; '' — not known.
+      columnTitle: (table, parts) => {
+        const [kind, name, part] = table.split('.'), dir = REGISTER_DIRS[kind.toLowerCase()] || FORM_KINDS[kind.toLowerCase()], low = (s) => String(s || '').toLowerCase();
+        if (!dir || !name || !this.index.objectMeta) return '';
+        const reg = REGISTER_DIRS[kind.toLowerCase()], meta = reg ? null : this.index.objectMeta(dir, name), list = reg ? this.index.registerFields(dir, name) : part ? ((meta && meta.tabular || []).find((t) => low(t.name) === low(part)) || {}).attributes : meta && meta.attributes;
+        const own = (list || []).find((a) => low(a.name) === low(parts[0])), said = own && (own.synonym || reg && ['Измерения', 'Ресурсы', 'Реквизиты'].map((part) => mdProperty(this.index.source, { k: 'md', path: [dir, name, part, own.name] }, 'синоним', false)).map((s) => s && s.k === 'str' && s.v).find(Boolean));
+        if (!said) return '';
+        const out = [said];
+        for (let i = 1, td = null; i < parts.length; i++) {
+          if (!td) { const cols = queryResultColumns('ВЫБРАТЬ Т.' + parts[0] + ' КАК А ИЗ ' + table + ' КАК Т', queryTypeMeta(this.index), new Map()); if (!cols || qrPartial(cols[0])) return ''; td = typeDescriptionOf(cols[0]); }
+          const next = td.types.filter((t) => /^\p{L}+Ссылка\.[^.]+$/u.test(t)).map((t) => this.attributeOfType(t.replace('Ссылка.', '.'), parts[i])).find(Boolean);
+          if (!next) return '';
+          out.push(next.title);
+          td = next.td;
+        }
+        return out.join('.');
+      },
+      // Whether the functional options turn off a field of a table, or the one thing its values are of; only what the options are known for.
+      fieldOff: (table, field) => {
+        const [kind, name, part] = table.split('.'), low = kind.toLowerCase(), dir = REGISTER_DIRS[low] || FORM_KINDS[low], own = REGISTER_DIRS[low] ? dir.replace(/s$/, '') : dir && MD_SINGULAR[dir];
+        if (!own || !name || !this.index.functionalOptionContent) return false;
+        const at = own + '.' + name, reg = REGISTER_DIRS[low], same = (a) => a.name.toLowerCase() === field.toLowerCase();
+        if (this.partOff([at, ...(reg ? ['dimension', 'resource', 'attribute'].map((k) => at + '.' + k + '.' + field) : part ? [at + '.tabularsection.' + part, at + '.tabularsection.' + part + '.attribute.' + field] : [at + '.attribute.' + field])])) return true;
+        const meta = reg ? null : this.index.objectMeta(dir, name), list = reg ? this.index.registerFields(dir, name) : part ? ((meta && meta.tabular || []).find((t) => t.name.toLowerCase() === part.toLowerCase()) || {}).attributes : meta && meta.attributes, a = (list || []).find(same);
+        return !!a && a.types.length > 0 && a.types.every((t) => { const m = /^cfg:(\w+)Ref\.(.+)$/.exec(t); return !!m && this.partOff([m[1] + '.' + m[2]]); });
+      },
+      // Whether every type of a column is a reference to what the options turn off.
+      typesOff: (td) => td.types.length > 0 && td.types.every((t) => { const m = /^(\p{L}+)Ссылка\.([^.]+)$/u.exec(t), dir = m && FORM_KINDS[m[1].toLowerCase()]; return !!dir && this.partOff([MD_SINGULAR[dir] + '.' + m[2]]); }),
+      // The types of the columns of a query by the metadata: Map(lower name -> type description), without the ones not known.
+      queryTypes: (text, params) => {
+        const cols = queryResultColumns(text, queryTypeMeta(this.index), dosParamTypes(params));
+        return cols && new Map(cols.filter((c) => !qrPartial(c)).map((c) => [c.name.toLowerCase(), typeDescriptionOf(c)]));
+      },
+      // An attribute of the references of a type: { name, title, td }; undefined — they have none, null — not known.
+      attrTypes: (td, name) => {
+        const refs = td.types.filter((t) => /^\p{L}+Ссылка\.[^.]+$/u.test(t)).map((t) => t.replace('Ссылка.', '.'));
+        let found = null, missed = false;
+        for (const t of refs) {
+          const own = this.attributeOfType(t, name);
+          if (own === null) return null;
+          if (!own) { missed = true; continue; }
+          found = found ? { ...found, td: { ...found.td, types: [...new Set([...found.td.types, ...own.td.types])] } } : own;
+        }
+        return found || (missed || td.types.length ? undefined : null);
+      },
+      // given: Map(lower name -> table) — tables the text reads beside those of the base (tempTable).
+      runQuery: (text, params, given = null) => {
         const q = this.newRec('Запрос', 'Новый Запрос');
         q.props.set('текст', text);
         q.params = queryParams([...(params ? params.map.values() : [])].map((f) => [f.name.toLowerCase(), this.force(f.value), f.name]));
+        if (given) q.mockTemp = given;
         return this.queryMethod(q, 'выполнить', []);
       },
+      tempTable: (names, rows, typeOf) => Object.assign(qTable(names, rows.map((r) => new Map([...r].map(([k, v]) => [k, toTable(v)])))), { columnTds: () => new Map(names.map((n) => [n.toLowerCase(), dosXmlTypes(typeOf(n))])) }),
+      newQuery: (text, params) => {
+        const q = this.newRec('Запрос', 'Новый Запрос');
+        q.exactType = true;
+        q.props.set('текст', text); q.props.set('text', text);
+        q.params = queryParams(params.map(([n, v]) => [n.toLowerCase(), v, n]));
+        q.paramNames = new Map(params.map(([n]) => [n.toLowerCase(), n]));
+        return q;
+      },
+      refuseQuery: (text, e) => { if (this.strict) this.refuseQuery(text, e, this.hostEnv.hostNode); },
+      checkQuery: (text) => { if (this.strict) this.checkQueryTables(text, this.hostEnv.hostNode); },
+      // ПривестиЗначение of a type description, and the empty value of one; null — not known.
+      adjust: (td, v) => adjustValue(td, v) || (td.types.length === 1 && v.k === 'undef' ? this.typedDefault(td.types[0]) : null),
+      emptyOf: (td) => (td.types.length === 1 ? adjustValue(td, UNDEF) || this.typedDefault(td.types[0]) || null : UNDEF),
+      columnTypes: (rec) => knownColumnTypes(rec.resultColumns.map((c) => c.toLowerCase()), rec.result, rec.columnTds || null),
+      // A parameter the method gives back (ПолучитьHTML).
+      assign: (i, v) => { const n = this.hostEnv.hostNode, to = n && n.args && n.args[i]; if (to) this.assign(to, v || unknown(this.text(to)), n); },
+      orderKey: (v) => qValueKey(toTable(v)),
     }));
   }
 
@@ -1064,22 +1280,138 @@ export class FormAnalyzer {
     if (!v) return null;
     if (v.k === 'enum' && v.field != null) return v.field;
     if (v.k === 'enum' && v.title != null) return v.title;
+    if (v.k === 'enum' && !v.mock && /^БиблиотекаКартинок\./i.test(v.text || '')) return 'Картинка';
+    // A colour or a font of the configuration's style.
+    const styled = this.strict && v.k === 'enum' && !v.mock ? /^(?:ЦветаСтиля|ШрифтыСтиля)\.([\p{L}\d_]+)$/iu.exec(v.text || '') : null;
+    if (styled && this.index && this.index.source) {
+      const xml = this.index.source.read('', 'StyleItems/' + styled[1] + '.xml');
+      if (xml) return 'стиль: ' + (ownText(xml, 'Synonym') || styled[1]);
+    }
+    if (v.k === 'rec' && /^РасписаниеРегламентногоЗадания$/i.test(v.type) && this.strict) return scheduleText(v);
+    if (v.k === 'rec' && v.type === 'ФорматированнаяСтрока' && v.formatted != null && this.strict) return v.formatted;
+    if (v.k === 'form' && dbOn(this)) return 'ФормаКлиентскогоПриложения';
     const shown = sysEnumText(v);
     if (shown != null) return shown;
     if (v.k === 'rec' && v.uuid) return v.uuid;
     if (v.k === 'mdenum' && !v.mock) { const t = this.enumShown(v); if (t != null) return t; }
+    // An expression of a query schema: its text.
+    if (v.k === 'rec' && v.qsText != null) return v.qsText;
+    // Отбор, Порядок, Выбор of the composition are written by what is in them.
+    if (v.k === 'rec' && v.dc && this.strict) { const t = dcTextOf(v.dc, (x) => this.stringOf(this.force(x))); if (t != null) return t; }
+    // «Начало этого месяца», or the date of an arbitrary one.
+    if (v.k === 'rec' && v.type === 'СтандартнаяДатаНачала' && this.strict) {
+      const at = v.state && v.state.get('kind'), day = v.state && v.state.get('day');
+      return at && at.k === 'str' ? (at.v ? typePresentation(at.v).replace('прошлого дня', 'вчерашнего дня').replace('следующего дня', 'завтрашнего дня') : day && day.k === 'date' ? plain(day) : null) : null;
+    }
+    // Отбор of a set: «Период = "02.01.2020", Валюта = "руб."» of the elements in use (checked in 1C 8.3.27).
+    if (v.k === 'rec' && v.shownBy) return v.shownBy(this);
     // An object whose presentation is known (a result of a regular expression search).
     if (v.k === 'rec' && v.shown != null) return String(v.shown);
-    // A document object: as its reference, by the number and the date it has now.
-    if (v.k === 'rec' && v.db && v.db.kind === 'Документ' && v.db.coll) {
-      const ref = { k: 'mdenum', text: v.db.coll + '.' + v.db.name + '.0' }, at = (l) => this.force(this.getMember(v, l, l, null));
-      if (this.ownPresentation(ref)) return null;
-      return this.documentShown(ref, new Map([['номер', at('номер')], ['дата', at('дата')]]));
+    // An element of a value list: its presentation, else the value as it is shown; a list — the texts of them.
+    if (this.strict && ((v.k === 'struct' && v.listItem) || (v.k === 'array' && v.valueList && !v.ofItem))) {
+      const one = (x) => { const f = (k) => (x && x.map && x.map.get(k) ? this.force(x.map.get(k).value) : UNDEF), p = f('представление'); return p.k === 'str' && p.v ? p.v : this.stringOf(f('значение')); };
+      const all = v.k === 'array' ? v.items.map(one) : [one(v)];
+      if (all.every((t) => t != null)) return all.join('; ');
     }
-    if (v.k === 'typedesc' && v.types.length && v.types.every((t) => !/⟨/.test(t))) return v.types.map(typeTitle).join(', ');
+    if (v.k === 'rec' && v.db && v.db.record) return v.type;
+    // An object: as its reference, by the values it has now.
+    if (v.k === 'rec' && v.db && v.db.coll && !v.db.record && !v.db.tool && dbOn(this) && !/^Регистр/.test(v.db.kind || '')) {
+      return dbShown(this, v.db.ref || { k: 'mdenum', text: v.db.coll + '.' + v.db.name + '.0' }, { get: (l) => this.force(this.getMember(v, l, l, null)) }, true);
+    }
+    // A metadata object is written by its synonym, without one by its name.
+    if (v.k === 'md' && v.path.length > 1 && v.path.length % 2 === 0) { const s = mdProperty(this.index.source, v, 'синоним', false), n = s && s.k === 'str' && s.v ? s : mdProperty(this.index.source, v, 'имя', false); if (n && n.k === 'str') return n.v; }
+    if (v.k === 'typedesc' && v.types.length && v.types.every((t) => !/⟨/.test(t))) {
+      // A description of thousands of types is written again and again: its text is kept by the list of the types.
+      if (v.types.length < 20) return this.typesOf(v).map(typeTitle).join(', ');
+      const held = (this.typeTexts ||= new WeakMap()), known = held.get(v.types);
+      if (known && known.size === v.types.length) return known.text;
+      const text = this.typesOf(v).map(typeTitle).join(', ');
+      held.set(v.types, { size: v.types.length, text });
+      return text;
+    }
+    if (v.k === 'promise') return 'Обещание';
+    if (v.k === 'rec' && v.ownText) return v.ownText;
     // A collection, its row and a manager are written as the names of their types.
-    if ((v.k === 'array' && !v.valueList) || (v.k === 'struct' && !v.listItem) || v.k === 'manager') { const t = valueTypeName(v); if (t) return t; }
+    if ((v.k === 'array' && !v.valueList) || (v.k === 'struct' && !v.listItem) || v.k === 'manager' || v.k === 'mdcoll' || v.k === 'module' || (v.k === 'md' && /^(Коллекция|ОбъектМетаданныхКонфигурация)/.test(valueTypeName(v)))) { const t = valueTypeName(v); if (t) return t; }
     return KNOWN.has(v.k) || ['type', 'array', 'struct'].includes(v.k) || (v.k === 'typedesc' && v.types.every((t) => !/^⟨/.test(t))) ? plain(v) : null;
+  }
+
+  // A message shown to the user, for ПолучитьСообщенияПользователю; one of a branch not decided leaves the list unknown.
+  keepMessage(obj, text) {
+    if (!this.strict) return;
+    const kept = (this.userMessages ||= { items: [] });
+    if (this.cond.length) { kept.open = true; return; }
+    const rec = this.newRec('СообщениеПользователю');
+    for (const k of ['поле', 'путькданным']) rec.props.set(k, str(''));
+    if (obj) for (const [k, x] of obj.props) rec.props.set(k, x);
+    else { const x = this.force(text), shown = x.k === 'str' ? x.v : this.stringOf(x); rec.props.set('текст', shown == null ? unknown('текст сообщения') : str(shown)); }
+    kept.items.push(rec);
+  }
+  // A value of Form.xml (choiceOfXml) as the code sees it.
+  // ПараметрыВыбора and СвязиПараметровВыбора of an item of a form or of an attribute of the metadata.
+  choiceParameters(shown, links) {
+    const items = choiceOfXml(shown, links ? 'ChoiceParameterLinks' : 'ChoiceParameters').map((x) => {
+      const r = this.newRec(links ? 'СвязьПараметраВыбора' : 'ПараметрВыбора'), put = (k, v) => r.props.set(k, v);
+      r.exactType = true; r.shown = r.type; put('имя', str(x.name));
+      if (links) { put('путькданным', str(x.path)); put('изменениезначения', { k: 'enum', text: 'РежимИзмененияСвязанногоЗначения.' + (x.change === 'DontChange' ? 'НеИзменять' : 'Очищать') }); } else put('значение', this.choiceItemValue(x.value));
+      return r;
+    });
+    return { k: 'array', items, conds: items.map(() => null), fixed: true };
+  }
+  choiceItemValue(x) {
+    if (x === null) return unknown('значение формы');
+    if (x === undefined) return UNDEF;
+    if (typeof x === 'boolean') return bool(x);
+    if (typeof x === 'number') return num(x);
+    if (typeof x === 'string') return str(x);
+    if (x.date) return { k: 'date', v: x.date };
+    if (x.ref) return { k: 'mdenum', text: x.ref };
+    return { k: 'array', items: x.items.map((y) => this.choiceItemValue(y)), conds: x.items.map(() => null), fixed: true };
+  }
+  // Индексы of a value table: only named and counted (a search gives the same without them).
+  tableIndexes(vt) {
+    const list = (vt.indexes ||= { k: 'array', items: [], conds: [] });
+    return { ...this.newRec('ИндексыКоллекции'), exactType: true, shown: 'ИндексыКоллекции', indexesOf: vt, items: list.items };
+  }
+  // A name of a type 1C has: of the platform, or a reference to an object of the configuration.
+  typeExists(name) {
+    if (/^⟨/.test(name)) return true;
+    if (!name.includes('.')) return platformType(name);
+    const m = /^([\p{L}]+?)Ссылка\.([\p{L}\d_]+)$/iu.exec(name), source = this.index && this.index.source;
+    if (!m || !source || source.read('', 'Configuration.xml') == null) return true;
+    return referenceExists(source, name) !== false;
+  }
+
+  // The types of a description in the order of 1C (bsl-type-order.mjs).
+  typesOf(td) {
+    if (!this.strict) return td.types;
+    if (!td.ordered) Object.defineProperty(td, 'ordered', { value: orderedTypes(this.index && this.index.source, td.types) });
+    return td.ordered;
+  }
+
+  // The time zone of an argument; without one the session's: mocks.timezone or this computer's.
+  zoneOf(x, node) {
+    x = this.force(x);
+    if (x.k === 'undef') return this.mocks.timezone || (this.mocks.now && this.mocks.now.zone) || ownZone();
+    if (this.strict && !x.mock && ['num', 'bool', 'date', 'array', 'struct', 'type', 'typedesc'].includes(x.k)) { const t = this.stringOf(x); if (typeof t === 'string') x = str(t); }
+    if (x.k !== 'str') return null;
+    if (zoneShift(x.v.trim(), 0) == null || !x.v.trim()) { if (this.strict) this.fail('Ошибочный идентификатор часового пояса' + (x.v ? " '" + x.v + "'" : ''), node); return null; }
+    return x.v.trim();
+  }
+
+  // A text of a query the parser refused raises with the words of 1C, when they are known.
+  refuseQuery(text, e, node) {
+    const said = !text.trim() ? '{(1, 1)}: Ожидается выражение "ВЫБРАТЬ"' : queryReservedName(text) || queryTextError(text, e);
+    if (said) this.fail(said, node);
+  }
+  // So does one of a table of the configuration that is not there.
+  checkQueryTables(text, node) {
+    const reserved = queryReservedName(text);
+    if (reserved) this.fail(reserved, node);
+    let ast = null;
+    try { ast = parsedQuery(text); } catch { return; }
+    const missing = queryTableMissing(text, ast, (name) => { const [coll, own] = name.split('.'), plural = QUERY_COLLECTIONS[coll.toLowerCase()]; return !own || !plural || (this.hasMetadata(plural, own) && this.hasSection(plural, own, name.split('.')[2])); });
+    if (missing) this.fail(missing, node);
   }
 
   // СхемаЗапроса (bsl-query-schema.mjs): its tree in a slot of the journal, its
@@ -1091,7 +1423,9 @@ export class FormAnalyzer {
       view: (type, kind, path, root) => {
         const rec = this.newRec(type);
         rec.exactType = true;
+        if (kind !== 'expr') rec.shown = type;
         rec.qs = { root, kind, path };
+        if (root.fresh) rec.fresh = root.fresh;
         if (kind === 'expr') { const t = qsExprText(env, rec); if (t != null) rec.qsText = t; }
         return rec;
       },
@@ -1099,6 +1433,7 @@ export class FormAnalyzer {
       fieldsOf: (name) => this.schemaFields(name),
       enumOf: (text) => ({ k: 'enum', text }),
       fail: (text) => this.fail(text, env.node),
+      refuse: this.strict ? (text, e) => (e || !text.trim() ? this.refuseQuery(text, e, env.node) : this.checkQueryTables(text, env.node)) : null,
       force: (v) => this.force(v),
     });
     env.node = node;
@@ -1142,7 +1477,9 @@ export class FormAnalyzer {
   newQuerySchema() {
     const rec = this.newRec('СхемаЗапроса');
     rec.exactType = true;
+    rec.shown = 'СхемаЗапроса';
     rec.qsBox = this.bornBox(new Map([['model', { k: 'qsmodel', m: qsNew() }]]));
+    rec.fresh = { on: true };
     rec.qs = { root: rec, kind: 'schema', path: {} };
     return rec;
   }
@@ -1169,6 +1506,7 @@ export class FormAnalyzer {
     return this.arrayBoxes.get(arr);
   }
   setIndex(arr, key, value, node) {
+    if (this.strict && (arr.valueList || arr.valueTable || arr.treeRows) && !arr.part && !arr.set && !arr.ofItem) this.fail('Индексированное значение доступно только для чтения', node);
     if (this.strict) this.getIndex(arr, key, node);
     if (key.k !== 'num' || Math.floor(key.v) < 0 || Math.floor(key.v) >= arr.items.length) return;
     this.jset(this.arraySlots(arr), Math.floor(key.v), value, 'value');
@@ -1345,6 +1683,8 @@ export class FormAnalyzer {
   }
   // The failure joins the last one kept.
   joinFailure(scope, failure) {
+    // Its work goes over every slot written since the Попытка: counted as steps, else a run within its steps takes minutes.
+    this.steps += Math.ceil(failure.cells / JOINED_CELLS_A_STEP);
     const last = scope.failures[scope.failures.length - 1];
     const journals = this.journals.slice(this.journals.indexOf(scope.journal));
     // A slot a failure did not write holds what it held when the Попытка began.
@@ -1677,7 +2017,8 @@ export class FormAnalyzer {
           if (filled === null) this.cond.push('ЗначениеЗаполнено(Объект.Ссылка)');
         }
         // ПриЧтенииНаСервере(ТекущийОбъект), ПриСозданииНаСервере(Отказ, СтандартнаяОбработка), ПриОткрытии(Отказ)
-        const args = eventName === 'OnReadAtServer' ? [{ value: { k: 'data', path: 'Объект' }, ref: null }]
+        const read = eventName === 'OnReadAtServer' && dbOn(this) ? this.dataValue('Объект.Ссылка') : null, object = read && read.k === 'mdenum' && !read.mock ? dbGetObject(this, read) : null;
+        const args = eventName === 'OnReadAtServer' ? [{ value: object && object.k === 'rec' ? object : { k: 'data', path: 'Объект' }, ref: null }]
           : eventName === 'OnOpen' ? [{ value: FALSE, ref: null }]
           : [{ value: FALSE, ref: null }, { value: TRUE, ref: null }];
         this.idleQueue = [];
@@ -1753,7 +2094,8 @@ export class FormAnalyzer {
   objectAttrName(l) {
     const meta = this.ownerMeta();
     if (!meta) return null;
-    const a = meta.attributes.find((x) => x.name.toLowerCase() === l) || meta.tabular.find((x) => x.name.toLowerCase() === l);
+    const find = (n) => meta.attributes.find((x) => x.name.toLowerCase() === n) || meta.tabular.find((x) => x.name.toLowerCase() === n);
+    const a = find(l) || (isEnglish(l) && find(russianAttribute(l).toLowerCase()));
     return a ? a.name : null;
   }
 
@@ -1784,6 +2126,12 @@ export class FormAnalyzer {
     if (v !== undefined) return v === true || v === 'true' || v === 'Истина';
     const c = this.mocks.conditions.get(mockKey('ПолучитьФункциональнуюОпцию("' + name + '")'));
     return typeof c === 'boolean' ? c : undefined;
+  }
+
+  /** Whether one of these parts of the metadata has options and all of them are off. */
+  partOff(paths) {
+    const content = this.index.functionalOptionContent ? this.index.functionalOptionContent() : new Map();
+    return paths.some((p) => { const names = content.get(p.toLowerCase()); return !!names && names.length > 0 && names.every((n) => this.optionValue(n) === false); });
   }
 
   // The platform hides what the functional options turn off: an item with
@@ -2131,11 +2479,68 @@ export class FormAnalyzer {
   // A dialog's continuation runs after the method ends (sync: ВыполнитьОбработкуОповещения
   // runs it at once): a value of the method (evaluateAt, deferContinuations) does not wait for it.
   continueWith(notify, results, what, sync = false) {
-    if (!notify || notify.k !== 'notify' || !notify.proc || notify.owner.k !== 'form') return UNDEF;
+    if (!notify || notify.k !== 'notify' || !notify.proc) return UNDEF;
+    const own = notify.owner.k === 'form';
+    if (!own && !(notify.owner.k === 'module' && this.onClient())) return UNDEF;
+    for (const x of results) this.askClient(x);
+    const run = () => { this.checkNotify(notify, results.length + 1); if (own) this.invokeFormMethod(notify.proc, this.notifyArgs(results, notify)); else this.invokeNotify(notify.owner, notify.proc, this.notifyArgs(results, notify)); };
+    // A run goes on with them when the method has ended, in their order.
+    if (!sync && this.later) { this.later.push(run); return UNDEF; }
     if (!sync && this.options.deferContinuations) { this.note('assumption', what + ': продолжение ' + notify.proc + ' выполняется после метода'); return UNDEF; }
     this.note('assumption', what + ': выполнено продолжение ' + notify.proc);
-    this.invokeFormMethod(notify.proc, [...results.map((value) => ({ value, ref: null })), { value: notify.extra, ref: null }]);
+    run();
     return UNDEF;
+  }
+  // How many values the procedure of a notification takes; 2 when it is not found.
+  notifyCount(notify) {
+    const module = notify.owner.k === 'form' ? this.formModule : notify.owner.k === 'module' ? this.index.commonModule(notify.owner.name) : null;
+    const entry = module && module.get(notify.proc.toLowerCase()), method = entry && (entry.base || entry.ext || entry.change);
+    return method ? method.params.length : 2;
+  }
+  // The procedure takes exactly the values of the event and the additional parameters (checked in a live client).
+  checkNotify(notify, given) {
+    if (!this.strict) return;
+    const module = notify.owner.k === 'form' ? this.formModule : this.index.commonModule(notify.owner.name);
+    const entry = module && module.get(notify.proc.toLowerCase()), method = entry && (entry.base || entry.ext || entry.change);
+    const node = { line: notify.line || 0 };
+    if (!module) return;
+    if (!method || !method.exported) this.fail('Не найден экспортируемый метод: ' + notify.proc, node);
+    if (method.params.length !== given) this.fail('В методе ' + notify.proc + ' количество параметров ' + method.params.length + '. Ожидаемое количество - ' + given + '.', node);
+  }
+  notifyArgs(results, notify) { return [...results.map((value) => ({ value, ref: null })), { value: notify.extra, ref: null }]; }
+
+  // A procedure of a common module a ОписаниеОповещения names.
+  invokeNotify(owner, proc, args) {
+    const module = this.index.commonModule(owner.name), entry = module && module.get(proc.toLowerCase());
+    if (!entry) { this.note('missing', 'обработчик ' + owner.name + '.' + proc); return UNDEF; }
+    return this.callExternal(module, proc.toLowerCase(), args.map(() => ({ t: 'undef', line: 0 })), args, { line: 0, args: [], callee: { t: 'id', name: proc, lname: proc.toLowerCase() } });
+  }
+
+  // The method Начать… failed: the error handler of the notification, else the error is the run's own.
+  continueFailed(notify, err) {
+    const run = () => {
+      if (!notify.onError) throw err;
+      const text = err.message.replace(/^\{[^}]*\}: /, ''), info = this.hostSide().errorInfo({ error: text, full: err.message, info: err.errorInfo });
+      let standard = { k: 'bool', v: true };
+      const args = [{ value: info, ref: null }, { value: standard, ref: (v) => { if (v !== undefined) standard = v; } }, { value: notify.extra, ref: null }];
+      if (notify.errorOwner.k === 'form') this.invokeFormMethod(notify.onError, args); else if (notify.errorOwner.k === 'module') this.invokeNotify(notify.errorOwner, notify.onError, args);
+      if (standard.k === 'bool' && standard.v) throw err;
+    };
+    if (this.later) this.later.push(run); else if (!this.options.deferContinuations) run();
+    return UNDEF;
+  }
+
+  // What was put off till the method ended: the continuations, and those they put off themselves.
+  runLater() {
+    while (this.later && this.later.length) this.later.shift()();
+  }
+
+  // The client's part of the platform runs in a run of the code and in its check.
+  onClient() { return !!(this.options.computing || this.options.checking); }
+  // A value the environment gives and nothing here knows is a question of the run.
+  askClient(v) {
+    if (this.probe && v && v.k === 'unknown' && v.text && !v.text.startsWith(DIALOG_QUESTION)) { this.probe.values.add(v.text); this.probe.kinds.set(v.text, 'any'); }
+    return v;
   }
 
   // Forms the form's module opens by a literal name (also in handlers that
@@ -2224,6 +2629,17 @@ export class FormAnalyzer {
   }
 
   invokeBody(module, method, args, formCtx, continueCall, callLine) {
+    // A call of a run of the code under a condition not known: everything in it is tried both ways, and a parser or a
+    // recursion over unknown data would take all the time of the run. What it gives is cut; the condition is a question.
+    if (this.options.full && this.cond.length && !this.unsure && this.stack.length) {
+      this.unsure = true;
+      try {
+        // The later ones get less: what such calls take together is limited too.
+        const from = this.steps, share = Math.max(UNSURE_STEPS / 12, Math.floor((4 * UNSURE_STEPS - (this.unsureSteps || 0)) / 4));
+        return this.bounded(share, () => this.invokeBody(module, method, args, formCtx, continueCall, callLine), module.name + '.' + method.name,
+          () => { this.unsureSteps = (this.unsureSteps || 0) + this.steps - from; this.sessionWritesUnknown(module, method); return this.notEntered(module, method, args); });
+      } finally { this.unsure = false; }
+    }
     // Parsing is lazy: reading the body first must not turn a parse failure into
     // a successfully executed empty method. This is not a catchable BSL error.
     const body = method.body;
@@ -2387,9 +2803,16 @@ export class FormAnalyzer {
 
   answered(node) {
     if (!this.mocks.values || !this.mocks.values.size) return null;
-    const text = this.text(node);
-    const key = mockKey(this.calleeLocal(node) ? this.calleeQuestion(text) : text);
-    return this.mocks.values.has(key) ? answerValue(this.mocks.values.get(key), text) : null;
+    const values = this.mocks.values;
+    let known = node.s == null ? undefined : ANSWER_KEYS.get(node);
+    if (!known) {
+      const text = this.text(node);
+      known = { text, own: mockKey(text), callee: this.frame && this.frame.method ? mockKey(this.calleeQuestion(text)) : '' };
+      if (node.s != null) ANSWER_KEYS.set(node, known);
+    }
+    if (!values.has(known.own) && !values.has(known.callee)) return null;
+    const key = this.calleeLocal(node) ? known.callee : known.own;
+    return values.has(key) ? answerValue(values.get(key), known.text) : null;
   }
 
   takeProbe(frame) {
@@ -2577,6 +3000,15 @@ export class FormAnalyzer {
     return unknown(this.text(node));
   }
 
+  // A call of a run cut before its end may have been about to write a session parameter: what it held before,
+  // an answer given or a value the run wrote, is not its value any more.
+  sessionWritesUnknown(module, method) {
+    for (const name of sessionWritesOf(module, method)) {
+      const path = 'ПараметрыСеанса.' + name;
+      this.jset(this.dataValues, mockKey(path), { path, value: unknown(path + ' (' + method.name + ')'), partial: true }, 'data');
+    }
+  }
+
   // A method not entered (too deep, a recursion): what it would have written is not known. The variables it
   // assigns through its parameters and the collections given to it, which it may have filled.
   notEntered(module, method, args) {
@@ -2693,13 +3125,24 @@ export class FormAnalyzer {
   // depend on how the caller got there — and later calls take a copy. The cache
   // is the shared one of the configuration and the data set, like a session's.
   // undefined: not such a call (an argument not constant, a procedure).
+  // What a function of a module with reuse does not take: the names of the fields that lead to it; null when it is taken.
+  notReusable(v) {
+    if (isPrimitive(v) || v.k === 'undef' || v.k === 'null' || v.k === 'mdenum') return null;
+    if (v.k === 'struct' && argType(v) === 'структура') {
+      for (const f of v.map.values()) { const no = this.notReusable(this.force(f.value)); if (no != null) return f.name + ' ' + no; }
+      return null;
+    }
+    return v.k === 'array' || v.k === 'struct' && argType(v) || v.k === 'type' || v.k === 'typedesc' || v.k === 'md' || v.k === 'manager' || v.k === 'rec' && v.exactType || v.k === 'enum' && !v.mock && v.field == null ? '' : null;
+  }
   reuseCall(module, entry, args) {
     const method = entry.change || entry.base || entry.ext;
     if (!method || !method.isFunc || method.isAsync || entry.before.length || entry.after.length) return undefined;
-    // The debugger and «Вычислить значение» stop inside the code they run.
-    if (this.probe) return undefined;
     const flags = this.index.commonModuleFlags ? this.index.commonModuleFlags(module.name) : null;
     if (!flags || !flags.reuse) return undefined;
+    if (this.strict) args.forEach((a, i) => { const v = a && a.value ? this.force(a.value) : null, no = v && this.notReusable(v); if (no != null) this.fail("Несоответствие типов (параметр номер '" + (i + 1) + "') (" + no + 'Неверный тип параметра. Допустимы только примитивные типы, ссылки, Структура)', this.stmtNode || null); });
+    // The debugger and «Вычислить значение» stop inside the code they run.
+    // A run of the code up to its end does not stop: it takes the value once, as the session does.
+    if (this.probe && !(this.options.full && !this.probe.stop && !this.coverage)) return undefined;
     const shown = [];
     for (const a of args) {
       const v = a && a.value ? this.force(a.value) : null;
@@ -2711,7 +3154,9 @@ export class FormAnalyzer {
     this.pureCache ||= this.options.pureCache || new Map();
     let slot = this.pureCache.get(key);
     if (!slot) {
-      const saved = { cond: this.cond.slice(), depth: this.pureDepth, effects: this.effects.length };
+      const saved = { cond: this.cond.slice(), depth: this.pureDepth, effects: this.effects.length, under: this.reusedUnder };
+      // What it does is done under the conditions of the call, though its value does not depend on them.
+      this.reusedUnder = this.reusedUnder || this.cond.length > 0;
       setLength(this.cond, 0);
       this.pureDepth = saved.depth || 0;
       try {
@@ -2725,6 +3170,7 @@ export class FormAnalyzer {
         setLength(this.cond, 0);
         this.cond.push(...saved.cond);
         this.pureDepth = saved.depth;
+        this.reusedUnder = saved.under;
         setLength(this.effects, saved.effects);
       }
       this.pureCache.set(key, slot.raised ? slot : { value: cloneValue(slot.value) });
@@ -2771,7 +3217,7 @@ export class FormAnalyzer {
   step() {
     if (++this.steps > this.options.maxSteps) throw new BudgetExceeded();
     if (this.kept > this.options.maxKept) throw new MemoryBudgetExceeded();
-    if ((this.steps & 4095) === 0 && this.options.deadline && Date.now() > this.options.deadline) throw new TimeExceeded();
+    if ((this.steps & 31) === 0 && this.options.deadline && Date.now() > this.options.deadline) throw new TimeExceeded();
   }
 
   execBlock(stmts) {
@@ -2818,6 +3264,10 @@ export class FormAnalyzer {
         try {
           value = this.eval(st.value);
           if (mine) this.askValue(st.value, value);
+        } catch (e) {
+          // The place assigned to is looked for before the value is counted: its error comes first.
+          if (this.strict && e instanceof BslException) this.checkTarget(st.target, st);
+          throw e;
         } finally { if (mine) p.assigning--; }
         this.assign(st.target, value, st);
         return NORMAL;
@@ -2851,7 +3301,7 @@ export class FormAnalyzer {
         const more = st.args.slice(1).map((a) => (a ? this.force(this.eval(a)) : null));
         const part = (x) => (!x || x.omitted || x.k === 'undef' ? str('') : x);
         const errorInfo = more.length ? { code: part(more[1]), extra: part(more[2]) } : NO_ERROR_INFO;
-        return { kind: 'return', value: UNDEF, raised: true, error: this.errorDescription(text, st.line), errorText: text, errorInfo };
+        return { kind: 'return', value: UNDEF, raised: true, error: this.errorDescription(text, st.line), errorText: text, errorInfo, ...(this.strict && v.k === 'unknown' ? { errorUnknown: true } : {}) };
       }
       case 'var': for (const n of st.names) this.frame.vars.set(n.toLowerCase(), UNDEF); return NORMAL;
       default: return NORMAL;
@@ -3084,17 +3534,20 @@ export class FormAnalyzer {
     // The rows as they are when the loop starts: a body adding to its own
     // collection does not run forever.
     // The columns of a value table: each with its Имя.
-    const columns = coll.k === 'rec' && coll.type === 'КоллекцияКолонок' && coll.vt ? columnItems(coll.vt) : null;
+    const columns = coll.k === 'rec' && coll.type === 'КоллекцияКолонок' && coll.vt ? (this.strict && !coll.vt.columns.has(ANY_COLUMN) ? [...coll.vt.columns.keys()].map((c) => this.columnRec(coll.vt, c)) : columnItems(coll.vt)) : null;
     const schemaItems = coll.k === 'rec' && coll.qs ? qsItems(this.qsEnv(st), coll) : null;
     // Метаданные.РегистрыСведений.X.Ресурсы: the members of the object.
-    const members = coll.k === 'md' ? mdChildren(this.index.source, coll) : coll.k === 'rec' && coll.host ? hostItems(this.hostSide(), coll) || null : null;
+    // Для Каждого Вид Из Перечисления.ВидыОпераций: its values in the order of the metadata.
+    const members = coll.k === 'manager' && /^(перечисления|enums)$/i.test(coll.coll) ? ((this.enumTable('перечисление.' + coll.name.toLowerCase()) || {}).rows || []).map((r) => r.get('ссылка')) : coll.k === 'md' ? mdChildren(this.index.source, coll) : coll.k === 'rec' && coll.host ? hostItems(this.hostSide(), coll) || null : coll.k === 'rec' && coll.indexesOf ? coll.items.slice() : null;
     // Для Каждого Элемент Из Элементы: the items the form has and the code added so far.
     const formItems = coll.k === 'items' ? [...this.model.items.values()].filter((n) => !n.missing && !ITEM_OWN_PARTS.test(n.tag || '')).map((n) => ({ k: 'item', node: n })) : null;
     // A row of a value table or tree gives its values.
     const cells = coll.k === 'struct' && coll.owner && (coll.owner.valueTable || coll.owner.treeRows) && coll.owner.columns && !coll.owner.columns.has(ANY_COLUMN)
       ? [...coll.owner.columns.keys()].map((c) => this.getMember(coll, c, c, st)) : null;
-    const items = schemaItems || columns || members || formItems || cells || (coll.k === 'array' && !coll.openList ? coll.items.slice() : coll.k === 'struct' ? [...coll.map.values()].map((f) => this.keyValue(f)) : null);
-    const itemConds = schemaItems || cells ? (schemaItems || cells).map(() => null) : columns ? columns.map(() => null) : members || formItems ? items.map(() => null) : coll.k === 'array' ? coll.conds.slice() : coll.k === 'struct' ? [...coll.map.values()].map((f) => f.cond || null) : null;
+    // УсловноеОформление.Элементы.Добавить().Отбор.Элементы: what the code put there, all of it without a condition.
+    const lookItems = coll.k === 'rec' && dbOn(this) && /^УсловноеОформление\.Элемент\..*Элементы$/.test(coll.type) && !coll.itemConds.some((c) => c && c.length) ? coll.items.slice() : null;
+    const items = schemaItems || columns || members || formItems || cells || lookItems || (coll.k === 'array' && !coll.openList ? coll.items.slice() : coll.k === 'struct' ? (this.strict ? mapFields(coll) : [...coll.map.values()]).map((f) => this.keyValue(f)) : null);
+    const itemConds = schemaItems || cells ? (schemaItems || cells).map(() => null) : columns ? columns.map(() => null) : members || formItems || lookItems ? items.map(() => null) : coll.k === 'array' ? coll.conds.slice() : coll.k === 'struct' ? [...coll.map.values()].map((f) => f.cond || null) : null;
     // A structure that may have keys the analysis does not know (filled by a
     // call it cut): one more round over such a key, so a copy made by the loop
     // (ОбщегоНазначения.ФиксированныеДанные) may have it too.
@@ -3168,6 +3621,7 @@ export class FormAnalyzer {
 
   keyValue(field) {
     const rec = this.newRec('КлючИЗначение');
+    rec.exactType = true; rec.shown = rec.type;
     rec.props.set('ключ', field.key || str(field.name));
     rec.props.set('значение', field.value);
     return rec;
@@ -3226,10 +3680,14 @@ export class FormAnalyzer {
         if (asked) return asked;
       }
       if (c === null || this.pastLoops(n) || this.decidedBy !== 'value') return this.abstractLoop(text(), st.body, null);
+      const assumed = this.byPath || 0;
       const { s, left } = this.round(() => this.execLoopBody(st.body));
       if (s.kind === 'break') return NORMAL;
       if (s.kind === 'return' || s.kind === 'goto') return s;
       if (left) return this.abstractLoop(text(), st.body, null);
+      // «Пока Истина» is left by a condition of its body. One taken from the path (the same text assumed before, maybe by
+      // the caller that is this very method) says the same on every round: the loop would never end.
+      if (n >= ENDLESS_ROUNDS && (this.byPath || 0) > assumed && literalTrue(st.cond)) return this.abstractLoop(text(), st.body, null);
     }
   }
 
@@ -3268,7 +3726,7 @@ export class FormAnalyzer {
       if (obj.k === 'items' && key.k === 'str') return; // Элементы["X"] = ... is not valid
       if (obj.k === 'struct' && (key.k === 'str' || obj.isMap)) {
         // A cell of a typed column: converted as by its name.
-        if (!obj.isMap && obj.owner && obj.owner.columnTypes) { this.setMember(obj, key.v, key.v.toLowerCase(), value, node); return; }
+        if (!obj.isMap && obj.owner && (obj.owner.columnTypes || (this.strict && obj.owner.treeRows))) { this.setMember(obj, key.v, key.v.toLowerCase(), value, node); return; }
         if (this.strict && !obj.isMap) this.getIndex(obj, key, node);
         this.setField(obj, this.keyOf(obj, key), { name: key.k === 'str' ? key.v : show(key), key, value }); return;
       }
@@ -3301,11 +3759,53 @@ export class FormAnalyzer {
 
   // A form attribute takes the value converted to its type (Булево to a number
   // attribute is 0 or 1); its field shows it.
+  // An attribute of a form being opened, as the platform makes it: empty of its type; null: a kind not kept here.
+  emptyAttribute(attr) {
+    const all = attr.types || (attr.type ? [attr.type] : []), types = /ValueListType$/.test(all[0] || '') ? all.slice(0, 1) : all;
+    // A type kept in a defined type, and those of the platform beside the plain ones.
+    if (this.strict && attr.typeXml && (!all.length || (types.length === 1 && /^(v8ui|v8):(Color|Font|Picture|StandardPeriod|StandardBeginningDate|UUID)$/.test(types[0])))) {
+      const td = all.length ? null : typeOfXml(this.index.source, attr.typeXml), one = all.length ? { Color: 'Цвет', Font: 'Шрифт', Picture: 'Картинка', StandardPeriod: 'СтандартныйПериод', StandardBeginningDate: 'СтандартнаяДатаНачала', UUID: 'УникальныйИдентификатор' }[types[0].split(':')[1]] : td && td.types.length === 1 ? td.types[0] : null;
+      if (one) return (td && adjustValue(td, UNDEF)) || this.typedDefault(one);
+    }
+    if (types.length !== 1) return UNDEF;
+    const type = types[0];
+    if (/ValueListType$/.test(type)) return this.makeValue({ t: 'new', ltype: 'списокзначений', type: 'СписокЗначений', args: [], line: 0 });
+    if (/ValueTable$|^ТаблицаЗначений$/.test(type)) {
+      const columns = [...(attr.columns || [])];
+      return { k: 'array', items: [], conds: [], tabular: true, valueTable: true, formData: true, columns: new Map(columns.map(([c, t]) => [c.toLowerCase(), t])), columnNames: new Map(columns.map(([c]) => [c.toLowerCase(), c])) };
+    }
+    if (/^cfg:\w+Ref\./.test(type)) return this.typedDefault(type);
+    if (/^xs:/.test(type)) return emptyOfType(type);
+    if (this.strict && /^v8:TypeDescription$/.test(type)) return { k: 'typedesc', types: [] };
+    if (/FormattedString$/.test(type)) return this.makeValue({ t: 'new', ltype: 'форматированнаястрока', type: 'ФорматированнаяСтрока', args: [], line: 0 });
+    if (/^cfg:DynamicList$/.test(type)) return { k: 'data', path: attr.name };
+    if (/ValueTree$|^ДеревоЗначений$/.test(type)) {
+      const tree = this.makeValue({ t: 'new', ltype: 'деревозначений', type: 'ДеревоЗначений', args: [], line: 0 });
+      if (tree && tree.holder) {
+        tree.holder.columnNames = new Map();
+        for (const [c, t] of attr.columns || []) {
+          const l = c.toLowerCase(), td = this.fieldTypes({ types: this.model.columnKinds.get((attr.name + '.' + c).toLowerCase()) || (t ? [t] : []) });
+          tree.holder.columns.set(l, t); tree.holder.columnNames.set(l, c);
+          if (td) (tree.holder.columnTypes ||= new Map()).set(l, td);
+        }
+      }
+      return tree;
+    }
+    // The types of an attribute the code added are named as the code names them.
+    if (attr.dynamic) { const simple = emptyOfType(type); return this.typedDefault(type) || (simple === EMPTY_REF ? null : simple); }
+    return null;
+  }
+
   setFormAttr(lname, value) {
     const a = this.model.attributes.get(lname);
     let v = value;
     const forced = this.force(value);
     if (a && /decimal/i.test(a.type || '') && forced && forced.k === 'bool') v = num(forced.v ? 1 : 0);
+    // An attribute holds a value of its type: a day loses the time, a number the digits over its own.
+    if (this.strict && a && !a.main && a.typeXml && forced && KNOWN.has(forced.k)) {
+      if (a.td === undefined) a.td = typeOfXml(this.index.source, a.typeXml);
+      if (a.td && a.td.types.length && a.td.types.every((t) => SIMPLE_TYPES[t.toLowerCase()] || /Ссылка\./.test(t))) v = this.converted(a.td, forced) || v;
+    }
     this.jset(this.formAttrValues, lname, v, 'prop');
     this.jset(this.dataValues, mockKey(a.name), { path: a.name, value: this.force(v) }, 'data');
   }
@@ -3335,8 +3835,9 @@ export class FormAnalyzer {
     const old = obj.map.get(l);
     if (!old && !column) return false;
     if (column && (!value || value.k === 'undef')) return false;
-    if (obj.owner && obj.owner.columnTypes && obj.owner.columnTypes.get(l)) return false;
-    obj.map.set(l, { name, value, cond: null });
+    if (obj.owner && this.cellType(obj, l)) return false;
+    const was = this.strict ? obj.map.get(l) : null;
+    obj.map.set(l, { name: was ? was.name : name, value, cond: null });
     return true;
   }
 
@@ -3355,6 +3856,8 @@ export class FormAnalyzer {
   }
   directMethod(obj, l, args, statement, node, src) {
     if (!this.directReady(obj)) return undefined;
+    const refusals = args.length ? argRefusals(argType(obj), l) : null;
+    if (refusals && refusedArg(refusals, args)) return undefined;
     if (obj.k === 'array') {
       // A value table's new row (srcEffect: the module and line of the call).
       if ((l === 'добавить' || l === 'add') && obj.valueTable && !obj.dcsItems && !obj.treeRows && !obj.ofItem && !obj.valueList && !args.length) return this.addTableRow(obj, node, src);
@@ -3433,20 +3936,18 @@ export class FormAnalyzer {
     const set = l === 'установитьстроку' || l === 'setstring', close = l === 'закрыть' || l === 'close';
     if (type === 'чтениеjson' || type === 'jsonreader') {
       if (!statement) return undefined;
-      if (set && args.length === 1 && args[0].k === 'str') { rec.jsonText = args[0].v; rec.jsonTokens = undefined; return UNDEF; }
-      if (close && !args.length) return UNDEF;
+      if (set && args.length === 1 && args[0].k === 'str') { jsonSource(rec, args[0].v); return UNDEF; }
+      if (close && !args.length) { jsonSource(rec, undefined); return UNDEF; }
       return undefined;
     }
     if (type === 'записьjson' || type === 'jsonwriter') {
       if (set && statement && args.length <= 1) {
         const p = args[0];
         if (p && p.k !== 'undef' && !(p.k === 'rec' && p.jsonFmt !== undefined)) return undefined;
-        rec.jsonFmt = !p || p.k === 'undef' ? JSON_DEFAULT : p.jsonFmt;
-        rec.jsonOut = rec.jsonFmt ? '' : null;
-        rec.jsonStack = [];
+        jsonOpen(rec, !p || p.k === 'undef' ? JSON_DEFAULT : p.jsonFmt);
         return UNDEF;
       }
-      if (close && !args.length && rec.jsonOut != null && !(rec.jsonStack || []).length) return str(rec.jsonOut);
+      if (close && !args.length && rec.jsonOut != null && !rec.toFile) return jsonWrite(rec, l, args);
     }
     return undefined;
   }
@@ -3458,22 +3959,53 @@ export class FormAnalyzer {
       const [writer, value] = args;
       if (args.length !== 2 || writer.k !== 'rec' || writer.jsonOut == null) return undefined;
       const text = jsonOf(value, (x) => this.force(x), writer.jsonFmt || JSON_DEFAULT);
-      if (text == null) return undefined;
-      writer.jsonOut += text;
-      return UNDEF;
+      return text == null || writer.jsonDone || (writer.jsonStack || []).length || writer.jsonLoose ? undefined : jsonPut(writer, text);
     }
     if (l === 'прочитатьjson' || l === 'readjson') {
       const [reader, asMap = UNDEF] = args;
-      if (args.length < 1 || args.length > 2 || reader.k !== 'rec' || reader.jsonText == null || (reader.jsonTokens !== undefined && reader.jsonPos >= 0)) return undefined;
+      if (args.length > 1 && asMap.k !== 'bool') return undefined;
+      if (args.length < 1 || args.length > 2 || reader.k !== 'rec' || reader.jsonText == null || reader.jsonTokens !== undefined || reader.jsonWhole) return undefined;
       let parsed;
-      try { parsed = JSON.parse(reader.jsonText); } catch { return undefined; }
+      try { parsed = jsonParse(reader.jsonText); } catch { return undefined; }
+      if (!(asMap.k === 'bool' && asMap.v) && badJsonName(parsed) != null) return undefined;
+      reader.jsonWhole = true;
       return this.fromJson(parsed, asMap.k === 'bool' && asMap.v);
     }
     return undefined;
   }
 
+  // The value a property of a platform's object takes, converted to the property's type; a refusal as 1C words it.
+  propertyValue(rule, value, name, node) {
+    if (rule.readOnly) this.fail('Поле объекта недоступно для записи (' + name + ')', node);
+    const x = this.force(value), kind = argKind(x);
+    if (kind === 's' && rule.refused.includes('s') && rule.refused.includes('q') && !rule.refused.includes('b') && !rule.refused.includes('n') && ARG_YES.test(x.v)) return bool(/^\s*(да|истина|true|yes)\s*$/i.test(x.v));
+    if (kind && rule.refused.includes(kind)) this.fail('Несоответствие типов', node);
+    // Of a string it is its content that is refused (the text of a query, a name): not known from the kind.
+    if (kind && x.k !== 'str' && rule.wrong.includes(kind)) this.fail('Недопустимое значение', node);
+    if (rule.to === 'b') return x.k === 'num' ? bool(x.v !== 0) : x.k === 'undef' && !x.mock ? bool(false) : x;
+    if (rule.to === 'n') return x.k === 'undef' && !x.mock ? num(0) : x.k === 'bool' ? num(x.v ? 1 : 0) : kind === 'q' ? num(Number(x.v.replace(',', '.'))) : x;
+    if (rule.to === 's' && ['array', 'struct', 'rec', 'type', 'typedesc', 'enum', 'mdenum'].includes(x.k) && !x.mock) { const s = this.stringOf(x); return typeof s === 'string' ? str(s) : s || x; }
+    if (rule.to === 's' && x.k !== 'str' && (isPrimitive(x) || x.k === 'type')) { const s = x.k === 'undef' ? '' : this.stringOf ? this.stringOf(x) : null; return s == null ? x : typeof s === 'string' ? str(s) : s; }
+    return x;
+  }
+
+  stringValue(x) { const s = this.stringOf(x); return s == null ? str('') : typeof s === 'string' ? str(s) : s; }
+
   setMember(obj, name, lname, value, node) {
+    if (isEnglish(lname)) { const ru = this.russianName(obj, lname); if (ru && ru.toLowerCase() !== lname) { this.saidAs(ru, name, () => this.setMember(obj, ru, ru.toLowerCase(), value, node)); return; } }
     if (this.strict && (isPrimitive(obj) || obj.k === 'promise')) this.fail('Значение не является значением объектного типа (' + name + ')', node);
+    if (obj.extraKinds) { const key = dbExtraKind(obj, name); this.setField(obj, this.keyOf(obj, key), { name: show(key), key, value }); return; }
+    if (this.strict) {
+      const type = argType(obj), rule = type && propertyPut(type, lname);
+      if (rule) value = this.propertyValue(rule, value, name, node);
+      if (obj.k === 'array' && obj.valueList && !obj.ofItem && /^(типзначения|valuetype|доступныезначения|availablevalues)$/.test(lname)) { (obj.listProps ||= new Map()).set(/^(типзначения|valuetype)$/.test(lname) ? 'типзначения' : 'доступныезначения', value);
+        // The values the list has are brought to the type.
+        if (/^(типзначения|valuetype)$/.test(lname) && value.k === 'typedesc') for (const x of obj.items) if (x.k === 'struct' && x.map.get('значение')) { const v = this.force(x.map.get('значение').value); if (KNOWN.has(v.k)) this.setField(x, 'значение', { name: 'Значение', value: adjustValue(value, v) || v }); }
+        return;
+      }
+      if (this.strict && obj.k === 'array' && !obj.ofItem && !obj.dcsItems && !obj.set && !obj.part && !obj.queryParams && (!obj.tabular || obj.valueTable)) this.fail('Поле объекта не обнаружено (' + name + ')', node);
+      if (obj.k === 'md') this.fail('Поле объекта недоступно для записи (' + name + ')', node);
+    }
     // Only a value that reaches the form is computed; a structure keeps it as is.
     if (obj.k === 'item' || obj.k === 'command' || obj.k === 'form') value = this.force(value);
     switch (obj.k) {
@@ -3494,7 +4026,7 @@ export class FormAnalyzer {
         return;
       case 'struct':
         if (this.strict && !obj.isMap) {
-          if (obj.fixed || (obj.owner && obj.owner.part && !obj.owner.set && /^(номерстроки|linenumber)$/.test(lname))) this.fail('Поле объекта недоступно для записи (' + name + ')', node);
+          if (obj.fixed || (obj.owner && (obj.owner.part || obj.owner.set) && /^(номерстроки|linenumber)$/.test(lname))) this.fail('Поле объекта недоступно для записи (' + name + ')', node);
           this.getMember(obj, name, lname, node);
         }
         // A column of a value table with a type takes Неопределено as the empty
@@ -3505,10 +4037,10 @@ export class FormAnalyzer {
         }
         // A cell of a column with a type holds the value converted to it (С.Сумма = "12" is 12).
         {
-          const td = obj.owner && obj.owner.columnTypes && obj.owner.columnTypes.get(lname);
-          const forced = td && this.force(value);
-          const typed = td && forced && KNOWN.has(forced.k) ? adjustValue(td, forced) : null;
-          this.setField(obj, lname, { name, value: typed || value });
+          const td = this.cellType(obj, lname), typed = td && value ? this.converted(td, value) : null;
+          if (obj.owner && obj.owner.set) this.jset(obj.owner.set.props, 'изменён', TRUE, 'prop');
+          if (obj.owner && obj.owner.ofObject) dbChanged(this, obj.owner.ofObject);
+          this.setField(obj, lname, { name: this.strict && obj.map.get(lname) ? obj.map.get(lname).name : name, value: typed || value });
         }
         return;
       // A session parameter the code of a run writes is read back by it.
@@ -3541,26 +4073,32 @@ export class FormAnalyzer {
         if (obj.set) dbSetPut(this, obj, lname, value);
         return;
       case 'rec':
+        if (obj.columnOf && !this.cond.length && /^(заголовок|title)$/.test(lname)) (obj.columnOf.columnTitles ||= new Map()).set(obj.columnKey, plain(this.force(value)));
         // Колонка.Имя = "Другое": the column of the table is renamed.
         if (obj.columnOf && (lname === 'имя' || lname === 'name')) {
           const v = this.force(value), was = obj.columnKey, now = v.k === 'str' ? v.v.toLowerCase() : null, vt = obj.columnOf;
+          if (this.strict && now != null && (!isIdentifier(v.v) || (now !== was && vt.columns.has(now)))) this.fail('Неверное имя колонки', node);
+          if (now != null && vt.columnRecs && !this.cond.length) { vt.columnRecs.delete(was); vt.columnRecs.set(now, obj); }
           if (now != null && !this.cond.length && vt.columns.has(was) && (now === was || !vt.columns.has(now))) {
             const renamed = (m, title) => m && new Map([...m].map(([c, x]) => (c === was ? [now, title ? v.v : x] : [c, x])));
             const names = vt.columnNames || new Map([...vt.columns.keys()].map((c) => [c, c]));
             const columns = renamed(vt.columns); vt.columns.clear(); for (const [c, x] of columns) vt.columns.set(c, x);
             vt.columnNames = renamed(names, true);
-            for (const k of ['columnTypes', 'columnTitles', 'typeHas']) if (vt[k]) vt[k] = renamed(vt[k]);
+            for (const k of ['columnTypes', 'columnTitles', 'typeHas', 'columnWidths']) if (vt[k]) vt[k] = renamed(vt[k]);
             if (vt.typeUnknown) vt.typeUnknown = new Set([...vt.typeUnknown].map((c) => (c === was ? now : c)));
             for (const r of vt.items || []) if (r.k === 'struct' && r.map.has(was)) { const f = r.map.get(was); this.jdelete(r.map, was, 'struct'); this.jset(r.map, now, { ...f, name: v.v }, 'struct'); }
             obj.columnKey = now;
           }
         }
-        if (obj.db) value = this.typedValue(obj.db, lname, this.force(value));
+        if (obj.db) { value = this.typedValue(obj.db, lname, this.force(value)); dbChanged(this, obj); }
         if (obj.qs && qsSet(this.qsEnv(node), obj, lname, value)) return;
         if (obj.host) {
           if (hostSet(this.hostSide(), obj, lname, this.force(value), name, node)) return;
           if (obj.host.closed && this.strict && !obj.props.has(lname) && hostGet(this.hostSide(), obj, lname, node) === undefined) this.fail('Поле объекта не обнаружено (' + name + ')', node);
         }
+        if (this.strict && (lname === 'отправитель' || lname === 'from') && argType(obj) === 'интернетпочтовоесообщение') { const h = this.hostSide(); h.hostNode = node; value = mailSender(h, this.force(value)); }
+        // Other properties of a chart or a planner follow the one set.
+        if (obj.fresh && /диаграмм|планировщик|шкал|серия/.test(argType(obj))) obj.fresh.on = false;
         this.jset(obj.props, lname, value, 'prop');
         // The name as the code writes it, for showing the value (Запрос.Текст, not «текст»).
         (obj.names ||= new Map()).set(lname, name);
@@ -3601,7 +4139,7 @@ export class FormAnalyzer {
     // before, a caller's branch): the same text holds the same way here.
     // Not a call moving an iterator (Выборка.Следующий()): each call is the next row.
     const onPath = movesIterator(node) ? null : this.onPath(text);
-    if (onPath !== null) { this.decidedBy = 'path'; return onPath; }
+    if (onPath !== null) { this.decidedBy = 'path'; this.byPath = (this.byPath || 0) + 1; return onPath; }
     this.decidedBy = null;
     this.unknownConds.set(text, (this.unknownConds.get(text) || 0) + 1);
     if (!this.loopHeader) {
@@ -3646,6 +4184,23 @@ export class FormAnalyzer {
   feasible(conds) { return conds.every((c) => /^(для каждого|цикл |пока )/i.test(c) || this.onPath(c) !== false); }
 
   // Whether they surely hold here: this path is under each of them.
+  // A colour, a font or a picture of an item by Form.xml: one of the configuration by its name, none — the automatic one.
+  itemLook({ value, given }) {
+    if (!given) { const r = value.rec === 'Картинка' ? this.newRec('Картинка') : lookRec(this.newRec(value.rec, value.rec + '()'), []); r.exactType = true; return r; }
+    const own = value.rec === 'Картинка' ? /^CommonPicture\.([\p{L}\d_]+)$/u.exec(value.text) : /^(?:ref=")?style:([\p{Script=Cyrillic}][\p{L}\d_]*)/u.exec(value.text);
+    // One of the platform's library is named by its Russian name when the list of them is loaded.
+    const std = !own && value.rec === 'Картинка' && /^StdPicture\.(\w+)$/.exec(value.text);
+    if (std) { const names = ((globalThis.BslFormItemNames || {}).enums || {})['библиотекакартинок'] || {}, ru = Object.keys(names).find((n) => names[n] === std[1]); return { k: 'enum', text: 'БиблиотекаКартинок.' + (ru || std[1]) }; }
+    // A font with attributes of its own: what they are; a system one is named by nothing.
+    if (!own && value.rec === 'Шрифт') {
+      const at = (n) => (new RegExp('\\b' + n + '="([^"]*)"').exec(value.text) || [])[1], flag = (n) => bool(at(n) === 'true');
+      const r = lookRec(this.newRec('Шрифт', 'Шрифт()'), [str(at('faceName') || ''), num(at('height') ? Number(at('height')) : -1), flag('bold'), flag('italic'), flag('underline'), flag('strikeout'), num(Number(at('scale') || 100))]);
+      r.exactType = true;
+      return r;
+    }
+    return own ? { k: 'enum', text: { Картинка: 'БиблиотекаКартинок.', Цвет: 'ЦветаСтиля.', Шрифт: 'ШрифтыСтиля.' }[value.rec] + own[1] } : null;
+  }
+
   certain(conds) { return !conds || conds.every((c) => this.cond.includes(c)); }
 
   // The conditions a collection's entry is added under, beyond those the
@@ -3765,6 +4320,7 @@ export class FormAnalyzer {
   // computed; in it and in the assignments the value depends on, a leaf the
   // analysis does not know is a question (the outer one of a chain a.b.c).
   eval(node) {
+    if (node.given) return node.given.value;
     const p = this.probe;
     if (!p || !this.frame || this.frame.method !== p.method) return this.evalInner(node);
     // A call of the method that the value needs: what it meets is its own (asked
@@ -3870,8 +4426,10 @@ export class FormAnalyzer {
       case 'await': {
         const v = this.force(this.eval(node.e));
         if (!v || v.k !== 'promise') return v;
+        // While the method waits, the continuations put off before it run.
+        this.runLater();
         if (v.error) throw new BslException(v.error);
-        return v.value;
+        return this.askClient(v.value);
       }
       default: return unknown(this.text(node));
     }
@@ -3906,18 +4464,29 @@ export class FormAnalyzer {
     // The client's ПараметрыПриложения (a variable of the application module): a map
     // the session's code fills; what it holds when this code runs is not known.
     if (l === 'параметрыприложения' || l === 'applicationparameters') return (this.appParams ||= this.born({ k: 'struct', isMap: true, map: new Map(), open: true }));
-    if (COLLECTIONS[l]) return { k: 'mdcoll', name: node.name };
+    if (COLLECTIONS[l]) return { k: 'mdcoll', name: (isEnglish(l) && russianGlobal(l, 'p')) || node.name };
     if (l === 'метаданные' || l === 'metadata') return mdRoot();
     // The manager module of an enumeration calls its values by their own names.
     const list = frame.module && /^Enums[./]([^/.]+)/.exec(frame.module.name || '');
     if (list && this.index.source.read && mdChildFind(this.index.source, { k: 'md', path: ['Enums', list[1], 'ЗначенияПеречисления'] }, node.name)?.k === 'md') return { k: 'mdenum', text: 'Перечисления.' + list[1] + '.' + node.name };
-    return hostGlobal(this.hostSide(), l) || { k: 'global', name: node.name };
+    // The manager module of a catalog (chart) calls its predefined items so.
+    const own = frame.module && /^(Catalogs|ChartsOfCharacteristicTypes|ChartsOfAccounts|ChartsOfCalculationTypes)[./]([^/.]+)(?:$|[/.](?:Ext[/.])?ManagerModule)/.exec(frame.module.name || '');
+    if (own && !frame.self && !frame.objectCtx && this.index.source.read) {
+      const held = (this.ownPredefined ||= new Map()), key = own[1] + '/' + own[2];
+      if (!held.has(key)) held.set(key, new Map(['', ...this.index.source.extensions].flatMap((o) => [...(this.index.source.read(o, key + '/Ext/Predefined.xml') || '').matchAll(/<Name>([^<]+)<\/Name>/g)]).map((m) => [m[1].toLowerCase(), m[1]])));
+      const name = held.get(key).get(l);
+      if (name) return { k: 'mdenum', text: PLURALS_OF_DIR[own[1]] + '.' + own[2] + '.' + name };
+    }
+    // What the client was started with (/C): nothing, unless the mocks say.
+    if (this.onClient() && (l === 'параметрзапуска' || l === 'launchparameter')) return this.answered(node) || str('');
+    const ru = isEnglish(l) ? russianGlobal(l, 'p') : '';
+    return hostGlobal(this.hostSide(), ru ? ru.toLowerCase() : l) || { k: 'global', name: ru || node.name };
   }
 
   // An enumeration value shows its synonym: Перечисления.СтатусыЗаказов.ВРаботе is «В работе».
   // A reference to a row of mocks.tables: its Наименование (Код where the catalog is shown by it).
   refShown(ref, parts) {
-    if (!this.mocks.tables || !/^(Справочники|ПланыВидовХарактеристик|ПланыОбмена)$/.test(parts[0])) return null;
+    if (!this.mocks.tables || !/^(Справочники|ПланыВидовХарактеристик|ПланыВидовРасчета|ПланыСчетов|ПланыОбмена)$/.test(parts[0])) return null;
     if (/^(ПустаяСсылка|EmptyRef)(\(\))?$/i.test(parts[2])) return '';
     dbTables(this);
     const table = this.mockTableSet.get(canonRef(ref.text.split('.').slice(0, 2).join('.')));
@@ -3948,6 +4517,17 @@ export class FormAnalyzer {
     const xml = this.index.source.read('', dir + '/' + name + '.xml') || '';
     return ownText(xml, 'ObjectPresentation') || ownText(xml, 'Synonym') || name;
   }
+  // An attribute of an object by its type («Справочник.X»): { name, title, td }; undefined — none, null — not known.
+  attributeOfType(type, name) {
+    const [kind, own] = type.split('.'), dir = FORM_KINDS[kind.toLowerCase()], meta = dir && this.index.objectMeta ? this.index.objectMeta(dir, own) : null;
+    if (!meta) return null;
+    if (/^(ссылка|ref)$/i.test(name)) return undefined;
+    const a = meta.attributes.find((x) => x.name.toLowerCase() === name.toLowerCase()), cols = queryResultColumns('ВЫБРАТЬ Т.' + name + ' КАК А ИЗ ' + type + ' КАК Т', queryTypeMeta(this.index), new Map());
+    if (!cols || qrPartial(cols[0])) return a ? null : undefined;
+    const written = a ? a.name : name, said = a && a.synonym || (() => { const s = mdProperty(this.index.source, { k: 'md', path: [dir, own, 'СтандартныеРеквизиты', written] }, 'синоним', false); return s && s.k === 'str' ? s.v : ''; })();
+    return { name: written, title: said || written.replace(/(\p{Ll})(\p{Lu})/gu, (_, x, y) => x + ' ' + y.toLowerCase()), td: typeDescriptionOf(cols[0]) };
+  }
+
   synonymOf(xml) { return ownText(xml, 'Synonym'); }
   isEmptyValue(v) { const x = v && this.force(v); return !x || x.k === 'undef' || x.k === 'null' || (x.k === 'str' && !x.v.trim()) || (x.k === 'num' && !Number(x.v)) || (x.k === 'date' && x.v === EMPTY_DATE) || (x.k === 'mdenum' && /\.(ПустаяСсылка|EmptyRef)(\(\))?$/i.test(x.text)); }
   arrayOf(items) { return this.born({ k: 'array', items, conds: items.map(() => null) }); }
@@ -3982,25 +4562,20 @@ export class FormAnalyzer {
   // Колонки of a result or of a temporary table: the names, and the types the values are of.
   columnsOf(columns, rows, tds = null) {
     const names = columns.map((c) => c.toLowerCase()), known = knownColumnTypes(names, rows, tds);
-    return { ...this.newRec('КоллекцияКолонок'), vt: { k: 'array', items: [], conds: [], valueTable: true, columns: new Map(names.map((c) => [c, ''])), columnNames: new Map(names.map((c, i) => [c, columns[i]])), columnTypes: known, typeUnknown: new Set(names.filter((c) => !known.has(c))), typeHas: new Map(names.map((c) => [c, valueTypes(rows, c)])) } };
+    return { ...this.newRec('КоллекцияКолонок'), ofQuery: true, shown: 'КоллекцияКолонокРезультатаЗапроса', vt: { ofResult: true, k: 'array', items: [], conds: [], valueTable: true, columns: new Map(names.map((c) => [c, ''])), columnNames: new Map(names.map((c, i) => [c, columns[i]])), columnTypes: known, typeUnknown: new Set(names.filter((c) => !known.has(c))), typeHas: new Map(names.map((c) => [c, valueTypes(rows, c)])) } };
   }
 
-  documentShown(ref, row) {
+  documentShown(ref, given) {
     const parts = refSpelling(ref.text).split('.');
     if (parts[0] !== 'Документы' || parts.length !== 3) return null;
+    if (dbOn(this)) return dbShown(this, ref, given || null, !!given);
     if (/^(ПустаяСсылка|EmptyRef)(\(\))?$/i.test(parts[2])) return '';
-    if (!row && this.mocks.tables) {
-      const own = this.ownPresentation(ref), module = own && dbOn(this) ? this.index.managerModule('Документы', parts[1]) : null;
-      if (own && !(module && module.get('обработкаполученияпредставления'))) return null;
-      const table = dbTables(this).get(canonRef(parts.slice(0, 2).join('.')));
-      row = table && table.rows.find((r) => { const own = r.get('ссылка'); return own && own.k === 'mdenum' && canonRef(own.text) === canonRef(ref.text); });
-      if (own && row) { const made = dbPresentation(this, ref, row, module); if (!made || made.text != null) return made ? made.text : null; }
-    }
-    if (!row) return null;
-    const number = row.get('номер') || row.get('number'), date = row.get('дата') || row.get('date');
+    return given ? this.documentText('Documents', parts[1], given.get('номер') || given.get('number'), given.get('дата') || given.get('date'), true) : null;
+  }
+  documentText(dir, name, number, date, given) {
     if (!number || !date || date.k !== 'date' || (number.k !== 'str' && number.k !== 'num')) return null;
-    const xml = this.index.source.read('', 'Documents/' + parts[1] + '.xml');
-    return xml ? (ownText(xml, 'ObjectPresentation') || ownText(xml, 'Synonym') || parts[1]) + ' ' + (number.k === 'str' ? number.v.trimEnd() : String(number.v)) + ' от ' + this.stringOf(date) : null;
+    const xml = this.index.source.read('', dir + '/' + name + '.xml');
+    return xml ? (ownText(xml, 'ObjectPresentation') || ownText(xml, 'Synonym') || name) + ' ' + (number.k === 'str' ? number.v.trimEnd() : String(number.v)) + ' от ' + (!given && this.strict && date.v === EMPTY_DATE ? '' : this.stringOf(date)) : null;
   }
 
   enumShown(v) {
@@ -4009,7 +4584,8 @@ export class FormAnalyzer {
     const parts = refSpelling(x.text).split('.');
     if (parts.length !== 3) return null;
     if (this.strict && !x.mock && emptyRef(x)) return '';
-    if (parts[0] === 'Документы') return dbOn(this) ? this.documentShown(x) : null;
+    if (parts[0] !== 'Перечисления' && dbOn(this)) return dbShown(this, x);
+    if (parts[0] === 'Документы') return null;
     if (parts[0] !== 'Перечисления') return this.refShown(x, parts);
     // The empty value of an enumeration shows nothing.
     if (/^(ПустаяСсылка|EmptyRef)(\(\))?$/i.test(parts[2])) return '';
@@ -4054,6 +4630,8 @@ export class FormAnalyzer {
       const owner = /^(\S+?)\.([^.]+)\.(Форма|Form)\./i.exec(this.formName);
       if (owner) return { k: 'mdenum', text: refSpelling(owner[1] + '.' + owner[2]) + '.ПустаяСсылка' };
     }
+    // A form opened without values to fill has an empty structure of them.
+    if (dbOn(this) && /^параметры\.(значениязаполнения|fillingvalues)$/.test(key) && !this.mocks.data.has(key)) return (this.emptyFilling ||= { k: 'struct', map: new Map() });
     // The key of a stored object's form is its reference; of a new one, the empty one.
     if (key === 'параметры.ключ' && !this.mocks.data.has(key) && (this.mocks.data.has('объект.ссылка') || this.isNewObject())) {
       const ref = this.dataValue('Объект.Ссылка');
@@ -4063,6 +4641,7 @@ export class FormAnalyzer {
     }
     if (this.mocks.data.has(key)) {
       let v = mockValue(this.mocks.data.get(key), this.typeOfPath(path));
+      if (this.strict && key.startsWith('параметрысеанса.')) fixedDeep(v);
       // The object's own filled reference has the type of the form's owner.
       if (v.mock && v.k === 'enum' && key === 'объект.ссылка') {
         const owner = /^(\S+?)\.([^.]+)\.(Форма|Form)\./i.exec(this.formName);
@@ -4077,10 +4656,16 @@ export class FormAnalyzer {
     const param = /^параметры\.([^.]+)$/i.exec(path);
     if (param && (this.options.newObject || !this.mocks.empty) && this.model.parameterTypes && this.model.parameterTypes.has(param[1].toLowerCase()))
       return emptyOfType(this.model.parameterTypes.get(param[1].toLowerCase()));
+    if (param && dbOn(this) && (this.model.parameters.has(param[1].toLowerCase()) || STD_PARAMS.has(param[1].toLowerCase()))) return UNDEF;
     // The interactive preview models a new object, and a data set describes
     // the object's data in full: what nobody filled is empty.
     if (this.options.newObject || this.mocks.data.size) {
       const attr = path.includes('.') ? null : this.model.attributes.get(key);
+      if (attr && !attr.main && dbOn(this)) {
+        const v = this.emptyAttribute(attr);
+        if (v && v.formData && v.columns) this.columnKinds(path, v);
+        if (v) { if (v.k === 'array' || v.k === 'struct') this.dataValues.set(key, { path, value: v }); return v; }
+      }
       if (attr && !attr.main) return emptyOfType(attr.type);
       // The object's own attributes from its metadata: empty of their type;
       // a tabular section has no rows (also known from the form's table).
@@ -4093,6 +4678,7 @@ export class FormAnalyzer {
         if (attr) return attr.fill !== undefined && this.isNewObject() ? mockValue(attr.fill, attr.types.length === 1 ? attr.types[0] : null) : emptyOfType(attr.types[0]);
         if ((meta && meta.tabular.some((t) => t.name.toLowerCase() === l)) || (this.model.tables && this.model.tables.has(path.toLowerCase()))) {
           const rows = { k: 'array', items: [], conds: [], tabular: true, columns: this.tabularColumns(path) };
+          if (dbOn(this) && rows.columns) this.columnKinds(path, rows);
           this.dataValues.set(key, { path, value: rows });
           return rows;
         }
@@ -4120,7 +4706,8 @@ export class FormAnalyzer {
   tabularRows(path, v) {
     v.tabular = true;
     v.columns = this.tabularColumns(path);
-    for (const row of v.items) if (row.k === 'struct') { row.columns = v.columns; row.ofData = true; }
+    if (dbOn(this) && v.columns) this.columnKinds(path, v);
+    v.items.forEach((row, i) => { if (row.k === 'struct') { row.columns = v.columns; row.ofData = true; row.readAs = i + 1; } });
     return v;
   }
 
@@ -4159,11 +4746,27 @@ export class FormAnalyzer {
   }
 
   // Columns of the object's tabular section at a path (Объект.Товары): name (lower) -> type.
+  // The types and the names of the columns of a table the form holds, for queries over it and Колонки of what it unloads.
+  columnKinds(path, v) {
+    const l = String(path).toLowerCase(), meta = l.startsWith('объект.') && this.ownerMeta(), section = meta && meta.tabular.find((x) => x.name.toLowerCase() === l.slice(7));
+    const names = new Map([['номерстроки', 'НомерСтроки'], ...((section && section.attributes) || []).map((a) => [a.name.toLowerCase(), a.name]), ...[...(this.model.addedColumns.get(l) || (this.model.attributes.get(l) || {}).columns || [])].map(([n]) => [n.toLowerCase(), n])]);
+    v.columnNames = new Map([...v.columns.keys()].map((c) => [c, (v.columnNames && v.columnNames.get(c)) || names.get(c) || c]));
+    const types = (v.columnTypes ||= new Map());
+    for (const c of v.columns.keys()) {
+      if (types.has(c)) continue;
+      const field = section && section.attributes.find((a) => a.name.toLowerCase() === c), kinds = field ? null : this.model.columnKinds.get(l + '.' + c);
+      const td = c === 'номерстроки' && section ? { k: 'typedesc', types: ['Число'], text: 'Число' } : field ? this.fieldTypes(field) : kinds ? this.fieldTypes({ types: kinds }) : null;
+      if (td) types.set(c, td);
+    }
+  }
+
   tabularColumns(path) {
     const m = /^объект\.([^.]+)$/i.exec(path);
     const meta = m && this.ownerMeta();
     const t = meta && meta.tabular.find((x) => x.name.toLowerCase() === m[1].toLowerCase());
-    return t ? new Map(t.attributes.map((a) => [a.name.toLowerCase(), a.types[0]])) : null;
+    if (!t && !m && dbOn(this)) { const own = this.model.attributes.get(String(path).toLowerCase()); return own && own.columns ? new Map([...own.columns].map(([n, type]) => [n.toLowerCase(), type])) : null; }
+    // The form's data have the number of the row and the additional columns of the form as well.
+    return t ? new Map([...(dbOn(this) ? [['номерстроки', 'xs:decimal']] : []), ...t.attributes.map((a) => [a.name.toLowerCase(), a.types[0]]), ...(dbOn(this) ? [...(this.model.addedColumns.get(String(path).toLowerCase()) || [])].map(([n, type]) => [n.toLowerCase(), type]) : [])]) : null;
   }
 
   // The tabular sections of an object just made: no rows yet, the columns of the metadata. An object an extension
@@ -4186,13 +4789,15 @@ export class FormAnalyzer {
   emptyByTypes(td) { return adjustValue(td, UNDEF); }
   emptyStorage() { const r = this.newRec('ХранилищеЗначения', 'ХранилищеЗначения'); r.exactType = true; r.shown = 'ХранилищеЗначения'; r.stored = UNDEF; return r; }
   emptyStruct() { return this.hostSide().structOf([], false); }
-  newId() { this.idsMade = (this.idsMade || 0) + 1; return '00000000-0000-4000-8000-' + String(this.idsMade).padStart(12, '0'); }
+  newId() { this.idsMade = (this.idsMade || 0) + 1; return needOwnId('00000000-0000-4000-8000-' + String(this.idsMade).padStart(12, '0')); }
   withSelf(module, self, f) { (this.selves ||= []).push({ module, self }); try { return f(); } finally { this.selves.pop(); } }
   // An attribute takes the value converted to its type.
   typedValue(db, l, value) {
     const meta = !db.record && this.index.objectMeta(db.dir, db.name), a = meta && meta.attributes.find((x) => x.name.toLowerCase() === l);
+    // A manager is of no type an attribute may have: the default value is kept.
+    if (a && a.types.length && value.k === 'manager') value = UNDEF;
     if (!a || !a.types.length || !KNOWN.has(value.k)) return value;
-    const td = { k: 'typedesc', types: a.types.map((x) => SECTION_TYPES[x] || x), ...(a.quals ? { q: a.quals } : {}) };
+    const full = this.fieldTypes(a), td = { k: 'typedesc', types: full ? full.types : a.types.map((x) => SECTION_TYPES[x] || x), ...(a.quals ? { q: a.quals } : {}) };
     return adjustValue(td, value) || (value.k === 'undef' && a.types.length === 1 ? emptyOfType(a.types[0]) : value);
   }
   sectionOf(part, fields) {
@@ -4226,6 +4831,14 @@ export class FormAnalyzer {
     return this.ownerMetaCache;
   }
 
+  // A reference in a message is its presentation, not the identifier it is kept by.
+  messageText(v) { return v && v.k === 'mdenum' ? this.stringOf(v) : displayValue(v) ?? (v ? this.stringOf(v) : null); }
+  // The metadata of the object whose module runs; null — another module.
+  ownMd() {
+    const m = this.frame.objectCtx && this.frame.module && /^(\w+)[./]([^/.]+)/.exec(this.frame.module.name || '');
+    return m ? { k: 'md', path: [m[1], m[2]] } : null;
+  }
+
   objectAttribute(refText, name) { return objectAttribute(this.mocks, refText, name); }
   copyValue(v) { return cloneValue(v); }
   valuesEqual(a, b) { return equalValues(this.force(a), this.force(b)); }
@@ -4251,6 +4864,7 @@ export class FormAnalyzer {
       const loc = { None: 'Нет', Top: 'Верх', Bottom: 'Низ', Auto: 'Авто' }[this.model.commandBarLocation || 'Auto'];
       if (loc) return { k: 'enum', text: 'ПоложениеКоманднойПанелиФормы.' + loc };
     }
+    if ((l === 'толькопросмотр' || l === 'readonly') && dbOn(this) && !this.formAttrValues.has(l)) return FALSE;
     if (this.formAttrValues.has(l)) return this.formAttrValues.get(l);
     const a = this.model.attributes.get(l);
     if (!a) return null;
@@ -4268,8 +4882,61 @@ export class FormAnalyzer {
     return v;
   }
 
+  // A parameter of the session nobody has set: the platform calls УстановкаПараметровСеанса of the session module with its name.
+  startSessionParameter(name, node) {
+    const key = mockKey('ПараметрыСеанса.' + name), tried = (this.sessionTried ||= new Set());
+    if (!dbOn(this) || this.cond.length || tried.has(key) || this.dataValues.has(key) || this.mocks.data.has(key)) return;
+    if (this.needs) this.needs.name('session', name);
+    tried.add(key);
+    const module = this.index.sessionModule && this.index.sessionModule(), entry = module && (module.get('установкапараметровсеанса') || module.get('sessionparameterssetting'));
+    if (entry) this.invokeEntry(module, entry, [{ value: { k: 'array', items: [str(name)], conds: [null] }, ref: null }], false, node);
+  }
+
+  // The Russian name of a property (kind: 'properties') or a method the code writes in English; '' — none, or the value has one
+  // of that very name (a key of a structure, a column, an attribute of the configuration).
+  russianName(obj, l, kind = 'properties') {
+    const props = kind === 'properties';
+    if (props) {
+      if ((obj.map && obj.map.has(l)) || (obj.columns && obj.columns.has && obj.columns.has(l)) || (obj.props && obj.props.has(l))) return '';
+      if (obj.k === 'item') return '';
+      if (obj.k === 'md' && /^(стандартныереквизиты|standardattributes)$/i.test(String(obj.path.at(-1)))) return russianAttribute(l);
+      // Выборка.Ref reads the column «Ссылка»; the row of an unloaded table has only the names of its columns (1C 8.3.27).
+      if (obj.rows) { const ru = russianAttribute(l), has = (n) => (obj.columnList || []).some((c) => c.toLowerCase() === n); return ru && !has(l) && has(ru.toLowerCase()) ? ru : ''; }
+      const at = obj.k === 'mdenum' ? refSpelling(obj.text).split('.').slice(0, 2).join('.') : obj.db ? obj.db.kind + '.' + obj.db.name : obj.owner && obj.owner.part ? ' ' : obj.k === 'data' && /^объект(\.|$)/i.test(obj.path) ? 'Объект' : '';
+      if (at) {
+        const ru = russianAttribute(l);
+        if (!ru) return obj.db ? russianMember(obj.db.kind.toLowerCase() + 'объект', l, kind) : '';
+        const meta = at === 'Объект' ? this.ownerMeta() : at === ' ' ? null : obj.db && obj.db.record ? { attributes: this.tableMeta(at) || [], tabular: [] } : this.objectMetaOf(at);
+        if (meta && (meta.attributes.some((a) => a.name.toLowerCase() === l) || meta.tabular.some((t) => t.name.toLowerCase() === l))) return '';
+        return obj.k === 'data' && (this.dataValues.has(mockKey(obj.path + '.' + l)) || this.mocks.data.has(mockKey(obj.path + '.' + l))) ? '' : ru;
+      }
+    }
+    const type = argType(obj), ru = russianMember(type, l, kind);
+    // A type not known, or a method the syntax helper leaves out. An object of XDTO has properties of any name.
+    return ru || (['rec', 'array', 'md', 'typedesc', 'mdenum'].includes(obj.k) && !obj.rows && !obj.extraKinds && !obj.vt && !obj.set && (!props || (!obj.host && !platformEntry(type))) ? russianMemberOfAny(l, kind) : '');
+  }
+  // Errors name a member as the code does: «Поле объекта не обнаружено (Length)».
+  saidAs(ru, name, work) {
+    const was = this.saidName;
+    this.saidName = [' (' + ru + ')', ' (' + name + ')'];
+    try { return work(); } finally { this.saidName = was; }
+  }
+  objectMetaOf(name) {
+    const [coll, own] = canonRef(name).split('.'), dir = COLLECTIONS[coll];
+    try { return (dir && this.index.objectMeta && this.index.objectMeta(dir, String(name).split('.')[1] || own)) || null; } catch { return null; }
+  }
+
   getMember(obj, name, l, node) {
-    if (this.strict && isPrimitive(obj)) this.fail('Значение не является значением объектного типа (' + name + ')', node);
+    if (isEnglish(l)) { const ru = this.russianName(obj, l); if (ru && ru.toLowerCase() !== l) return this.saidAs(ru, name, () => this.getMember(obj, ru, ru.toLowerCase(), node)); }
+    if (this.strict && (isPrimitive(obj) || (obj.hintEnum && !obj.mock))) this.fail('Значение не является значением объектного типа (' + name + ')', node);
+    // A value of a system enumeration has nothing of its own.
+    if (this.strict && plainEnum(obj)) this.fail('Значение не является значением объектного типа (' + name + ')', node);
+    if (obj.extraKinds) return this.mapGet(obj, dbExtraKind(obj, name), node);
+    if (obj.k === 'notify') {
+      const k = NOTIFY_FIELDS[l];
+      if (k) return k === 'proc' || k === 'onError' ? str(obj[k] || '') : obj[k] || UNDEF;
+      if (this.strict) this.fail('Поле объекта не обнаружено (' + name + ')', node);
+    }
     // An Обещание has no properties: the value is the one Ждать gives.
     if (obj.k === 'promise') { if (this.strict) this.fail('Поле объекта не обнаружено (' + name + ')', node); return unknown(this.text(node)); }
     switch (obj.k) {
@@ -4284,20 +4951,47 @@ export class FormAnalyzer {
         if ((l === 'текущаястрока' || l === 'currentrow') && this.currentRows.has(n.name.toLowerCase())) return num(this.currentRows.get(n.name.toLowerCase()));
         // The field's choice list: a value list the code fills.
         // openList: what other code (the form's creation, not run) put there is not known.
-        if (l === 'списоквыбора' || l === 'choicelist') return (n.choiceList ||= { k: 'array', items: [], conds: [], valueList: true, ofItem: n, openList: !!this.options.openChoiceLists });
+        if (l === 'списоквыбора' || l === 'choicelist') {
+          if (n.choiceList) return n.choiceList;
+          // What Form.xml gives the list stands in it before the code.
+          const items = dbOn(this) ? choiceOfXml(n, 'ChoiceList').map((x) => ({ k: 'struct', listItem: true, map: new Map([['значение', { name: 'Значение', value: this.choiceItemValue(x.value) }], ['представление', { name: 'Представление', value: str(x.text) }], ['пометка', { name: 'Пометка', value: bool(x.mark) }], ['картинка', { name: 'Картинка', value: UNDEF }]]) })) : [];
+          return (n.choiceList = { k: 'array', items, conds: items.map(() => null), valueList: true, ofItem: n, openList: !!this.options.openChoiceLists });
+        }
+        if (dbOn(this) && n.fromXml && /^(параметрывыбора|choiceparameters|связипараметроввыбора|choiceparameterlinks)$/.test(l)) {
+          const links = /связ|links/.test(l), at = !links && !(n.choice && n.choice.ChoiceParameters) && /^объект\.([^.]+)(?:\.([^.]+))?$/i.exec(n.dataPath || ''), owner = at && /^(\S+?)\.([^.]+)\.(Форма|Form)\./i.exec(this.formName), coll = owner && FORM_KINDS[owner[1].toLowerCase()];
+          // A field without parameters of its own has those of the attribute it shows.
+          const shown = coll ? { choice: { ChoiceParameters: memberChoice(this.index.source, at[2] ? [coll, owner[2], 'ТабличныеЧасти', at[1], 'Реквизиты', at[2]] : [coll, owner[2], 'Реквизиты', at[1]]) } } : n;
+          return this.choiceParameters(shown, links);
+        }
+        if (dbOn(this) && n.fromXml && (l === 'вид' || l === 'type') && itemKindOfTag(n.tag)) return { k: 'enum', text: itemKindOfTag(n.tag) };
+        if (dbOn(this) && n.fromXml && (l === 'путькданным' || l === 'datapath')) return str(n.dataPath || '');
+        // A button of a standard command names no command of the form.
+        if (dbOn(this) && n.fromXml && n.tag === 'Button' && (l === 'имякоманды' || l === 'commandname')) return str((/^Form\.Command\.(.+)$/.exec(n.commandName || '') || [])[1] || '');
         if (l === 'подчиненныеэлементы' || l === 'childitems') {
           const children = n.children.filter((c) => !ITEM_OWN_PARTS.test(c.tag || ''));
           return { k: 'array', items: children.map((c) => ({ k: 'item', node: c })), conds: children.map(() => null), childrenOf: n };
         }
         // The item's own command bar and context menu: the code adds buttons there.
-        const own = { команднаяпанель: 'AutoCommandBar', commandbar: 'AutoCommandBar', контекстноеменю: 'ContextMenu', contextmenu: 'ContextMenu' }[l];
+        const own = { команднаяпанель: 'AutoCommandBar', commandbar: 'AutoCommandBar', контекстноеменю: 'ContextMenu', contextmenu: 'ContextMenu', расширеннаяподсказка: 'ExtendedTooltip', extendedtooltip: 'ExtendedTooltip' }[l];
         if (own) {
           const bar = n.children.find((c) => c.tag === own);
           if (bar) { if (!bar.props) bar.props = new Map(); return { k: 'item', node: bar }; }
+          // Every item of the platform has its tooltip, one made by the code too.
+          if (own === 'ExtendedTooltip' && dbOn(this) && !n.missing && !/Tooltip$|Form$/.test(n.tag || '')) {
+            const part = { name: n.name + 'РасширеннаяПодсказка', tag: own, type: 'ДекорацияФормы', parent: n, children: [], fromXml: false, created: true, cond: [], props: new Map() };
+            n.children.push(part);
+            return { k: 'item', node: part };
+          }
         }
         // Not set by the code yet: the value of Form.xml, else the platform's default.
         const state = ITEM_STATE_PROPS[l];
         if (state && !n.missing) return bool(n.state && n.state[state] !== undefined ? n.state[state] : state !== 'ReadOnly');
+        // The other properties as Form.xml gives them, or the platform's default.
+        const given = dbOn(this) && !n.missing ? itemPropOfXml(this.model.body, n, l) : null;
+        if (given) {
+          const x = given.value.rec ? this.itemLook(given) : given.value;
+          if (x) return x;
+        }
         return unknown('Элементы.' + n.name + '.' + name);
       }
       case 'formattr':
@@ -4307,8 +5001,47 @@ export class FormAnalyzer {
         if (l === 'типзначения' || l === 'valuetype') return obj.valueType || unknown(this.text(node));
         return unknown(this.text(node));
       case 'params': return this.model.parameters.has(l) || STD_PARAMS.has(l) ? this.dataValue('Параметры.' + name) : unknown('Параметры.' + name);
-      case 'sessionparams': return this.dataValue('ПараметрыСеанса.' + name);
-      case 'data': return this.dataValue(obj.path + '.' + name);
+      case 'sessionparams': this.startSessionParameter(name, node); return this.dataValue('ПараметрыСеанса.' + name);
+      case 'data': {
+        // The form reads the records of the document with it.
+        if (dbOn(this) && /^объект$/i.test(obj.path) && (l === 'движения' || l === 'registerrecords')) {
+          if (!this.formMoves) {
+            const ref = this.dataValue('Объект.Ссылка'), rec = ref.k === 'mdenum' && !ref.mock ? dbGetObject(this, ref) : null, moves = rec && rec.k === 'rec' ? this.getMember(rec, name, l, node) : null;
+            if (moves && moves.k === 'rec') {
+              dbReadMoves(this, moves, true); this.formMoves = moves;
+              // The columns the form adds to the records: empty cells of their type.
+              for (const [path, columns] of this.model.addedColumns) {
+                const of = /^объект\.(?:движения|registerrecords)\.([^.]+)$/.exec(path), set = of ? this.getMember(moves, of[1], of[1], node) : null;
+                if (!set || set.k !== 'array') continue;
+                for (const [n, type] of columns) { const c = n.toLowerCase(); if (!set.columns) set.columns = new Map(); set.columns.set(c, type); if (set.columnNames) set.columnNames.set(c, n); for (const row of set.items) row.map.set(c, { name: n, value: this.typedDefault(type) || emptyOfType(type) }); }
+              }
+            }
+          }
+          if (this.formMoves) return this.formMoves;
+        }
+        // A dynamic list as Form.xml describes it, until the code sets another query.
+        const list = dbOn(this) && !obj.path.includes('.') && (this.model.attributes.get(obj.path.toLowerCase()) || {}).list;
+        if (list && !this.dataValues.has(mockKey(obj.path + '.' + name))) {
+          if (l === 'текстзапроса' || l === 'querytext') return str(formXmlText(list.QueryText || ''));
+          if (l === 'произвольныйзапрос' || l === 'customquery') return bool(list.ManualQuery === 'true');
+        }
+        // Its parameters: those of its query, not set until the code sets them.
+        if (list && (l === 'параметры' || l === 'parameters')) {
+          const key = obj.path.toLowerCase(), held = (this.listParams ||= new Map());
+          if (!held.has(key)) {
+            const h = this.hostSide(), settings = dcsNew(h, 'настройкикомпоновкиданных', []), params = settings && this.force(this.getMember(settings, 'ПараметрыДанных', 'параметрыданных', node));
+            if (params && params.host) {
+              const names = new Map([...formXmlText(list.QueryText || '').matchAll(/&([\p{L}_][\p{L}\d_]*)/gu)].map((m) => [m[1].toLowerCase(), m[1]]));
+              for (const n of names.values()) params.host.method(h, params, 'установитьзначениепараметра', [str(n), UNDEF]);
+              const items = this.force(this.getMember(params, 'Элементы', 'элементы', node));
+              if (items.k === 'array') for (const x of items.items) this.setMember(x, 'Использование', 'использование', FALSE, node);
+            }
+            held.set(key, params || null);
+          }
+          if (held.get(key)) return held.get(key);
+        }
+        return this.dataValue(obj.path + '.' + name);
+      }
       case 'struct': {
         // A row of a value tree: its rows and its parent.
         if (obj.owner && obj.owner.treeRows) {
@@ -4327,12 +5060,18 @@ export class FormAnalyzer {
         if (obj.dcsTemplate) return unknown(this.text(node));
         // A property of a filter item nobody set: Неопределено.
         if (obj.dcsType) return UNDEF;
-        if (this.strict && !obj.isMap && !obj.open) this.fail('Поле объекта не обнаружено (' + name + ')', node);
+        if (obj.listItem && (l === 'картинка' || l === 'picture')) return unknown(this.text(node));
+        if (this.strict && !obj.open) this.fail('Поле объекта не обнаружено (' + name + ')', node);
         return unknown(this.text(node));
       }
       case 'array':
         if (obj.set) { const r = dbSetMember(this, obj, l); if (r !== undefined) return r; }
-        if (obj.valueTable && (l === 'колонки' || l === 'columns')) return { ...this.newRec('КоллекцияКолонок'), vt: obj };
+        if (obj.valueTable && (l === 'колонки' || l === 'columns')) return { ...this.newRec('КоллекцияКолонок'), vt: obj, shown: 'КоллекцияКолонокТаблицыЗначений' };
+        if (obj.valueList && !obj.ofItem && this.strict) {
+          if (l === 'типзначения' || l === 'valuetype') return (obj.listProps && obj.listProps.get('типзначения')) || typeDescription([]);
+          if (l === 'доступныезначения' || l === 'availablevalues') return (obj.listProps && obj.listProps.get('доступныезначения')) || UNDEF;
+        }
+        if (obj.valueTable && !obj.tabularOf && (l === 'индексы' || l === 'indexes') && this.strict) return this.tableIndexes(obj);
         // НаборыДанных.Имя: the data set of that name.
         if (obj.dcsSets) return this.dcsSetNamed(obj, name) || unknown(this.text(node));
         // ПодчиненныеЭлементы.Имя: the item's child of that name.
@@ -4341,10 +5080,16 @@ export class FormAnalyzer {
           // One the code added (Элементы.Добавить) may be missing from the model.
           return child ? { k: 'item', node: child } : unknown(this.text(node));
         }
-        if (this.strict && !obj.valueTable && !obj.tabular && !obj.ofItem && !obj.dcsItems) this.fail('Поле объекта не обнаружено (' + name + ')', node);
+        if (obj.treeRows && (l === 'родитель' || l === 'parent')) return obj.parentRow || UNDEF;
+        if (this.strict && (!obj.tabular || (obj.valueTable && !obj.part && !obj.set && !/^(индексы|indexes)$/.test(l))) && !obj.ofItem && !obj.dcsItems && !obj.queryParams && !obj.treeRows) this.fail('Поле объекта не обнаружено (' + name + ')', node);
         return unknown(this.text(node));
-      case 'mdcoll': return { k: 'manager', coll: obj.name, name };
+      case 'mdcoll':
+        if (!this.hasMetadata(obj.name, name)) this.fail('Поле объекта не обнаружено (' + name + ')', node);
+        return { k: 'manager', coll: obj.name, name };
       case 'manager':
+        if (this.strict && /^(перечисления|enums)$/i.test(obj.coll) && this.index.source) {
+          if (this.enumHas(obj.name, l) === false) this.fail('Поле объекта не обнаружено (' + name + ')', node);
+        }
         if (/^(перечисления|enums)$/i.test(obj.coll)) return { k: 'mdenum', text: obj.coll + '.' + obj.name + '.' + name };
         // A predefined item: Справочники.Валюты.Рубль.
         if (/^(справочники|catalogs|планывидовхарактеристик|chartsofcharacteristictypes|планысчетов|chartsofaccounts|планывидоврасчета|chartsofcalculationtypes)$/i.test(obj.coll))
@@ -4353,7 +5098,7 @@ export class FormAnalyzer {
       case 'global': {
         // Символы.ПС and the other characters are strings.
         if (/^(символы|chars)$/i.test(obj.name) && CHARS[l] !== undefined) return str(CHARS[l]);
-        return { k: 'enum', text: obj.name + '.' + name };
+        return { k: 'enum', text: russianEnum(obj.name, name) };
       }
       case 'undef':
         // An attribute of an empty reference is empty.
@@ -4365,6 +5110,7 @@ export class FormAnalyzer {
       case 'mdenum': {
         // An attribute of a referenced object the data set describes.
         const v = objectAttribute(this.mocks, obj.text, name) || (dbOn(this) && obj.k === 'mdenum' ? dbReference(this, obj, l) : null);
+        if (!v && this.strict && dbOn(this)) dbFieldAsk(this, obj, l);
         return v || unknown(this.text(node));
       }
       case 'rec': {
@@ -4376,18 +5122,31 @@ export class FormAnalyzer {
         if (this.strict && obj.params && !obj.host && (l === 'параметры' || l === 'parameters') && /^(Запрос|Query)$/i.test(obj.type)) return obj.params.struct || this.hostSide().structOf([...obj.params].map(([k, v]) => [str(k), v]), false);
         if (obj.host) {
           const r = hostGet(this.hostSide(), obj, l, node);
-          if (r !== undefined) return r || unknown(this.text(node));
+          if (r && r.k === 'unknown' && this.strict && !r.hint) return hinted(r, argType(obj), l, 'properties');
+          if (r !== undefined) return r || (this.strict ? hinted(unknown(this.text(node)), argType(obj), l, 'properties') : unknown(this.text(node)));
           if (obj.host.closed && this.strict && !obj.props.has(l)) this.fail('Поле объекта не обнаружено (' + name + ')', node);
           // A property the model has not: what the platform keeps in it is not known.
-          if (!obj.props.has(l)) return unknown(this.text(node));
+          if (!obj.props.has(l)) return this.strict ? hinted(unknown(this.text(node)), argType(obj), l, 'properties') : unknown(this.text(node));
         }
         // A field of the current row of a query's selection.
-        if (obj.rows) { const row = obj.rows[obj.pos]; return row && row.has(l) ? row.get(l) : unknown(this.text(node)); }
+        if (obj.rows) {
+          const row = obj.rows[obj.pos];
+          if (row && row.has(l)) return row.get(l);
+          // Before the first Следующий() and after the last one the fields are Неопределено.
+          if (!row && this.strict && (obj.columnList || []).some((c) => c.toLowerCase() === l)) return UNDEF;
+          return unknown(this.text(node));
+        }
         // A field of a selection known by its columns: a value not known, of the column's type.
         if (obj.queryColumns && obj.type === 'ВыборкаИзРезультатаЗапроса') {
           const c = obj.queryColumns.find((x) => x.name.toLowerCase() === l);
           if (c) return { ...unknown(this.text(node)), td: c.td };
         }
+        // ЗаписьJSON, ЗаписьXML and the parameters of writing.
+        if (/^(запись|параметрызаписи)(json|xml)$|^(json|xml)writer(settings)?$/i.test(obj.type || '')) {
+          const r = obj.jsonFmt && /параметры|settings/i.test(obj.type) || obj.xmlParams ? markupSettings(obj, l) : markupProperty({ settings: (type, state) => Object.assign(this.newRec(type, this.text(node)), { exactType: true, shown: type }, state) }, obj, l);
+          if (r !== undefined) return r || unknown(this.text(node));
+        }
+        if (this.strict && /^(текстовыйдокумент|textdocument)$/i.test(obj.type || '')) { const r = textDocProperty(this.hostSide(), obj, l); if (r !== undefined) return r; }
         // ЧтениеJSON read by steps: the current token.
         if (/^(чтениеjson|jsonreader)$/i.test(obj.type || '')) {
           const r = jsonReadProperty(obj, l);
@@ -4400,7 +5159,7 @@ export class FormAnalyzer {
         if (obj.type === 'КоллекцияКолонок' && obj.vt && obj.vt.columns.has(l)) return this.columnRec(obj.vt, l);
         if (obj.isTree) {
           if (l === 'строки' || l === 'rows') return obj.treeTop;
-          if (l === 'колонки' || l === 'columns') return { ...this.newRec('КоллекцияКолонок'), vt: obj.holder };
+          if (l === 'колонки' || l === 'columns') return { ...this.newRec('КоллекцияКолонок'), vt: obj.holder, ofTree: true, shown: 'КоллекцияКолонокДереваЗначений' };
         }
         if (obj.buffer) {
           if (l === 'размер' || l === 'size') return num(obj.bytes.length);
@@ -4409,16 +5168,48 @@ export class FormAnalyzer {
         }
         if (obj.props.has(l)) return obj.props.get(l);
         if (this.strict && obj.type === 'КлючИЗначение') this.fail('Поле объекта не обнаружено (' + name + ')', node);
+        if (this.strict) {
+          if (obj.type === 'КоллекцияКолонок' && obj.vt && !obj.vt.columns.has(ANY_COLUMN)) this.fail('Поле объекта не обнаружено (' + name + ')', node);
+          const own = obj.hint ? '' : argType(obj), entry = own && platformEntry(own);
+          if (entry && !entry.properties.has(l) && !entry.entry.coll) this.fail('Поле объекта не обнаружено (' + name + ')', node);
+        }
+        if (this.strict && /^(Запрос|Query)$/i.test(obj.type) && (l === 'текст' || l === 'text')) return str('');
+        if (this.strict && obj.hintEnum && !obj.mock) this.fail('Значение не является значением объектного типа (' + name + ')', node);
+        const shaped = this.strict ? this.shapedMember(obj, name, l, node) : null;
+        if (shaped) return shaped;
         const child = this.newRec(obj.type + '.' + name);
         // Not a value the code gave: a run asks for it when it is the result.
         child.notComputed = this.text(node);
+        if (this.strict) hinted(child, argType(obj), l, 'properties');
         obj.props.set(l, child);
         (obj.names ||= new Map()).set(l, name);
         return child;
       }
-      case 'command': return obj.node.props.get(l) || unknown('Команды.' + obj.node.name + '.' + name);
-      case 'unknown': return unknown(obj.text + '.' + name);
-      case 'md': { const v = mdProperty(this.index.source, obj, l, false, name); return v || unknown(this.text(node)); }
+      case 'command':
+        if (dbOn(this) && !obj.node.props.has(l)) {
+          if (l === 'имя' || l === 'name') return str(obj.node.name);
+          const own = (l === 'действие' || l === 'action') && this.model.handlers.find((x) => x.command && x.command.toLowerCase() === obj.node.name.toLowerCase());
+          if (own) return str(own.handler || '');
+          const given = itemPropOfXml(this.model.body, this.model.commandsAt.get(obj.node.name.toLowerCase()) || { tag: 'Command' }, l), x = given && (given.value.rec ? this.itemLook(given) : given.value);
+          if (x) return x;
+        }
+        return obj.node.props.get(l) || unknown('Команды.' + obj.node.name + '.' + name);
+      case 'unknown': return this.strict && obj.hint ? hinted(unknown(obj.text + '.' + name), obj.hint, l, 'properties') : unknown(obj.text + '.' + name);
+      case 'md': {
+        if (this.strict && obj.path.length === 2 && obj.path[0] === 'ExchangePlans' && (l === 'состав' || l === 'content')) return dbPlanContent(this, obj.path[1]);
+        if (this.strict && obj.path.length === 2 && obj.path[0] === 'FunctionalOptions' && (l === 'состав' || l === 'content')) return dbOptionContent(this, obj.path[1]);
+        // What a criterion looks through: attributes of objects and of their tabular sections.
+        if (this.strict && obj.path.length === 2 && obj.path[0] === 'FilterCriteria' && (l === 'состав' || l === 'content')) { const items = filterCriterionContent(this.index.source, obj.path[1]); if (items) return mdValueList(this, 'criterion|' + obj.path[1].toLowerCase(), items); }
+        if (this.strict && (obj.path.length === 4 || obj.path.length === 6) && (l === 'параметрывыбора' || l === 'choiceparameters')) return this.choiceParameters({ choice: { ChoiceParameters: memberChoice(this.index.source, obj.path) } }, false);
+        const v = mdProperty(this.index.source, obj, l, false, name);
+        if (this.strict && this.index.source) {
+          const all = [1, 3, 5].includes(obj.path.length) && mdChildren(this.index.source, obj);
+          if (all && !all.some((m) => String(m.path[m.path.length - 1]).toLowerCase() === l)) this.fail('Поле объекта не обнаружено (' + name + ')', node);
+          const conf = !obj.path.length && !v && platformEntry('объектметаданныхконфигурация');
+          if (conf && !conf.properties.has(l)) this.fail('Поле объекта не обнаружено (' + name + ')', node);
+        }
+        return v || unknown(this.text(node));
+      }
       default: return unknown(this.text(node));
     }
   }
@@ -4428,12 +5219,17 @@ export class FormAnalyzer {
       if (obj.vt.columns.has(key.v.toLowerCase())) return this.columnRec(obj.vt, key.v.toLowerCase());
       if (this.strict) this.fail('Поле объекта не обнаружено (' + key.v + ')', node);
     }
+    if (this.strict && obj.k === 'rec' && obj.type === 'КоллекцияКолонок' && obj.vt && key.k === 'num' && !obj.vt.columns.has(ANY_COLUMN)) {
+      const c = [...obj.vt.columns.keys()][Math.floor(key.v)];
+      if (c === undefined) this.fail('Индекс находится за границами массива', node);
+      return this.columnRec(obj.vt, c);
+    }
     if (obj.k === 'rec' && obj.type === 'КоллекцияКолонок' && obj.vt && key.k === 'num') {
       const all = !obj.vt.columns.has(ANY_COLUMN) && columnItems(obj.vt);
       return (all && all[Math.trunc(key.v)]) || unknown(this.text(node));
     }
     // Метаданные.Документы[0], Метаданные.Документы.X.Реквизиты[1].
-    if (obj.k === 'md' && key.k === 'num') { const all = mdChildren(this.index.source, obj); return (all && all[Math.floor(key.v)]) || unknown(this.text(node)); }
+    if (obj.k === 'md' && key.k === 'num') { const all = mdChildren(this.index.source, obj); if (this.strict && all && (key.v < 0 || Math.floor(key.v) >= all.length)) this.fail('Индекс находится за границами массива', node); return (all && all[Math.floor(key.v)]) || unknown(this.text(node)); }
     if (obj.k === 'rec' && obj.qs && key.k === 'num') {
       const all = qsItems(this.qsEnv(node), obj);
       if (all) {
@@ -4444,6 +5240,7 @@ export class FormAnalyzer {
       }
     }
     if (obj.k === 'rec' && obj.host && key.k === 'num') {
+      if (this.strict && obj.host.noIndex) this.fail('Получение элемента по индексу для значения не определено', node);
       const all = hostItems(this.hostSide(), obj);
       if (all) {
         const i = Math.floor(key.v);
@@ -4455,7 +5252,7 @@ export class FormAnalyzer {
     if (obj.k === 'struct' && obj.isMap) return this.mapGet(obj, key, node);
     if (key.k === 'str') {
       if (obj.k === 'items') return this.itemRef(key.v, node);
-      if (obj.k === 'global') return { k: 'enum', text: obj.name + '.' + key.v };
+      if (obj.k === 'global') return { k: 'enum', text: russianEnum(obj.name, key.v) };
       if (obj.k === 'commands') return this.commandRef(key.v);
       if (obj.k === 'struct') {
         const f = obj.map.get(this.keyOf(obj, key));
@@ -4465,11 +5262,17 @@ export class FormAnalyzer {
         if (this.strict && !obj.open) this.fail('Поле объекта не обнаружено (' + key.v + ')', node);
         return obj.open ? unknown(this.text(node)) : UNDEF;
       }
-      if (obj.k === 'mdcoll') return { k: 'manager', coll: obj.name, name: key.v };
-      if (obj.k === 'md') return mdProperty(this.index.source, obj, key.v.toLowerCase(), false, key.v) || unknown(this.text(node));
-      if (obj.k === 'form' || obj.k === 'data' || obj.k === 'rec' || obj.k === 'item') return this.getMember(obj, key.v, key.v.toLowerCase(), node);
+      if (obj.k === 'mdcoll') return this.getMember(obj, key.v, key.v.toLowerCase(), node);
+      if (obj.k === 'md') return this.getMember(obj, key.v, key.v.toLowerCase(), node);
+      if (obj.k === 'form' || obj.k === 'data' || obj.k === 'rec' || obj.k === 'item' || ((obj.k === 'sessionparams' || obj.k === 'params') && dbOn(this))) return this.getMember(obj, key.v, key.v.toLowerCase(), node);
       if (obj.k === 'array' && (obj.dcsSets || obj.childrenOf)) return this.getMember(obj, key.v, key.v.toLowerCase(), node);
     }
+    if (this.strict && obj.k === 'struct' && !obj.isMap && obj.owner && (obj.owner.valueTable || obj.owner.treeRows) && !obj.owner.part && !obj.owner.set && key.k === 'num' && obj.columns && !obj.columns.has(ANY_COLUMN)) {
+      const c = [...obj.columns.keys()][Math.floor(key.v)];
+      if (!c) this.fail('Индекс находится за границами массива', node);
+      return this.getMember(obj, c, c, node);
+    }
+    if (this.strict && obj.k === 'array' && !obj.openList && isPrimitive(key) && key.k !== 'num' && key.k !== 'str') this.fail('Получение элемента по индексу для значения не определено', node);
     if (key.k === 'num' && obj.k === 'array') {
       // An index is rounded down (М[1.5] is М[1], М[-0.3] is out of the array; 1C).
       const i = Math.floor(key.v);
@@ -4477,9 +5280,11 @@ export class FormAnalyzer {
       if (this.strict && (i < 0 || i >= obj.items.length) && !obj.conds.some(Boolean)) this.fail('Индекс находится за границами массива', node);
       return obj.items[i] || UNDEF;
     }
-    if (this.strict && key.k === 'str' && obj.k === 'array' && !obj.valueTable && !obj.tabular && !obj.valueList && !obj.ofItem && !obj.dcsItems && !obj.treeRows && !obj.queryParams) {
+    if (this.strict && key.k === 'str' && obj.k === 'array' && (!obj.tabular || (obj.valueTable && !obj.part && !obj.set && !/^(колонки|индексы|columns|indexes)$/i.test(key.v))) && !obj.ofItem && !obj.dcsItems && !obj.treeRows && !obj.queryParams) {
       this.fail('Поле объекта не обнаружено (' + key.v + ')', node);
     }
+    // Перечисления.X[Имя], Справочники.X[ИмяПредопределенного]; Ссылка["Реквизит"].
+    if (key.k === 'str' && (obj.k === 'manager' || (obj.k === 'mdenum' && this.strict))) return this.getMember(obj, key.v, key.v.toLowerCase(), node);
     // A byte of БуферДвоичныхДанных.
     if (key.k === 'num' && obj.k === 'rec' && obj.buffer && Number.isInteger(key.v)) {
       if (key.v >= 0 && key.v < obj.bytes.length) return num(obj.bytes[key.v]);
@@ -4587,9 +5392,15 @@ export class FormAnalyzer {
       if (['<', '>', '<=', '>='].includes(op)) return bool(op === '<' ? a.v < b.v : op === '>' ? a.v > b.v : op === '<=' ? a.v <= b.v : a.v >= b.v);
     }
     if (op === '+' && a.k === 'str' && b.k === 'rec' && b.qsText != null) return str(a.v + b.qsText);
-    if (op === '+' && a.k === 'str' && ((b.k === 'rec' && (b.host || b.uuid || b.shown != null)) || (b.k === 'enum' && b.field != null) || (b.k === 'typedesc' && this.stringOf(b) != null) || sysEnumText(b) != null)) return str(a.v + this.stringOf(b));
+    if (op === '+' && this.strict && a.k === 'str' && ((b.k === 'array' && b.valueList && !b.ofItem) || (b.k === 'struct' && b.listItem))) { const t = this.stringOf(b); if (t != null) return str(a.v + t); }
+    if (op === '+' && a.k === 'str' && ((b.k === 'rec' && (b.host || b.uuid || b.shown != null || b.shownBy || b.db)) || (b.k === 'enum' && b.field != null) || (b.k === 'typedesc' && this.stringOf(b) != null) || sysEnumText(b) != null)) return str(a.v + this.stringOf(b));
     if (op === '+' && a.k === 'str' && b.k === 'mdenum' && !b.mock) { const t = this.enumShown(b); if (t != null) return str(a.v + t); }
-    if (op === '+' && a.k === 'str' && (KNOWN.has(b.k) || b.k === 'type' || (b.k === 'array' && !b.valueList) || (b.k === 'struct' && !b.dcsType && !b.ofData))) return str(a.v + plain(b));
+    if (op === '+' && a.k === 'str' && (KNOWN.has(b.k) || b.k === 'type' || (b.k === 'array' && !b.valueList) || b.k === 'manager' || b.k === 'mdcoll' || (b.k === 'md' && (/^(Коллекция|ОбъектМетаданныхКонфигурация)/.test(valueTypeName(b) || '') || (this.strict && this.stringOf(b) != null))) || (b.k === 'struct' && !b.dcsType && !b.ofData))) { const t = b.k === 'array' || b.k === 'manager' || b.k === 'mdcoll' || b.k === 'md' || b.owner ? this.stringOf(b) : null; return str(a.v + (t == null ? plain(b) : t)); }
+    if (this.strict && (a.formatted != null || b.formatted != null)) {
+      if (op === '+' && a.k === 'str') return str(a.v + b.formatted);
+      if (a.formatted != null && ['+', '-', '*', '/', '%'].includes(op)) this.fail('Преобразование значения к типу Число не может быть выполнено', node);
+      if (['<', '>', '<=', '>='].includes(op) && (isPrimitive(a) || isPrimitive(b) || (a.formatted != null && b.formatted != null))) this.fail('Операции сравнения на больше-меньше допустимы только для значений совпадающих примитивных типов (Булево, Число, Строка, Дата)', node);
+    }
     // Conversions of 1C: Булево is 1 or 0; a string in a sum after a number,
     // and in - * / %, is a number («5» - 1 = 4, 1 + «2» = 3); a date plus a
     // string adds its seconds.
@@ -4608,7 +5419,8 @@ export class FormAnalyzer {
         return date(secondsDate(dateSeconds(x.v) + (op === '+' ? y.v : -y.v)));
       }
     }
-    if (['<', '>', '<=', '>='].includes(op) && a.k === 'bool' && b.k === 'bool') {
+    // Булево is 1 or 0 here too, beside a number as well (Ложь > 0; checked in 1C 8.3.27).
+    if (['<', '>', '<=', '>='].includes(op) && ((a.k === 'bool' && b.k === 'bool') || (this.strict && ((a.k === 'bool' && b.k === 'num') || (a.k === 'num' && b.k === 'bool'))))) {
       const c = +a.v - +b.v;
       return bool(op === '<' ? c < 0 : op === '>' ? c > 0 : op === '<=' ? c <= 0 : c >= 0);
     }
@@ -4630,6 +5442,7 @@ export class FormAnalyzer {
   argList(argNodes) {
     return argNodes.map((a) => {
       if (!a) return { value: null, ref: null };
+      if (a.given) return a.given;
       const value = this.eval(a);
       let ref = null;
       if (a.t === 'id') {
@@ -4663,7 +5476,7 @@ export class FormAnalyzer {
       const key = mockKey(this.text(node));
       if (this.mocks.calls.has(key)) return mockValue(this.mocks.calls.get(key));
     }
-    const v = this.evalCallInner(node);
+    const v = this.evalCallInner(errorManagerCall(node, this.frame) || node);
     if (isUnknownValue(v) && this.frame) {
       for (const a of node.args) {
         const cur = a && a.t === 'id' ? this.frame.vars.get(a.lname) : null;
@@ -4710,7 +5523,7 @@ export class FormAnalyzer {
         if (fact !== undefined) return fact;
         if (frame.formCtx || frame.module.kind !== 'form') return this.invokeEntry(frame.module, entry, args, frame.formCtx, node);
       }
-      if (frame.self && dbOwnMethod(l)) return this.callMethod(frame.self, callee.name, l, node);
+      if (frame.self && dbOwnMethod(l, frame.self)) return this.callMethod(frame.self, callee.name, l, node);
       if (frame.formCtx) {
         const fm = this.formMethod(l, node);
         if (fm !== undefined) return fm;
@@ -4723,6 +5536,8 @@ export class FormAnalyzer {
       const own = OWN_MANAGER.has(l) && frame.module && frame.module.kind === 'manager' && /^(\w+)\.([^/.]+)$/.exec(frame.module.name || '');
       const coll = own && Object.keys(COLLECTIONS).find((c) => COLLECTIONS[c] === own[1]);
       if (coll) return this.callMethod({ k: 'manager', coll, name: own[2] }, callee.name, l, node);
+      const client = this.onClient() ? this.answered(node) || clientCall(this, null, '', l, node) : undefined;
+      if (client && client.again) node = client.again; else if (client) return client;
       const r = this.builtin(l, node);
       if (r && r.k === 'unknown' && this.unresolved('m', l)) this.loseGiven(node, callee.name);
       return r;
@@ -4840,13 +5655,21 @@ export class FormAnalyzer {
     // A value table or tree kept in a form attribute and read back.
     if (l === 'значениевреквизитформы' || l === 'valuetoformattribute') {
       const args = node.args.map((a) => (a ? this.force(this.eval(a)) : UNDEF));
-      if (args[1] && args[1].k === 'str') this.formAttrValues.set(args[1].v.toLowerCase(), args[0]);
+      // The form holds a collection of its own, not the table given.
+      if (args[1] && args[1].k === 'str') this.formAttrValues.set(args[1].v.toLowerCase(), dbOn(this) && args[0].k === 'array' && args[0].valueTable ? Object.assign(this.copyValue(args[0]), { formData: true }) : args[0]);
       return UNDEF;
     }
     if (l === 'реквизитформывзначение' || l === 'formattributetovalue') {
       const a = node.args[0] ? this.force(this.eval(node.args[0])) : UNDEF;
-      const v = a.k === 'str' ? this.formAttrValues.get(a.v.toLowerCase()) : null;
+      let v = a.k === 'str' ? this.formAttrValues.get(a.v.toLowerCase()) : null;
+      if (!v && dbOn(this) && a.k === 'str' && !/^объект$/i.test(a.v) && this.model.attributes.has(a.v.toLowerCase())) { const held = this.formMember(a.v.toLowerCase(), a.v); if (held && held.k !== 'data' && held.k !== 'unknown') v = held; }
+      if (v && v.formData) { v = this.copyValue(v); delete v.formData; }
       if (v) return v;
+      if (dbOn(this) && a.k === 'str' && /^объект$/i.test(a.v)) {
+        // The object of the base with what the form holds.
+        const ref = this.dataValue('Объект.Ссылка'), rec = ref.k === 'mdenum' && !ref.mock ? dbGetObject(this, ref) : null;
+        if (rec && rec.k === 'rec') { for (const [key, x] of this.dataValues) if (/^объект\.[^.]+$/.test(key) && x.value && x.value.k !== 'array' && !x.partial && key !== 'объект.ссылка') this.setMember(rec, key.slice(7), key.slice(7), x.value, node); return rec; }
+      }
       if (this.options.unknownInputData && a.k === 'str' && /^объект$/i.test(a.v) && this.ownerMeta()) {
         const meta = this.ownerMeta(), props = new Map();
         for (const attr of meta.attributes) props.set(attr.name.toLowerCase(), this.dataValue(a.v + '.' + attr.name));
@@ -4864,6 +5687,22 @@ export class FormAnalyzer {
     // ПолучитьРеквизиты(Путь): the columns of a table the code itself added.
     if (l === 'получитьреквизиты' || l === 'getattributes') {
       const at = node.args[0] ? this.force(this.eval(node.args[0])) : UNDEF;
+      // The columns of a table of the form, the attributes of the object or the columns of its section.
+      if (dbOn(this) && at.k === 'str' && at.v.trim()) {
+        const path = at.v.trim().toLowerCase(), held = this.model.attributes.get(path), meta = this.ownerMeta(), names = [];
+        const section = path.startsWith('объект.') && meta && meta.tabular.find((t) => t.name.toLowerCase() === path.slice(7));
+        if (section) names.push('НомерСтроки', ...section.attributes.filter((a) => !a.standard).map((a) => a.name), ...(this.model.addedColumns.get(path) || new Map()).keys());
+        else if (held && held.main && meta) names.push(...meta.attributes.map((a) => a.name), ...meta.tabular.map((t) => t.name));
+        else if (held && held.columns) names.push(...held.columns.keys());
+        else if (held) { const v = this.formMember(path, held.name); if (v && v.k === 'array' && v.columns) names.push(...[...v.columns.keys()].map((c) => (v.columnNames && v.columnNames.get(c)) || c)); }
+        else this.fail('Несоответствие типов (параметр номер \'1\')', node);
+        return { k: 'array', items: names.map((name) => ({ k: 'formattr', name, path: at.v.trim(), title: '', typeText: '', valueType: null })), conds: names.map(() => null) };
+      }
+      if (dbOn(this) && (at.k === 'undef' || (at.k === 'str' && !at.v.trim()))) {
+        const added = [...(this.addedAttributes || new Map())].filter(([n, x]) => !x.removed && !this.model.attributes.has(n)).map(([n, x]) => x.name || n);
+        const items = [...this.model.attributes.values(), ...added.map((name) => ({ name }))].map((a) => ({ k: 'formattr', name: a.name, path: '', title: '', typeText: '', valueType: a.types || a.type ? { k: 'typedesc', types: (a.types || [a.type]).map((t) => (/DynamicList$/.test(t) ? 'ДинамическийСписок' : /ValueListType$/.test(t) ? 'СписокЗначений' : /ValueTable$/.test(t) ? 'ТаблицаЗначений' : /ValueTree$/.test(t) ? 'ДеревоЗначений' : /FormattedString$/.test(t) ? 'ФорматированнаяСтрока' : typeName(t) || t)) } : null }));
+        return { k: 'array', items, conds: items.map(() => null) };
+      }
       const own = at.k === 'str' && this.addedAttributes && this.addedAttributes.get(at.v.toLowerCase());
       if (!own || own.removed) return unknown(this.text(node));
       return { k: 'array', items: own.items.slice(), conds: own.conds.slice() };
@@ -4909,6 +5748,16 @@ export class FormAnalyzer {
     }
   }
 
+  // ИзменитьРеквизиты: a column added to a table of the form or to a section of the object.
+  addColumn(a, kinds) {
+    const path = a.path.toLowerCase(), type = kinds && kinds.length === 1 ? kinds[0] : '', own = this.model.attributes.get(path), kept = this.dataValues.get(path);
+    if (own) (own.columns ||= new Map()).set(a.name, type);
+    else { if (!this.model.addedColumns.has(path)) this.model.addedColumns.set(path, new Map()); this.model.addedColumns.get(path).set(a.name, type); }
+    const v = kept && kept.value || this.formAttrValues.get(path);
+    if (v && v.k === 'array' && v.valueTable && !v.columns) { v.columns = new Map(); v.columnNames = new Map(); }
+    if (v && v.k === 'array' && v.columns && !v.columns.has(a.name.toLowerCase())) { v.columns.set(a.name.toLowerCase(), type); if (v.columnNames) v.columnNames.set(a.name.toLowerCase(), a.name); }
+  }
+
   changeAttributes(added, removed, node) {
     if (added && added.k === 'array') {
       added.items.forEach((x, i) => {
@@ -4920,7 +5769,9 @@ export class FormAnalyzer {
         this.emit({ op: 'addAttribute', name: a.name, type: a.typeText, path: a.path, title: a.title }, node);
         setLength(this.cond, saved);
         const owner = a.path ? null : this.model.attributes;
-        if (owner) owner.set(a.name.toLowerCase(), { name: a.name, main: false, dynamic: true });
+        const kinds = a.valueType && a.valueType.types;
+        if (owner) owner.set(a.name.toLowerCase(), { name: a.name, main: false, dynamic: true, ...(kinds ? { types: kinds, quals: a.valueType.q } : {}) });
+        else if (dbOn(this)) this.addColumn(a, kinds);
         const tables = (this.addedAttributes ||= new Map());
         if (!a.path) tables.set(String(a.name).toLowerCase(), { items: [], conds: [] });
         const table = a.path && tables.get(a.path.toLowerCase());
@@ -4949,10 +5800,92 @@ export class FormAnalyzer {
     if (obj.k === 'array' && !obj.valueTable && !obj.treeRows && (obj.tabular || obj.ofItem || obj.dcsItems || obj.tree || obj.parentRow || obj.columns)) return false;
     if (obj.k === 'struct' && (obj.ofData || obj.columns)) return false;
     const procedures = OBJECT_PROCEDURES.get(valueTypeName(obj));
-    return !!procedures && procedures.has(l);
+    return (!!procedures && procedures.has(l)) || platformProcedure(argType(obj), l) === true;
+  }
+
+  // The arguments of a method against what it takes (bsl-arg-types.mjs): the first of a wrong kind raises. Gives the call
+  // with the arguments computed, or as it is when the method takes anything.
+  checkedCall(obj, l, node) {
+    if (!node.args || isPrimitive(obj)) return node;
+    const type = argType(obj), entry = type && platformEntry(type);
+    if (entry) {
+      // The method is there, and takes as many.
+      const m = entry.methods.get(l), given = node.args.length;
+      const wrong = (type.includes('компоновк') || obj.hint || obj.k === 'global') && !m ? '' : !m ? 'Метод объекта не обнаружен (' + node.callee.name + ')' : m[4] >= 0 && given > m[4] ? 'Слишком много фактических параметров' : (given < m[3] && !type.includes('компоновк')) || (m && given < platformLeast(type, m[0].toLowerCase())) ? 'Недостаточно фактических параметров' : '';
+      if (wrong) { this.argList(node.args); this.fail(wrong, node); }
+    }
+    let refusals = type && node.args.length ? argRefusals(type, l) : null;
+    // The place is looked at before the method: its value is computed once.
+    if (!refusals && entry && entry.entry.coll && INDEXED.test(l) && node.args.length) refusals = [];
+    if (!refusals) return node;
+    const list = this.argList(node.args);
+    for (const a of list) if (a.value) a.value = this.force(a.value);
+    const at = refusedArg(refusals, list.map((a) => a.value), l);
+    if (at > 1) this.placeRefusal(obj, type, l, list.map((a) => a.value), node);
+    if (at) this.fail("Несоответствие типов (параметр номер '" + at + "')", node);
+    list.forEach((a, i) => { if (a.value && refusals[i]) a.value = argConverted(refusals[i], a.value); });
+    return { ...node, args: node.args.map((a, i) => (a ? { ...a, given: list[i] } : a)) };
+  }
+
+  // The reading methods of a collection nothing was put in, as 1C answers them (bsl-shapes.mjs); null — not known.
+  emptyCollection(rec, l, args, node) {
+    const type = argType(rec), entry = type && platformEntry(type), m = entry && entry.methods.get(l), own = m ? m[0].toLowerCase() : l;
+    if (!/^(количество|получить|найти)$/.test(own)) return null;
+    const x = args[0], code = shapeOf(type, own + '()');
+    if (code === undefined || (own !== 'количество' && (!x || (own === 'получить' ? x.k !== 'num' : x.k !== 'str' || !x.v)))) return null;
+    return code[0] === '!' ? this.fail(code.slice(1), node) : code === 'u' ? UNDEF : code === 'n0' ? num(0) : null;
+  }
+
+  // A property nothing here follows, as 1C gives it in a new object (bsl-shapes.mjs): its value while the code has called
+  // nothing that changes the object (fresh.on, shared with the objects it is made of), its type always; null — not known.
+  shapedMember(obj, name, l, node) {
+    const type = argType(obj), entry = type && platformEntry(type), p = entry && entry.properties.get(l);
+    const code = type ? shapeOf(type, p ? p[0].toLowerCase() : l) : undefined;
+    if (code === undefined) return null;
+    const root = obj.fresh, rest = code.slice(1);
+    if (code === '!r') this.fail('Поле объекта недоступно для чтения (' + name + ')', node);
+    if (code[0] === 'o') {
+      const made = hostChild(this.hostSide(), rest);
+      if (made) { obj.props.set(l, made); (obj.names ||= new Map()).set(l, name); return made; }
+      const child = this.newRec(rest, this.text(node));
+      child.exactType = true;
+      child.shown = (TYPE_SHOWN[rest] && TYPE_SHOWN[rest][1]) || rest;
+      if (root) child.fresh = root;
+      if (!root || !root.on) child.notComputed = this.text(node);
+      obj.props.set(l, child);
+      (obj.names ||= new Map()).set(l, name);
+      return child;
+    }
+    if (!root || !root.on) return null;
+    switch (code[0]) {
+      case '!': return this.fail(rest, node);
+      case 'u': return UNDEF;
+      case 'z': return { k: 'null' };
+      case 'n': return num(Number(rest));
+      case 's': return str(rest);
+      case 'b': return bool(rest === '1');
+      case 'e': return { k: 'enum', text: rest };
+      case 'd': return date('00010101000000');
+      default: return null;
+    }
+  }
+
+  // What 1C looks at before the types of the parameters after the first: the name of a new column, the place in a buffer, the column asked for.
+  placeRefusal(obj, type, l, values, node) {
+    if (type === 'буфердвоичныхданных' && values[0] && values[0].k === 'num' && obj.bytes && /^(получитьсрез|getslice|прочитать|read|записать|write)/.test(l)) {
+      const whole = /целое|int/.test(l), size = whole ? Number(/\d+$/.exec(l)[0]) / 8 : 0;
+      if (values[0].v < 0 || (whole && values[0].v + size > obj.bytes.length)) this.fail('Значение индекса выходит за границы диапазона', node);
+    }
+    if (/^коллекцияколонок(таблицы|дерева)значений$/.test(type)) {
+      const i = /^(добавить|add)$/.test(l) ? 0 : /^(вставить|insert)$/.test(l) ? 1 : -1, x = values[i];
+      if (x && isPrimitive(x) && x.k !== 'undef' && !isIdentifier(x.k === 'str' ? x.v.trim() : (this.stringOf(x) ?? 'А'))) this.fail('Неверное имя колонки', node);
+      if (/^(сдвинуть|move)$/.test(l) && values[0] && values[0].k === 'str') this.oneColumn({ columns: (obj.vt || obj.of || obj).columns }, values[0], node);
+    }
   }
 
   callMethod(obj, name, l, node) {
+    if (isEnglish(l)) { const ru = this.russianName(obj, l, 'methods'); if (ru) l = ru.toLowerCase(); }
+    if (this.strict) node = this.checkedCall(obj, l, node);
     if (obj.k === 'promise') {
       this.argList(node.args);
       if (this.strict) this.fail('Метод объекта не обнаружен (' + name + ')', node);
@@ -4962,6 +5895,11 @@ export class FormAnalyzer {
       // The arguments are computed before the call (their error comes first).
       this.argList(node.args);
       this.fail('Значение не является значением объектного типа (' + name + ')', node);
+    }
+    const clientApp = obj.k === 'global' && /^(клиентскоеприложение|clientapplication)$/i.test(obj.name);
+    if (this.onClient() && (clientApp || !CLIENT_NOT.has(obj.k))) {
+      const r = clientCall(this, obj, clientApp ? 'клиентскоеприложение' : argType(obj), l, node);
+      if (r && r.again) node = r.again; else if (r !== undefined) return r;
     }
     if (this.options.skipBsp && obj.k === 'module' && isBspFormModule(obj.name)) {
       this.note('bsp', 'пропущен вызов ' + obj.name + '.' + name);
@@ -4973,6 +5911,7 @@ export class FormAnalyzer {
       this.argList(node.args);
       this.fail('Обращение к процедуре объекта как к функции (' + name + ')', node);
     }
+    if ((l === 'метаданные' || l === 'metadata') && obj.k === 'data' && obj.path === 'Объект') { const md = this.ownMd(); if (md) return md; }
     // Объект.Ссылка.Метаданные(): a reference of one declared type is of that object, whatever its value.
     if ((l === 'метаданные' || l === 'metadata') && ((obj.declaredTypes && obj.declaredTypes.length === 1) || (obj.k === 'rec' && obj.exactType))) {
       const m = /^([\p{L}]+)(?:Ссылка|Объект)\.(.+)$/u.exec((obj.k === 'rec' ? obj.type : metadataRuntimeTypeName(obj.declaredTypes[0])) || '');
@@ -4982,17 +5921,28 @@ export class FormAnalyzer {
     // Свойство(Ключ, Значение) of a structure the analysis does not know: the
     // variable given for the value gets one it does not know either (not the
     // value it held before the call).
+    // ДанныеФормыСтруктура.Свойство of the object's data: its attributes, sections and what the form adds.
+    if ((l === 'свойство' || l === 'property') && dbOn(this) && obj.k === 'data' && /^объект$/i.test(obj.path) && this.ownerMeta()) {
+      const args = this.argList(node.args), key = args[0] && this.force(args[0].value);
+      if (key && key.k === 'str') {
+        const meta = this.ownerMeta(), want = key.v.trim().toLowerCase(), same = (x) => x.name.toLowerCase() === want;
+        const has = meta.attributes.some(same) || meta.tabular.some(same) || this.mocks.data.has('объект.' + want);
+        if (args[1] && args[1].ref) args[1].ref(has ? this.dataValue('Объект.' + key.v.trim()) : UNDEF);
+        return bool(has);
+      }
+    }
     if ((l === 'свойство' || l === 'property') && node.args.length > 1 && (obj.k === 'unknown' || obj.k === 'lazy' || obj.k === 'data')) {
       const args = this.argList(node.args);
       if (args[1] && args[1].ref) args[1].ref(unknown(this.text(node.args[1])));
       return unknown(this.text(node));
     }
     if (obj.k !== 'form') {
-      if (WRITE_METHODS.has(l) && obj.db && !obj.db.record) { if (dbWrite(this, obj, node.args.map((a) => (a ? this.force(this.eval(a)) : OMITTED)), node)) return UNDEF; this.action('write', this.text(node), node); }
+      if (WRITE_METHODS.has(l) && obj.db && !obj.db.record && !obj.db.tool) { if (dbWrite(this, obj, node.args.map((a) => (a ? this.force(this.eval(a)) : OMITTED)), node)) return UNDEF; this.action('write', this.text(node), node); }
       else if (WRITE_METHODS.has(l) && !(obj.db && obj.db.record && !this.cond.length) && !(obj.moves && !this.cond.length) && obj.k !== 'array' && obj.k !== 'struct') this.action('write', this.text(node), node);
       else if ((l === 'сообщить' || l === 'message') && obj.k === 'rec' && /^(СообщениеПользователю|UserMessage)$/i.test(obj.type || '')) {
         const t = obj.props.get('текст') || obj.props.get('text');
-        this.action('message', displayValue(t && this.force(t)) ?? 'текст не вычислен', node);
+        this.keepMessage(obj);
+        this.action('message', this.messageText(t && this.force(t)) ?? 'текст не вычислен', node);
       }
     }
     // ЭтотОбъект.ПолучитьМакет("Имя") in the object module: a template of the object.
@@ -5018,10 +5968,31 @@ export class FormAnalyzer {
           const template = a.k === 'str' ? this.templateValue(obj.coll, obj.name, a.v, node) : null;
           if (template) return template;
         }
+        // ХранилищаНастроек.X: the handlers of its module, with the settings as the storage of the platform is asked for them.
+        if (this.strict && /^(хранилищанастроек|settingsstorages)$/i.test(obj.coll) && /^(загрузить|load|сохранить|save|удалить|delete)$/.test(l)) {
+          const module = this.index.managerModule(obj.coll, obj.name), load = /^(загрузить|load)$/.test(l), save = /^(сохранить|save)$/.test(l);
+          const entry = module && module.get(load ? 'обработказагрузки' : save ? 'обработкасохранения' : 'обработкаудаления');
+          if (!entry) return unknown(this.text(node));
+          const given = node.args.map((a) => ({ value: a ? this.force(this.eval(a)) : UNDEF, ref: null })), at = (i) => given[i] || { value: UNDEF, ref: null };
+          let settings = UNDEF;
+          this.invokeEntry(module, entry, load ? [at(0), at(1), { value: UNDEF, ref: (v) => { settings = v; } }, at(2), at(3)] : save ? [at(0), at(1), at(2), at(3), at(4)] : [at(0), at(1), at(2)], false, node);
+          return load ? this.force(settings) : UNDEF;
+        }
         if (/^(константы|constants)$/i.test(obj.coll) && dbOn(this) && /^(получить|get|установить|set|создатьменеджерзначения|createvaluemanager)$/.test(l)) {
           if (l === 'создатьменеджерзначения' || l === 'createvaluemanager') return dbValueManager(this, obj.name);
           const r = dbConstant(this, obj.name, l, node.args[0] ? this.force(this.eval(node.args[0])) : OMITTED, node);
           if (r !== undefined) return r;
+        }
+        if ((l === 'создатьключзаписи' || l === 'createrecordkey') && dbOn(this)) { const r = dbRecordKey(this, obj.coll, obj.name, node.args[0] ? this.force(this.eval(node.args[0])) : OMITTED, node); if (r !== undefined) return r || unknown(this.text(node)); }
+        // РегистрыСведений.X.ПолучитьПоследнее(…), РегистрыНакопления.X.Остатки(…): over the tables of the data.
+        if (dbRegisterAsks(obj.coll, l) && dbOn(this) && !(this.index.managerModule(obj.coll, obj.name) || new Map()).get(l)) {
+          const r = dbRegister(this, obj, l, node.args.map((a) => (a ? this.force(this.eval(a)) : OMITTED)), (text, given) => {
+            const q = this.newRec('Запрос', 'Новый Запрос'); q.params = queryParams();
+            for (const [n, v] of given) q.params.set(n.toLowerCase(), v);
+            const ran = this.mockQuery(q, str(text));
+            return ran && ran[0] && ran[0].result ? ran[0] : null;
+          }, node);
+          if (r !== undefined) return r || unknown(this.text(node));
         }
         // Data outside the object: a constant, the last record of an information register.
         if (/^(константы|constants)$/i.test(obj.coll) && (l === 'получить' || l === 'get')) return this.dataValue('Константы.' + obj.name);
@@ -5050,7 +6021,7 @@ export class FormAnalyzer {
         if ((l === 'выбрать' || l === 'select') && !node.args.length && dbOn(this) && refTypeOf(obj.coll + '.' + obj.name + '.X')) {
           const q = this.newRec('Запрос', 'Новый Запрос'); q.params = queryParams();
           const ran = this.mockQuery(q, str('ВЫБРАТЬ * ИЗ ' + refTypeOf(obj.coll + '.' + obj.name + '.X').replace('Ссылка.', '.') + ' КАК Т'));
-          if (ran && ran[0]) return { ...this.newRec('ВыборкаИзРезультатаЗапроса'), exactType: true, rows: ran[0].result, pos: -1 };
+          if (ran && ran[0]) return { ...this.newRec('ВыборкаИзРезультатаЗапроса'), exactType: true, rows: ran[0].result, columnList: ran[0].resultColumns, pos: -1 };
         }
         // Документы.X.ПолучитьСсылку(УникальныйИдентификатор): a new identifier without it.
         if ((l === 'получитьссылку' || l === 'getref') && refTypeOf(obj.coll + '.' + obj.name + '.X') && !/^(перечисления|enums)$/i.test(obj.coll)) {
@@ -5061,7 +6032,7 @@ export class FormAnalyzer {
         // A new object of the metadata object: Справочники.X.СоздатьЭлемент(), РегистрыСведений.X.СоздатьНаборЗаписей().
         const created = !node.args.length && MANAGER_CREATES[String(obj.coll).toLowerCase()];
         if (created && created[l] && dbOn(this)) {
-          const reg = REGISTER_DIRS[created[l].replace(/(НаборЗаписей|МенеджерЗаписи)$/, '').toLowerCase()], own = reg ? (/НаборЗаписей$/.test(created[l]) ? dbSet(this, reg, obj.name) : dbRecord(this, reg, obj.name)) : dbObject(this, obj.coll, obj.name);
+          const reg = REGISTER_DIRS[created[l].replace(/(НаборЗаписей|МенеджерЗаписи)$/, '').toLowerCase()], own = reg ? (/НаборЗаписей$/.test(created[l]) ? dbSet(this, reg, obj.name) : dbRecord(this, reg, obj.name)) : dbObject(this, obj.coll, obj.name) || toolObject(this, obj.coll, obj.name);
           if (own) return own;
         }
         if (created && created[l]) { const rec = this.newRec(created[l] + '.' + obj.name); rec.exactType = true; this.newSections(rec, obj, created[l]); return rec; }
@@ -5070,6 +6041,8 @@ export class FormAnalyzer {
       case 'form': {
         const fm = this.formMethod(l, node);
         if (fm !== undefined) return fm;
+        // Форма.ПолучитьФункциональнуюОпциюФормы(…) from a common module: what the form's own code would get.
+        if (dbOn(this) && /^(получитьфункциональнуюопциюформы|getformfunctionaloption|установитьпараметрыфункциональныхопцийформы|setformfunctionaloptionparameters)$/.test(l)) return this.builtin(l, node);
         const entry = this.formModule && this.formModule.get(l);
         if (entry) return this.invokeEntry(this.formModule, entry, this.argList(node.args), true, node);
         return unknown(this.text(node));
@@ -5077,8 +6050,19 @@ export class FormAnalyzer {
       case 'items': return this.itemsMethod(l, node);
       case 'item': {
         const args = node.args.map((a) => (a ? this.eval(a) : UNDEF));
+        // ПолучитьДействие: what the code set, else the handler of Form.xml, else an empty string.
+        if ((l === 'получитьдействие' || l === 'getaction') && dbOn(this) && obj.node.fromXml) {
+          const event = node.args[0] ? this.force(this.eval(node.args[0])) : UNDEF, name = event.k === 'str' && itemEventOf(event.v);
+          if (name) {
+            const set = obj.node.actions && obj.node.actions.get(name);
+            if (set) return set;
+            const h = this.model.handlers.find((x) => x.name === name && String(x.owner || '').toLowerCase() === obj.node.name.toLowerCase());
+            return str(h ? h.handler || '' : '');
+          }
+        }
         if (l === 'установитьдействие' || l === 'setaction') {
           const handler = plain(this.force(args[1]));
+          if (itemEventOf(plain(args[0])) && !this.cond.length) (obj.node.actions ||= new Map()).set(itemEventOf(plain(args[0])), this.force(args[1]));
           this.emit({ op: 'setAction', item: obj.node.name, event: plain(args[0]), handler, handlerAt: /^⟨/.test(handler) ? null : this.procedureAt(handler) }, node);
           return UNDEF;
         }
@@ -5104,8 +6088,12 @@ export class FormAnalyzer {
           const key = args[0] && args[0].value;
           if (key && key.k === 'str') {
             const k = key.v.toLowerCase();
-            const has = this.model.parameters.has(k) || STD_PARAMS.has(k);
+            // A form of an object has no parameters of a list, and the other way round (checked by БСП: «Отбор» and «ТекущаяСтрока» — a list).
+            const list = dbOn(this) && this.ownerMeta() && this.model.attributes.has('объект') && /^(отбор|filter|текущаястрока|currentrow|множественныйвыбор|multipleselect|режимвыбора|choicemode)$/.test(k);
+            const has = this.model.parameters.has(k) || (STD_PARAMS.has(k) && !list);
             // Not declared: where the method gives Истина the variable holds a value, so it is not known here.
+            // With the data of a base the parameters given are among them: another one is not there.
+            if (!has && dbOn(this) && !this.mocks.data.has('параметры.' + k)) { if (args[1] && args[1].ref) args[1].ref(UNDEF); return FALSE; }
             if (args[1] && args[1].ref) args[1].ref(has ? { k: 'data', path: 'Параметры.' + key.v } : unknown(this.text(node.args[1])));
             // A parameter the form does not declare may still be passed by the
             // opening code (extensions do it freely): both branches are explored,
@@ -5122,7 +6110,7 @@ export class FormAnalyzer {
       case 'array': return this.arrayMethod(obj, l, node);
       case 'mdenum': case 'enum':
         // A value of a system enumeration (ВидДвиженияНакопления.Приход) has no methods.
-        if (obj.k === 'enum' && !obj.mock && obj.field == null && this.exact() && /^[\p{L}]+\.[\p{L}\d_]+$/u.test(obj.text) && !/^(ЦветаСтиля|ШрифтыСтиля|БиблиотекаКартинок)\./i.test(obj.text)) throw new BslException('Значение не является значением объектного типа (' + name + ')');
+        if (this.exact() && plainEnum(obj)) throw new BslException('Значение не является значением объектного типа (' + name + ')');
         // A reference or an enumeration value from the data is filled, a data set's
         // "<заполнено>" too; the empty reference is the one named ПустаяСсылка.
         if ((l === 'пустая' || l === 'isempty') && (obj.k === 'mdenum' || obj.mock)) return bool(/\.(ПустаяСсылка|EmptyRef)(\(\))?$/i.test(obj.text));
@@ -5131,10 +6119,15 @@ export class FormAnalyzer {
           const date = dbReference(this, obj, 'дата');
           if (date && this.force(date).k === 'date') return newMoment(this.hostSide(), this.force(date), obj);
         }
+        if (obj.k === 'mdenum' && dbOn(this) && /^(принадлежитэлементу|belongstoitem|уровень|level)$/.test(l)) {
+          const r = dbBranch(this, obj, l, l === 'уровень' || l === 'level' ? null : node.args[0] ? this.force(this.eval(node.args[0])) : UNDEF, node);
+          if (r) return r;
+        }
         if ((l === 'получитьобъект' || l === 'getobject') && obj.k === 'mdenum' && dbOn(this)) return dbGetObject(this, obj) || unknown(this.text(node));
         // The identifier of a reference given by it: zeros of the empty one.
         if ((l === 'уникальныйидентификатор' || l === 'uuid') && obj.k === 'mdenum' && !obj.mock && !/^(перечисления|enums)\./i.test(obj.text)) {
           const id = refId(this.mocks, obj.text);
+          if (!id && this.needs) this.needs.object(obj.text);
           if (id) return this.hostSide().uuidOf(id);
         }
         // The reference's metadata object: Документы.X.<имя>.Метаданные() is Документ.X.
@@ -5145,6 +6138,11 @@ export class FormAnalyzer {
         }
         return unknown(this.text(node));
       case 'global':
+        // The interface the configuration is made for, where the client has not chosen another.
+        if (/^(клиентскоеприложение|clientapplication)$/i.test(obj.name) && /^(текущийвариантинтерфейса|currentinterfacevariant)$/.test(l) && dbOn(this)) {
+          const mode = (/<InterfaceCompatibilityMode>([^<]*)/.exec(this.index.source.read('', 'Configuration.xml') || '') || [])[1] || '';
+          return { k: 'enum', text: 'ВариантИнтерфейсаКлиентскогоПриложения.' + (/^Taxi/.test(mode) ? 'Такси' : /^Version8_5/.test(mode) ? 'Версия8_5' : 'Версия8_2') };
+        }
         if (/^(пользователиинформационнойбазы|infobaseusers)$/i.test(obj.name) && (l === 'текущийпользователь' || l === 'currentuser') && dbOn(this)) return this.baseUser();
         return unknown(this.text(node));
       case 'mdcoll':
@@ -5162,10 +6160,10 @@ export class FormAnalyzer {
       case 'rec': return this.recMethod(obj, name, l, node);
       case 'typedesc': {
         if ((l === 'типы' || l === 'types') && obj.types.some((t) => /^⟨тип колонки/.test(t))) return unknown(this.text(node));
-        if (l === 'типы' || l === 'types') return { k: 'array', items: obj.types.map((t) => ({ k: 'type', name: t })), conds: obj.types.map(() => null) };
+        if (l === 'типы' || l === 'types') return { k: 'array', items: this.typesOf(obj).map((t) => ({ k: 'type', name: t })), conds: this.typesOf(obj).map(() => null) };
         if (l === 'привестизначение' || l === 'adjustvalue') {
           const value = node.args[0] ? this.force(this.eval(node.args[0])) : UNDEF;
-          const r = adjustValue(obj, value);
+          const r = this.typedObject(obj, value) || adjustValue(obj, this.saidValue(obj, value) || value);
           return r || unknown(this.text(node));
         }
         if (l === 'содержиттип' || l === 'containstype') {
@@ -5185,17 +6183,25 @@ export class FormAnalyzer {
           if (this.strict && a.k === 'str' && this.index.source) { const m = mdFindFull(this.index.source, a.v); return m === undefined ? unknown(this.text(node)) : m || UNDEF; }
           return a.k === 'str' ? mdByFullName(a.v) || (mdOtherKind(a.v) ? unknown(this.text(node)) : UNDEF) : unknown(this.text(node));
         }
+        if ((l === 'получитьименапредопределенных' || l === 'getpredefinednames') && obj.path.length === 2 && PREDEFINED_DIRS.has(obj.path[0]) && this.index.source) {
+          const names = ['', ...this.index.source.extensions].flatMap((o) => parsePredefined(this.index.source.read(o, obj.path[0] + '/' + obj.path[1] + '/Ext/Predefined.xml') || '')).map((p) => p.name).filter(Boolean);
+          return { k: 'array', items: [...new Set(names)].map(str), conds: [...new Set(names)].map(() => null), fixed: true };
+        }
         // Метаданные.НайтиПоТипу(ТипЗнч(Ссылка)): ДокументСсылка.X is Документ.X.
         if ((l === 'найтипотипу' || l === 'findbytype') && obj.path.length === 0) {
           const a = node.args[0] ? this.force(this.eval(node.args[0])) : UNDEF;
-          const m = a.k === 'type' ? /^([\p{L}]+)Ссылка\.(.+)$/u.exec(a.name) : null;
-          return m ? mdByFullName(m[1] + '.' + m[2]) || UNDEF : unknown(this.text(node));
+          if (this.strict && (isPrimitive(a) || isCollection(a)) && !a.mock) this.fail("Несоответствие типов (параметр номер '1')", node);
+          return a.k === 'type' && !/^⟨/.test(a.name) ? mdOfType(this.index.source, a.name) || UNDEF : unknown(this.text(node));
         }
         if (/^(количество|count|содержит|contains|получить|get|индекс|indexof)$/.test(l) && (obj.path.length === 1 || obj.path.length === 3 || obj.path.length === 5 || obj.path[0] === 'DefaultRoles' || obj.path[0] === 'Subsystems' || obj.path[0] === 'CommonAttributes')) {
           const all = mdChildren(this.index.source, obj), x = node.args[0] ? this.force(this.eval(node.args[0])) : UNDEF;
+          if (this.strict && node.args[0] && /^(содержит|contains|индекс|indexof)$/.test(l) && !x.mock && (isPrimitive(x) || isCollection(x))) this.fail("Несоответствие типов (параметр номер '1')", node);
           if (all) {
             if (l === 'количество' || l === 'count') return num(all.length);
+            if (this.strict && /^(получить|get)$/.test(l) && x.k !== 'num' && (isPrimitive(x) || isCollection(x) || ['undef', 'null', 'type', 'typedesc'].includes(x.k))) this.fail("Несоответствие типов (параметр номер '1')", node);
+            if (this.strict && /^(получить|get)$/.test(l) && x.k === 'num' && (x.v < 0 || Math.floor(x.v) >= all.length)) this.fail('Значение индекса выходит за границы диапазона', node);
             if (l === 'получить' || l === 'get') return (x.k === 'num' && all[Math.floor(x.v)]) || unknown(this.text(node));
+            if (this.strict && x.k !== 'md' && (isPrimitive(x) || x.k === 'undef' || isCollection(x))) this.fail("Несоответствие типов (параметр номер '1')", node);
             const at = x.k === 'md' ? all.findIndex((m) => mdEqual(m, x)) : x.k === 'undef' ? -1 : null;
             if (at !== null) return /^(содержит|contains)$/.test(l) ? bool(at >= 0) : num(at);
           }
@@ -5208,6 +6214,7 @@ export class FormAnalyzer {
         }
         // Метаданные.ОбщиеМодули.Найти(Имя): the object when its descriptor is in the
         // configuration or an extension, Неопределено otherwise.
+        if (this.strict && (l === 'найти' || l === 'find') && obj.path.length && node.args.length === 1) { const x = this.force(this.eval(node.args[0])); if ((isPrimitive(x) && x.k !== 'str') || isCollection(x)) return UNDEF; }
         if ((l === 'найти' || l === 'find') && obj.path.length === 1 && /^[A-Z]/.test(String(obj.path[0]))) {
           const a = node.args[0] ? this.force(this.eval(node.args[0])) : UNDEF;
           if (a.k === 'str') {
@@ -5288,6 +6295,12 @@ export class FormAnalyzer {
   arrayMethod(arr, l, node) {
     // A fixed collection has no methods that change it.
     if (this.strict && arr.fixed && FIXED_CHANGES.test(l)) this.fail('Метод объекта не обнаружен (' + node.callee.name + ')', node);
+    if (this.strict && !arr.set && !arr.part) this.checkIndex(arr, l, node);
+    // An exported method of the module of a set of records.
+    if (arr.set && dbOn(this)) {
+      const module = this.index.recordSetModule(arr.set.dir, arr.set.name), entry = module && module.get(l);
+      if (entry) return this.withSelf(module, arr, () => this.force(this.invokeEntry(module, entry, this.argList(node.args), false, node)));
+    }
     if (arr.valueList) {
       const r = this.valueListMethod(arr, l, node);
       if (r !== undefined) return r;
@@ -5300,27 +6313,47 @@ export class FormAnalyzer {
     return out;
   }
 
+  // Получить, Удалить, Установить, Сдвинуть by a place the collection has not.
+  checkIndex(arr, l, node) {
+    if (!INDEXED.test(l) || !node.args.length || !argType(arr) || arr.openList || arr.conds.some(Boolean) || this.cond.length) return;
+    const given = node.args.map((a) => a && (a.given ? a.given.value : null));
+    const at = given[0] && this.force(given[0]), out = 'Значение индекса выходит за границы диапазона';
+    if (!at) return;
+    const remove = /^(удалить|delete)$/.test(l), insert = /^(вставить|insert)$/.test(l);
+    if (at.k === 'num') {
+      const i = at.v > -1 && at.v < 0 ? 0 : Math.floor(at.v);
+      if (insert ? arr.valueList && i > arr.items.length : i < 0 || i >= arr.items.length) this.fail(out, node);
+    } else if (!insert && at.k === 'struct' && (arr.valueTable || arr.treeRows || arr.valueList) && !arr.items.includes(at)) {
+      this.fail(arr.treeRows && remove ? "Недопустимое значение параметра (параметр номер '1') (Строка не принадлежит коллекции)" : out, node);
+    } else if (remove && arr.valueTable && isPrimitive(at)) this.fail("Несоответствие типов (параметр номер '2')", node);
+  }
+
   // СписокЗначений: elements { Значение, Представление }. The choice list of a
   // field is recorded as its property after each change.
   valueListMethod(arr, l, node) {
     const args = node.args.map((a) => (a ? this.force(this.eval(a)) : UNDEF));
     const element = (value, text, mark) => this.born({ k: 'struct', listItem: true, map: new Map([['значение', { name: 'Значение', value }], ['представление', { name: 'Представление', value: text }], ['пометка', { name: 'Пометка', value: mark && mark.k === 'bool' ? mark : FALSE }]]) });
+    const td = this.strict && arr.listProps && arr.listProps.get('типзначения');
+    const typed = (x) => (td && td.k === 'typedesc' && KNOWN.has(x.k) ? adjustValue(td, x) || x : x);
+    const words = (x) => (x && x.k === 'str' ? x : this.strict && x && !x.omitted && (isPrimitive(x) || ['array', 'struct', 'rec', 'type', 'typedesc', 'enum', 'mdenum'].includes(x.k)) && x.k !== 'undef' ? this.stringValue(x) : str(''));
     const valueOf = (x) => (x.k === 'struct' && x.map.get('значение') ? this.force(x.map.get('значение').value) : UNDEF);
     let out;
     switch (l) {
       case 'добавить': case 'add':
-        out = element(args[0] || UNDEF, args[1] && args[1].k === 'str' ? args[1] : str(''), args[2]);
+        out = element(typed(args[0] || UNDEF), words(args[1]), args[2]);
         arr.items.push(out); arr.conds.push(this.cond.length ? [...this.cond] : null);
         break;
       case 'вставить': case 'insert':
         if (!args[0] || args[0].k !== 'num') return UNDEF;
-        out = element(args[1] || UNDEF, args[2] && args[2].k === 'str' ? args[2] : str(''));
+        out = element(typed(args[1] || UNDEF), words(args[2]), this.strict ? args[3] : undefined);
+        args[0] = num(Math.trunc(args[0].v));
+        if (this.strict && !arr.openList && !arr.open && (args[0].v < 0 || args[0].v > arr.items.length)) this.fail('Значение индекса выходит за границы диапазона', node);
         arr.items.splice(args[0].v, 0, out); arr.conds.splice(args[0].v, 0, this.cond.length ? [...this.cond] : null);
         break;
       case 'загрузитьзначения': case 'loadvalues':
         if (!args[0] || args[0].k !== 'array') return unknown(this.text(node));
         arr.items.length = 0; arr.conds.length = 0; arr.openList = false;
-        for (const x of args[0].items) { arr.items.push(element(this.force(x), str(''))); arr.conds.push(null); }
+        for (const x of args[0].items) { const y = this.force(x); arr.items.push(element((td && this.converted(td, y)) || y, str(''))); arr.conds.push(null); }
         out = UNDEF;
         break;
       case 'найтипозначению': case 'findbyvalue': {
@@ -5412,6 +6445,91 @@ export class FormAnalyzer {
     this.emit({ op: 'setProp', item: arr.ofItem.name, prop: 'СписокВыбора', value: texts, known: true, list }, node);
   }
 
+  checkTarget(target, st) {
+    const plain = (n) => n.t === 'id' || (n.t === 'member' && plain(n.obj));
+    if (!['member', 'index'].includes(target.t) || !plain(target.obj)) return;
+    const obj = this.force(this.eval(target.obj));
+    if (target.t === 'member') {
+      if (isPrimitive(obj) || obj.k === 'undef') this.fail('Значение не является значением объектного типа (' + target.name + ')', st);
+      if (obj.k === 'struct' && !obj.isMap && !obj.open && !obj.columns && !obj.owner && !obj.ofData && !obj.dcsType && !obj.map.has(target.lname)) this.fail('Поле объекта не обнаружено (' + target.name + ')', st);
+    } else if (argType(obj) === 'массив' && target.index && target.index.t === 'lit' && target.index.v.k === 'num' && target.index.v.v >= obj.items.length) this.fail('Индекс находится за границами массива', st);
+  }
+  zeroUuid() {
+    const rec = this.newRec('УникальныйИдентификатор', 'Новый УникальныйИдентификатор');
+    rec.exactType = true;
+    rec.uuid = '00000000-0000-0000-0000-000000000000';
+    return rec;
+  }
+
+  // What a column of one type holds in a new row and ПривестиЗначение gives of nothing (1C 8.5.4): an empty reference, the
+  // first value of a system enumeration, a new object. null: a plain type or one not known here.
+  typedDefault(type) {
+    if (/^cfg:\w+Ref\./.test(type)) type = typeName(type) || type;
+    if (/^[\p{L}]+Ссылка\.[\p{L}\d_]+$/u.test(type)) return emptyRefByType(type);
+    const first = enumDefault(type);
+    if (first) return { k: 'enum', text: type + '.' + first };
+    const l = type.toLowerCase();
+    if (l === 'уникальныйидентификатор' || l === 'uuid') return this.zeroUuid();
+    if (l === 'картинка' || l === 'picture') return { k: 'enum', text: 'БиблиотекаКартинок.ПустаяКартинка' };
+    const part = this.strict && this.options.computing && /КомпоновкиДанных$/i.test(type) ? dcDefault(this.hostSide(), type) : null;
+    if (part) return part;
+    if (/^(параметрвыбора|choiceparameter)$/.test(l)) return this.construct({ t: 'new', ltype: l, type, typeName: type, name: type, args: [str(''), UNDEF].map((v) => ({ t: 'lit', v })), line: 0 });
+    const make = /^(массив|структура|соответствие|списокзначений|таблицазначений|деревозначений|описаниетипов|стандартныйпериод|стандартнаядатаначала|компоновщикнастроеккомпоновкиданных|цвет|шрифт|array|structure|map|valuelist|valuetable|valuetree|typedescription|standardperiod|color|font)$/.test(l);
+    if (!make) return null;
+    const color = l === 'цвет' || l === 'color';
+    const v = this.makeValue({ t: 'new', ltype: l, type, typeName: type, name: type, args: color ? [0, 0, 0].map(() => ({ t: 'lit', v: num(0) })) : [], line: 0 });
+    if (l === 'шрифт' || l === 'font') { v.exactType = true; v.shown = 'Шрифт диалогов и меню'; }
+    return v.k === 'unknown' ? null : v;
+  }
+  // The type of a cell of a value table's or a tree's row, or undefined.
+  cellType(row, l) {
+    const owner = row.owner, types = owner && (owner.columnTypes || (this.strict && owner.tree && owner.tree.holder && owner.tree.holder.columnTypes));
+    return types ? types.get(l) : undefined;
+  }
+  // Where a string is among the types and the value's own is not: the value's text; null — not so.
+  saidValue(td, value) {
+    if (!this.strict || !td.types.some((t) => /^(строка|string)$/i.test(t)) || isPrimitive(value) || value.k === 'undef' || value.k === 'null') return null;
+    const own = value.k === 'mdenum' ? refTypeOf(value.text) : value.k === 'enum' && value.field == null ? value.text.split('.')[0] : valueTypeName(value);
+    if (!own || td.types.some((t) => t.toLowerCase() === own.toLowerCase() || /⟨|^(любаяссылка|anyref)$/i.test(t))) return null;
+    const text = this.stringOf(value);
+    return text == null ? null : str(text);
+  }
+  // A value put into a place of the type; undefined: as it is.
+  converted(td, value) {
+    const x = this.force(value);
+    const said = this.saidValue(td, x);
+    return said || this.typedObject(td, x) || (KNOWN.has(x.k) ? adjustValue(td, x) : null) || undefined;
+  }
+  // A value put where objects of a type are kept: itself when it is of the type, else the default one. null: not known.
+  typedObject(td, value) {
+    if (!this.strict || !td || td.k !== 'typedesc' || !td.types.length || td.types.some((t) => /⟨/.test(t))) return null;
+    const kind = value.k === 'enum' && value.field == null && !value.mock ? /^[^.]+/.exec(value.text || '') : null;
+    const own = isPrimitive(value) || value.k === 'undef' || value.k === 'null' ? '' : kind ? kind[0] : value.k === 'typedesc' ? 'ОписаниеТипов' : value.k === 'mdenum' ? null : valueTypeName(value);
+    if (own == null) return null;
+    if (own && td.types.some((t) => t.toLowerCase() === own.toLowerCase())) return value;
+    if (td.types.length > 1) return null;
+    return SIMPLE_TYPES[td.types[0].toLowerCase()] || /Ссылка\./.test(td.types[0]) ? null : this.typedDefault(td.types[0]);
+  }
+  // The rows there are take the default of a column added.
+  fillColumn(rows, c, type) {
+    for (const row of rows) {
+      const v = type && !row.map.has(c) ? this.typedDefault(type) : null;
+      if (v) this.setField(row, c, { name: c, value: v });
+      if (row.treeChildren) this.fillColumn(row.treeChildren.items, c, type);
+    }
+  }
+
+  // The references of a new row of a tabular section or of a set: the empty one of their type, of several types — Неопределено.
+  emptyReferences(arr, row) {
+    if (!this.strict) return;
+    for (const [c, type] of arr.columns || []) {
+      if (row.map.has(c) || emptyOfType(type) !== EMPTY_REF) continue;
+      const td = arr.columnTypes && arr.columnTypes.get(c), name = arr.columnNames && arr.columnNames.get(c) || c;
+      const v = td && td.types ? (td.types.length === 1 ? this.typedDefault(td.types[0]) : UNDEF) : this.typedDefault(type);
+      if (v) row.map.set(c, { name, value: v });
+    }
+  }
+
   // A value table's new row: its columns of a collection type hold a new one.
   addTableRow(arr, node, src = this.frame && this.frame.src ? this.frame.src.name : '?') {
     // Where the row was added: adapters show it as the source of what the row gives.
@@ -5420,8 +6538,12 @@ export class FormAnalyzer {
       if (c === ANY_COLUMN) continue;
       const kind = rowCollectionKind(type);
       const v = kind === 'array' ? { k: 'array', items: [], conds: [] }
-        : kind === 'struct' ? this.born({ k: 'struct', map: new Map() })
-        : kind === 'filter' ? this.born(dcsNode('ОтборКомпоновкиДанных')) : null;
+        : kind === 'struct' || kind === 'map' ? this.born({ k: 'struct', map: new Entries(), ...(kind === 'map' ? { isMap: true } : {}) })
+        : kind === 'filter' && this.options.computing ? dcDefault(this.hostSide(), 'ОтборКомпоновкиДанных')
+        : kind === 'filter' ? this.born(dcsNode('ОтборКомпоновкиДанных'))
+        : this.strict && kind === 'list' ? { k: 'array', items: [], conds: [], valueList: true }
+        : this.strict && kind === 'table' ? { k: 'array', items: [], conds: [], tabular: true, valueTable: true, columns: new Map() }
+        : this.strict ? (type ? this.typedDefault(type) : null) : null;
       if (v) row.map.set(c, { name: c, value: v });
     }
     row.owner = arr;
@@ -5430,6 +6552,7 @@ export class FormAnalyzer {
   }
 
   collectionMethod(arr, l, node, args) {
+    if (arr.ofObject && DB_CHANGES.test(l)) dbChanged(this, arr.ofObject);
     // НаборыДанных.Найти("Имя"): the data set, or Неопределено.
     if (arr.dcsSets && (l === 'найти' || l === 'find') && args.length === 1) {
       const x = this.force(args[0]);
@@ -5449,6 +6572,8 @@ export class FormAnalyzer {
         // A tabular section's Добавить() makes a row and returns it.
         const row = arr.tabular && !args.length ? this.born({ k: 'struct', map: new Map(), columns: arr.columns }) : null;
         if (row) ownRow(arr, row);
+        if (row && this.strict && arr.treeRows) for (const [c, type] of arr.columns || []) this.fillColumn([row], c, type);
+        if (row && !arr.set) this.emptyReferences(arr, row);
         if (row && arr.set) dbNewRecord(this, arr, row);
         arr.items.push(row || args[0] || UNDEF); arr.conds.push(this.entryCond(arr));
         return row || UNDEF;
@@ -5459,7 +6584,11 @@ export class FormAnalyzer {
         // A value table's Вставить(Индекс) makes a row there and returns it.
         if ((arr.valueTable || arr.tabular) && args.length === 1) {
           const row = ownRow(arr, this.born({ k: 'struct', map: new Map(), columns: arr.columns }));
-          arr.items.splice(at.v, 0, row); arr.conds.splice(at.v, 0, this.entryCond(arr));
+          if (this.strict) for (const [c, type] of arr.columns || []) this.fillColumn([row], c, type);
+          if (arr.tabular && !arr.set) this.emptyReferences(arr, row);
+          if (arr.set) dbNewRecord(this, arr, row);
+          const place = at.v < 0 ? arr.items.length : at.v;
+          arr.items.splice(place, 0, row); arr.conds.splice(place, 0, this.entryCond(arr));
           return row;
         }
         // Past the end the array grows with Неопределено up to the index (1C).
@@ -5478,16 +6607,26 @@ export class FormAnalyzer {
         const rows = (x) => JSON.stringify(x.items.map((r) => rawValue({ k: 'array', tabular: true, items: [r], conds: [null] })));
         if (!arr.conds.some(Boolean) && rows(arr) === rows(from)) return UNDEF;
         loadRows(arr, from, this.entryCond(arr));
-        if (arr.set) for (const row of arr.items) dbNewRecord(this, arr, row);
+        // The records put in have no number until they are written.
+        if (arr.set) for (const row of arr.items) { row.map.delete('номерстроки'); dbNewRecord(this, arr, row); }
+        // The data of a form keep values of their types: Null of a query is the empty one.
+        if (this.strict && !arr.part && !arr.set && arr.columnTypes && (arr.formData || !arr.valueTable)) for (const row of arr.items) for (const [c, td] of arr.columnTypes) { const f = row.map.get(c), x = f && this.force(f.value), v = x && x.k === 'null' && td && this.converted(td, x); if (v) row.map.set(c, { ...f, value: v }); }
+        // A column the table loaded has not is empty of its type in the section (checked in 1C 8.3.27).
+        if (this.strict && !arr.set && (arr.part || arr.formData || !arr.valueTable) && arr.columnTypes) for (const [c, td] of arr.columnTypes) {
+          if (!td || td.k !== 'typedesc' || td.types.length !== 1 || /^номерстроки$/.test(c)) continue;
+          const v = adjustValue(td, UNDEF) || this.typedDefault(td.types[0]);
+          if (v && v.k !== 'undef') for (const row of arr.items) if (!row.map.has(c)) row.map.set(c, { name: (arr.columnNames && arr.columnNames.get(c)) || c, value: v });
+        }
         return UNDEF;
       }
       case 'количество': case 'count': return this.someUncertain(arr.conds) ? unknown(this.text(node)) : num(arr.items.length);
       case 'итог': case 'total': {
         // The sum of a column over the rows (empty cells count as 0).
-        const col = args[0] && args[0].k === 'str' ? args[0].v.toLowerCase() : null;
+        const col = args[0] ? this.oneColumn(arr, this.force(args[0]), node) : null;
         if (!col || arr.conds.some(Boolean)) return unknown(this.text(node));
-        let sum = 0;
-        for (const row of arr.items) {
+        let sum = num(0);
+        const deep = arr.treeRows && args[1] && this.truth(this.force(args[1])) === true;
+        for (const row of deep ? treeRowsOf(arr, true) : arr.items) {
           const f = row.k === 'struct' ? row.map.get(col) : null;
           // A column the tabular section does not store is the form's additional
           // one, which the code fills in ways not followed here: unknown in a row of
@@ -5495,10 +6634,12 @@ export class FormAnalyzer {
           if (!f && row.ofData && arr.columns && !arr.columns.has(col)) return unknown(this.text(node));
           const x = f ? this.force(f.value) : null;
           if (!f || x.k === 'undef') continue;
+          // What is no number adds nothing.
+          if (this.strict && (isPrimitive(x) || CONSTANT.has(x.k)) && x.k !== 'num') continue;
           if (x.k !== 'num') return unknown(this.text(node));
-          sum += x.v;
+          sum = decOp('+', sum, x);
         }
-        return num(Math.round(sum * 1e6) / 1e6);
+        return sum;
       }
       case 'найтистроки': case 'findrows': {
         // The rows whose columns hold all the values of the filter structure.
@@ -5506,6 +6647,7 @@ export class FormAnalyzer {
         if (arr.treeRows) {
           const deep = args[1] ? this.force(args[1]) : FALSE;
           if (filter.k !== 'struct' || deep.k !== 'bool') return unknown(this.text(node));
+          this.checkFilter(arr, filter, node);
           const found = [];
           for (const row of treeRowsOf(arr, deep.v)) {
             let all = true;
@@ -5519,6 +6661,9 @@ export class FormAnalyzer {
           return { k: 'array', items: found, conds: found.map(() => null) };
         }
         if (!arr.valueTable && !arr.tabular || filter.k !== 'struct') return unknown(this.text(node));
+        this.checkFilter(arr, filter, node);
+        // By an empty structure nothing is found.
+        if (this.strict && arr.valueTable && !arr.part && !filter.map.size && !filter.open) return { k: 'array', items: [], conds: [] };
         const found = [];
         for (const row of arr.items) {
           let all = true;
@@ -5532,7 +6677,10 @@ export class FormAnalyzer {
         return { k: 'array', items: found, conds: found.map(() => null) };
       }
       case 'найтипоидентификатору': case 'findbyid':
+        if (this.strict && arr.valueList) return arr.items.find((x) => { const id = args[0] && this.force(args[0]); return id && sameValue(this.listItemId(arr, x), id.k === 'num' ? num(Math.trunc(id.v)) : id); }) || UNDEF;
         return args[0] && args[0].k === 'num' ? arr.items[args[0].v] || UNDEF : unknown(this.text(node));
+      // No dialog where a value is computed.
+      case 'выбратьстроку': case 'chooserow': if (this.strict && arr.valueTable) { if (args[1] && !args[1].omitted && !['struct', 'undef', 'unknown'].includes(args[1].k)) this.fail("Несоответствие типов (параметр номер '2')", node); return UNDEF; } return unknown(this.text(node));
       case 'получить': case 'get': return args[0] && args[0].k === 'num' ? arr.items[Math.floor(args[0].v)] || UNDEF : unknown(this.text(node));
       case 'установить': case 'set': {
         const i = args[0] && this.force(args[0]);
@@ -5556,7 +6704,7 @@ export class FormAnalyzer {
           const cols = args[1] ? this.force(args[1]) : null;
           const deep = args[2] ? this.force(args[2]) : FALSE;
           if ((cols && cols.k !== 'str' && cols.k !== 'undef') || deep.k !== 'bool' || this.someUncertain(arr.conds)) return unknown(this.text(node));
-          const names = cols && cols.k === 'str' ? cols.v.split(',').map((c) => c.trim().toLowerCase()).filter(Boolean) : [...arr.columns.keys()].filter((c) => c !== ANY_COLUMN);
+          const names = cols && cols.k === 'str' ? this.columnList(arr, cols.v, node) : [...arr.columns.keys()].filter((c) => c !== ANY_COLUMN);
           const value = this.force(args[0] || UNDEF);
           let unsure = arr.columns.has(ANY_COLUMN);
           for (const row of treeRowsOf(arr, deep.v)) for (const c of names) {
@@ -5571,7 +6719,7 @@ export class FormAnalyzer {
           const cols = args[1] ? this.force(args[1]) : UNDEF;
           if (cols.k !== 'str' && cols.k !== 'undef') return unknown(this.text(node));
           // Without columns: all of them.
-          const names = cols.k === 'str' ? cols.v.split(',').map((c) => c.trim().toLowerCase()).filter(Boolean) : [...arr.columns.keys()];
+          const names = cols.k === 'str' && cols.v.trim() ? this.columnList(arr, cols.v, node) : [...arr.columns.keys()];
           const value = this.force(args[0] || UNDEF);
           let unsure = false;
           for (const row of arr.items) for (const c of names) {
@@ -5598,10 +6746,16 @@ export class FormAnalyzer {
         return arr.items.every((x) => same(x, args[0]) === false) ? UNDEF : unknown(this.text(node));
       }
       case 'удалить': case 'delete':
-        if (this.cond.length) { this.note('assumption', 'удаление из коллекции по условию не применено: ' + this.text(node)); return UNDEF; }
+        if (this.cond.length) {
+          this.note('assumption', 'удаление из коллекции по условию не применено: ' + this.text(node));
+          // In a run what is removed on one path is there on the other one only.
+          const at = !this.strict || !args[0] ? -1 : args[0].k === 'num' ? Math.floor(args[0].v) : arr.items.indexOf(args[0]);
+          if (at >= 0 && at < arr.items.length) arr.conds[at] = [...(arr.conds[at] || []), negate(this.cond.length === 1 ? this.cond[0] : this.cond.map((c) => '(' + c + ')').join(' И '))];
+          return UNDEF;
+        }
         {
           // Удалить(Индекс) or Удалить(Строка): the row itself is found by identity.
-          const at = args[0] && args[0].k === 'num' ? args[0].v : arr.items.indexOf(args[0]);
+          const at = args[0] && args[0].k === 'num' ? Math.floor(args[0].v) : arr.items.indexOf(args[0]);
           if (Number.isInteger(at) && at >= 0 && at < arr.items.length) { arr.items.splice(at, 1); arr.conds.splice(at, 1); }
           else this.note('assumption', 'удаление из коллекции не применено: ' + this.text(node));
         }
@@ -5623,17 +6777,23 @@ export class FormAnalyzer {
         if (l === 'выгрузить') l = 'скопировать';
         if (l === 'unload') l = 'copy';
         const names = args[l === 'скопировать' || l === 'copy' ? 1 : 0];
-        const list = names && this.force(names).k === 'str' ? this.force(names).v.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean) : null;
-        const columns = new Map([...(arr.columns || new Map())].filter(([c]) => !list || list.includes(c)));
+        if (this.strict && arr.valueTable && names && this.force(names).k !== 'undef' && this.force(names).k !== 'str' && (isPrimitive(this.force(names)) || isCollection(this.force(names)))) this.fail('Неверное имя колонки', node);
+        const list = names && this.force(names).k === 'str' && this.force(names).v.trim() ? this.columnList(arr, this.force(names).v, node) : null;
+        const columns = list && this.strict ? new Map(list.filter((c) => (arr.columns || new Map()).has(c)).map((c) => [c, arr.columns.get(c)])) : new Map([...(arr.columns || new Map())].filter(([c]) => !list || list.includes(c)));
+        // A section of the form's object is put out with the numbers its rows had when read, last of all.
+        const ofForm = dbOn(this) && arr.tabular && !arr.valueTable && !arr.part && !arr.set && columns.size && (arr.columns || columns).has('номерстроки'), source = ofForm && !columns.has('исходныйномерстроки') && (!list || list.includes('исходныйномерстроки'));
+        if (source) columns.set('исходныйномерстроки', 'xs:decimal');
         // Выгрузить() of an object's tabular section has the numbers of the rows first.
         const line = arr.part && !arr.set && (!list || list.includes('номерстроки'));
         if (line) { const rest = [...columns]; columns.clear(); columns.set('номерстроки', 'xs:decimal'); for (const [c, t] of rest) columns.set(c, t); }
-        const copy = { k: 'array', items: [], conds: [], tabular: true, valueTable: true, columns, columnNames: line ? new Map([['номерстроки', 'НомерСтроки'], ...arr.columnNames]) : arr.columnNames, columnTypes: line ? new Map([['номерстроки', { k: 'typedesc', types: ['Число'], text: 'Число' }], ...(arr.columnTypes || [])]) : arr.columnTypes, typeUnknown: arr.typeUnknown, typeHas: arr.typeHas };
+        const copy = { k: 'array', items: [], conds: [], tabular: true, valueTable: true, columns, columnNames: line ? new Map([['номерстроки', 'НомерСтроки'], ...arr.columnNames]) : source ? new Map([...(arr.columnNames || []), ['исходныйномерстроки', 'ИсходныйНомерСтроки']]) : arr.columnNames, columnTypes: line ? new Map([['номерстроки', { k: 'typedesc', types: ['Число'], text: 'Число' }], ...(arr.columnTypes || [])]) : arr.columnTypes, typeUnknown: arr.typeUnknown, typeHas: arr.typeHas };
         if (l === 'скопировать' || l === 'copy') {
           // Скопировать(Отбор): the rows whose cells equal the structure's values;
           // Скопировать(МассивСтрок): those rows.
           const by = args[0] ? this.force(args[0]) : UNDEF;
           let keep = null;
+          if (this.strict && by.k === 'struct' && !by.isMap && arr.valueTable && !arr.part) this.checkFilter(arr, by, node);
+          if (this.strict && by.k === 'struct' && !by.isMap && !by.open && !by.map.size && arr.valueTable && !arr.part) return copy;
           if (by.k === 'struct' && !by.isMap && !by.open && !this.someUncertain(arr.conds)) {
             keep = [];
             for (const row of arr.items) {
@@ -5645,12 +6805,19 @@ export class FormAnalyzer {
               }
               keep.push(all);
             }
-          } else if (by.k === 'array' && !by.valueTable) keep = arr.items.map((row) => by.items.includes(row));
+          } else if (this.strict && by.k === 'array' && !by.valueTable && arr.valueTable && !arr.part && by.items.some((x) => { const v = this.force(x); return isPrimitive(v) || (v.k === 'struct' && !arr.items.includes(v)); })) this.fail("Недопустимое значение параметра (параметр номер '1')", node);
+          else if (by.k === 'array' && !by.valueTable) keep = arr.items.map((row) => by.items.includes(row));
           else if (by.k !== 'undef') return unknown(this.text(node));
           arr.items.forEach((row, i) => {
             if (row.k !== 'struct' || (keep && !keep[i])) return;
             const map = new Map([...row.map].filter(([c]) => !list || list.includes(c)).map(([c, f]) => [c, { ...f }]));
             if (line) map.set('номерстроки', { name: 'НомерСтроки', value: this.lineNumber(row) || unknown(this.text(node)) });
+            // What the form's data cannot keep (Null) is the empty value of the column too.
+            if (ofForm) for (const [c, f] of map) if (f.value && this.force(f.value).k === 'null') map.delete(c);
+            if (ofForm) for (const [c, type] of columns) if (!map.has(c) && type && !(arr.columnTypes && arr.columnTypes.has(c))) { const v = this.typedDefault(type) || emptyOfType(type); if (v !== EMPTY_REF) map.set(c, { name: (arr.columnNames && arr.columnNames.get(c)) || c, value: v }); }
+            if (ofForm && arr.columnTypes) for (const [c, td] of arr.columnTypes) if (!map.has(c) && columns.has(c) && td && td.k === 'typedesc' && td.types.length === 1) { const v = adjustValue(td, UNDEF) || this.typedDefault(td.types[0]); if (v && v.k !== 'undef') map.set(c, { name: (arr.columnNames && arr.columnNames.get(c)) || c, value: v }); }
+            if ((ofForm || (arr.set && dbOn(this))) && columns.has('номерстроки')) map.set('номерстроки', { name: 'НомерСтроки', value: num(i + 1) });
+            if (source) map.set('исходныйномерстроки', { name: 'ИсходныйНомерСтроки', value: num(row.readAs || 0) });
             copy.items.push(ownRow(copy, this.born({ k: 'struct', map, columns })));
             copy.conds.push(arr.conds[i]);
           });
@@ -5661,20 +6828,21 @@ export class FormAnalyzer {
       case 'заполнитьзначения': case 'fillvalues': {
         if (!arr.valueTable && !arr.tabular) return unknown(this.text(node));
         const value = this.force(args[0] || UNDEF);
-        const names = args[1] && this.force(args[1]).k === 'str' ? this.force(args[1]).v.split(',').map((x) => x.trim()).filter(Boolean)
+        const names = args[1] && this.force(args[1]).k === 'str' && this.force(args[1]).v.trim() ? this.columnList(arr, this.force(args[1]).v, node, true)
           : [...(arr.columns || new Map()).keys()];
-        for (const row of arr.items) if (row.k === 'struct') for (const n of names) this.setField(row, n.toLowerCase(), { name: n, value });
+        for (const row of arr.items) if (row.k === 'struct') for (const n of names) { const td = this.strict && this.cellType(row, n.toLowerCase()); this.setField(row, n.toLowerCase(), { name: n, value: (td && this.converted(td, value)) || value }); }
         return UNDEF;
       }
       // Свернуть("Группы", "Суммы"): a row per distinct group, the sums added up.
       case 'свернуть': case 'groupby': {
         if (!(arr.valueTable || arr.tabular) || arr.conds.some(Boolean)) return unknown(this.text(node));
-        const cols = (i) => (args[i] && this.force(args[i]).k === 'str' ? this.force(args[i]).v.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean) : []);
+        if (this.strict && arr.valueTable && !arr.part) for (const a of args.slice(0, 2)) { const x = a && this.force(a); if (x && x.k !== 'str' && x.k !== 'undef' && (isPrimitive(x) || isCollection(x) || ['type', 'typedesc'].includes(x.k))) this.fail('Неверное имя колонки', node); }
+        const cols = (i) => (args[i] && this.force(args[i]).k === 'str' ? this.columnList(arr, this.force(args[i]).v, node) : []);
         const groups = cols(0);
         const sums = cols(1);
         const out = new Map();
         for (const row of arr.items) {
-          const key = groups.map((c) => show(this.force(cellOf(row, c)))).join('|');
+          const key = groups.map((c) => { const x = this.force(cellOf(row, c)); return x.k === 'num' && x.d !== undefined ? decText(x.d, x.s, '.', '') : show(x); }).join('|');
           if (groups.some((c) => ['unknown', 'lazy', 'data'].includes(this.force(cellOf(row, c)).k))) return unknown(this.text(node));
           let g = out.get(key);
           if (!g) {
@@ -5688,22 +6856,30 @@ export class FormAnalyzer {
             const acc = g.map.get(c).value, td = arr.columnTypes && arr.columnTypes.get(c), own = td && td.types.length === 1 ? td.types[0].toLowerCase() : '';
             // Numbers add up, a string or a date adds nothing; a column of strings adds the numbers they hold, one of
             // booleans is Истина when a row has it (1C 8.3.27).
-            const add = x.k === 'num' ? x.v : x.k === 'bool' ? Number(x.v) : x.k === 'str' ? (own === 'строка' ? numberOf(x)?.v ?? 0 : 0) : ['undef', 'null', 'date', 'mdenum', 'enum'].includes(x.k) && !x.mock ? 0 : null;
-            g.map.get(c).value = add !== null && acc.k === 'num' ? num(dec(acc.v + add)) : unknown(c);
+            const add = x.k === 'num' ? x : x.k === 'bool' ? num(Number(x.v)) : x.k === 'str' ? (own === 'строка' && numberOf(x)) || num(0) : ['undef', 'null', 'date', 'mdenum', 'enum'].includes(x.k) && !x.mock ? num(0) : null;
+            g.map.get(c).value = add !== null && acc.k === 'num' ? decOp('+', acc, add) : unknown(c);
           }
         }
         // The sum goes into the column by its type: that of references gets the empty one.
         for (const g of out.values()) for (const c of sums) { const cell = g.map.get(c), td = arr.columnTypes && arr.columnTypes.get(c), v = td && KNOWN.has(cell.value.k) ? adjustValue(td, cell.value) : null; g.map.set(c, { name: cell.name, value: v || cell.value }); }
-        // A tabular section keeps the columns it has.
-        if (!arr.part) arr.columns = new Map([...groups, ...sums].map((c) => [c, (arr.columns && arr.columns.get(c)) || '']));
+        // A tabular section keeps the columns it has: those neither grouped nor summed are empty cells of their type.
+        if (this.strict && arr.part && arr.columnTypes) for (const g of out.values()) for (const [c, td] of arr.columnTypes) {
+          if (g.map.has(c) || c === 'номерстроки') continue;
+          const one = td && td.types && td.types.length === 1 ? td.types[0] : '', v = td && td.types ? (one ? this.typedDefault(one) || emptyOfType(one) : UNDEF) : null;
+          if (v) g.map.set(c, { name: (arr.columnNames && arr.columnNames.get(c)) || c, value: v });
+        }
+        if (!arr.part) arr.columns = new Map((this.strict && arr.columns ? [...arr.columns.keys()].filter((c) => groups.includes(c) || sums.includes(c)) : [...groups, ...sums]).map((c) => [c, (arr.columns && arr.columns.get(c)) || '']));
         arr.items.length = 0; arr.conds.length = 0;
         for (const g of out.values()) { g.columns = arr.columns; arr.items.push(ownRow(arr, g)); arr.conds.push(null); }
         return UNDEF;
       }
       // Сортировать("Порядок Возр, Представление Убыв") over values the analysis knows.
       case 'сортировать': case 'sort': {
+        if (this.strict && (arr.valueTable || arr.treeRows) && !arr.part && args[0] && this.force(args[0]).k !== 'str' && this.force(args[0]).k !== 'undef' && (isPrimitive(this.force(args[0])) || isCollection(this.force(args[0])) || ['type', 'typedesc'].includes(this.force(args[0]).k))) this.fail('Неверное имя колонки', node);
         if (!(arr.valueTable || arr.tabular) || !args[0] || this.force(args[0]).k !== 'str') return UNDEF;
+        if (this.strict && !this.force(args[0]).v.trim()) this.fail("Недопустимое значение параметра (параметр номер '1')", node);
         const keys = this.force(args[0]).v.split(',').map((x) => x.trim().split(/\s+/)).filter((x) => x[0]).map(([c, dir]) => ({ c: c.toLowerCase(), desc: /^(убыв|desc)/i.test(dir || '') }));
+        if (this.strict) for (const k of keys) this.columnList(arr, k.c, node);
         // Each row's keys read once, not at every comparison; a key of no order leaves the rows as they are.
         const order = [];
         for (let i = 0; i < arr.items.length; i++) {
@@ -5724,15 +6900,16 @@ export class FormAnalyzer {
         });
         arr.items.splice(0, arr.items.length, ...order.map((o) => o.row));
         arr.conds.splice(0, arr.conds.length, ...order.map((o) => o.cond));
+        if (arr.treeRows && args[1] && this.truth(this.force(args[1])) === true) for (const row of arr.items) if (row.treeChildren) this.collectionMethod(row.treeChildren, l, node, args);
         return UNDEF;
       }
       // ЗагрузитьКолонку(Массив, Колонка): the array's values in the first rows, one each.
       case 'загрузитьколонку': case 'loadcolumn': {
         const from = this.force(args[0] || UNDEF);
-        const col = args[1] && this.force(args[1]).k === 'str' ? this.force(args[1]).v : null;
+        const col = args[1] ? (this.strict ? this.oneColumn(arr, this.force(args[1]), node) : this.force(args[1]).k === 'str' ? this.force(args[1]).v : null) : null;
         if (!col || !(arr.valueTable || arr.tabular) || from.k !== 'array' || this.someUncertain(arr.conds) || this.someUncertain(from.conds)
-          || from.items.length > arr.items.length) return unknown(this.text(node));
-        from.items.forEach((x, i) => { const row = arr.items[i]; if (row.k === 'struct') this.setField(row, col.toLowerCase(), { name: col, value: x }); });
+          || (!this.strict && from.items.length > arr.items.length)) return unknown(this.text(node));
+        from.items.slice(0, arr.items.length).forEach((x, i) => { const row = arr.items[i]; if (row.k === 'struct') { const td = this.strict && this.cellType(row, col.toLowerCase()); this.setField(row, col.toLowerCase(), { name: col, value: (td && this.converted(td, x)) || x }); } });
         return UNDEF;
       }
       // Сдвинуть(Строка или индекс, Смещение): the row moves among the rows.
@@ -5752,7 +6929,7 @@ export class FormAnalyzer {
       }
       case 'выгрузитьколонку': case 'unloadcolumn': {
         const at = args[0] && this.force(args[0]);
-        const col = !at ? null : at.k === 'str' ? at.v.toLowerCase() : at.k === 'num' && arr.columns && !arr.columns.has(ANY_COLUMN) ? [...arr.columns.keys()][at.v] : null;
+        const col = at ? this.oneColumn(arr, at, node) : null;
         if (!col || !(arr.valueTable || arr.tabular)) return unknown(this.text(node));
         const items = arr.items.map((row) => cellOf(row, col));
         return { k: 'array', items, conds: [...arr.conds] };
@@ -5761,6 +6938,26 @@ export class FormAnalyzer {
         if (this.strict && !arr.valueTable && !arr.tabular && !arr.valueList && !arr.ofItem && !arr.dcsItems) this.fail('Метод объекта не обнаружен (' + node.callee.name + ')', node);
         return unknown(this.text(node));
     }
+  }
+
+  // The names of columns a parameter lists, lower case: one the table does not have raises.
+  columnList(arr, text, node, plainNames = false) {
+    const names = text.split(',').map((x) => x.trim()).filter(Boolean);
+    if (this.strict && arr.columns && !arr.columns.has(ANY_COLUMN) && !arr.part && !arr.ofItem) {
+      for (const c of names) if (!arr.columns.has(c.toLowerCase())) this.fail('Неверное имя колонки', node);
+    }
+    return plainNames ? names : names.map((x) => x.toLowerCase());
+  }
+  // The filter of НайтиСтроки: its keys are columns.
+  checkFilter(arr, filter, node) { if (filter.k === 'struct' && !filter.isMap && !filter.open) for (const c of filter.map.keys()) this.columnList(arr, c, node); }
+  // One column by its name or number; an unknown one raises.
+  oneColumn(arr, x, node) {
+    const known = arr.columns && !arr.columns.has(ANY_COLUMN), all = known ? [...arr.columns.keys()] : [];
+    const col = x.k === 'str' ? x.v.trim().toLowerCase() : x.k === 'num' && known ? all[Math.floor(x.v)] : null;
+    if (this.strict && known && !arr.part && ['str', 'num'].includes(x.k) && !all.includes(col)) {
+      this.fail("Недопустимое значение параметра (параметр номер '1') (Колонка не принадлежит коллекции)", node);
+    }
+    return col;
   }
 
   // ПолучитьКоличествоИспользуемых() of a filter (8.5.4): its items on, those of a group off left out, groups not counted.
@@ -5783,6 +6980,20 @@ export class FormAnalyzer {
     return n;
   }
 
+  // An element of a value list keeps the number it was made with.
+  listItemId(list, item) {
+    if (item.itemId == null) Object.defineProperty(item, 'itemId', { value: (this.listIds = (this.listIds || 0) + 1), enumerable: false });
+    return num(item.itemId);
+  }
+  // The column a place in a row of a value table or a tree is of; '' for another key, a table not known.
+  cellPlace(s, key, node) {
+    const t = s.owner;
+    if (!this.strict || key.k !== 'num' || !t || !(t.valueTable || t.treeRows) || t.part || t.set || !s.columns || s.columns.has(ANY_COLUMN)) return '';
+    const c = [...s.columns.keys()][Math.floor(key.v)];
+    if (c === undefined) this.fail('Значение индекса выходит за границы диапазона', node);
+    return c;
+  }
+
   structMethod(s, l, node) {
     if ((l === 'получитьколичествоиспользуемых' || l === 'getusedcount') && /^ОтборКомпоновки/.test(s.dcsType || '')) { const n = this.usedFilterItems(s); return n == null ? unknown(this.text(node)) : num(n); }
     if (this.strict && s.fixed && FIXED_CHANGES.test(l)) this.fail('Метод объекта не обнаружен (' + node.callee.name + ')', node);
@@ -5792,8 +7003,10 @@ export class FormAnalyzer {
       if (l === 'владелец' || l === 'owner') return s.owner.tree;
     }
     if ((l === 'владелец' || l === 'owner') && s.owner) return s.owner;
+    if (s.owner && s.owner.set && (l === 'моментвремени' || l === 'pointintime')) return dbRowMoment(this, s) || unknown(this.text(node));
     const args = this.argList(node.args);
     const v = (i) => (args[i] && args[i].value) || UNDEF;
+    if (s.listItem && this.strict && /^(получитьидентификатор|getid)$/.test(l)) return this.listItemId(null, s);
     switch (l) {
       case 'получитьидентификатор': case 'getid': {
         if (s.stoppedRowId) return s.stoppedRowId;
@@ -5806,9 +7019,11 @@ export class FormAnalyzer {
       }
       case 'вставить': case 'insert': {
         // A structure's key loses its leading and trailing blanks (spaces, tabs,
-        // line feeds — checked in 1C); Свойство and [] take the text as given.
+        // line feeds — checked in 1C); that of Свойство and Удалить too, [] takes the text as given.
         let key = v(0);
         if (!s.isMap && key.k === 'str' && key.v !== key.v.trim()) key = str(key.v.trim());
+        // A key of another type is its text.
+        if (this.strict && !s.isMap && !s.dcsType && !s.ofData && (isPrimitive(key) || key.k === 'undef') && !key.mock && key.k !== 'str') key = str(this.stringOf(key) ?? '');
         const name = key.k === 'str' ? key.v : show(key);
         if (this.strict && !s.isMap && key.k === 'str' && !isIdentifier(key.v)) this.fail('Задано неправильное имя атрибута структуры', node);
         if (key.k !== 'str' && !s.isMap) s.open = true;
@@ -5816,7 +7031,10 @@ export class FormAnalyzer {
         return UNDEF;
       }
       case 'свойство': case 'property': {
-        const key = v(0);
+        const plainOne = !s.dcsType && !s.ofData && !s.columns && !s.owner && !s.listItem;
+        if (this.strict && s.isMap) this.fail('Метод объекта не обнаружен (' + node.callee.name + ')', node);
+        const key = v(0).k === 'str' ? str(v(0).v.trim()) : v(0);
+        if (this.strict && plainOne && (key.k === 'str' ? !isIdentifier(key.v) : isPrimitive(key) && !isIdentifier((this.stringOf(key) ?? 'А')))) this.fail('Задано неправильное имя атрибута структуры', node);
         if (key.k !== 'str') {
           if (this.strict && !s.isMap && key.k !== 'unknown' && key.k !== 'lazy') { if (args[1] && args[1].ref) args[1].ref(UNDEF); return FALSE; }
           // A key the analysis does not know: the value given back is not known either.
@@ -5833,12 +7051,25 @@ export class FormAnalyzer {
         const key = v(0);
         if (s.isMap) return this.mapGet(s, key, node);
         if (this.strict && !s.dcsType && !s.ofData && !s.columns && !s.owner) this.fail('Метод объекта не обнаружен (' + node.callee.name + ')', node);
+        const place = this.cellPlace(s, key, node);
+        if (place) return this.getMember(s, place, place, node);
         const f = s.map.get(this.keyOf(s, key));
         return f ? f.value : UNDEF;
       }
+      case 'установить': case 'set': {
+        const place = this.cellPlace(s, v(0), node);
+        if (!place) return unknown(this.text(node));
+        this.setMember(s, (s.owner.columnNames && s.owner.columnNames.get(place)) || place, place, v(1), node);
+        return UNDEF;
+      }
       case 'количество': case 'count':
         return this.someUncertain([...s.map.values()].map((f) => f.cond)) ? unknown(this.text(node)) : num(s.map.size);
-      case 'удалить': case 'delete': { const key = v(0); if (key.k === 'str' || s.isMap) this.jdelete(s.map, this.keyOf(s, key), 'struct'); return UNDEF; }
+      case 'удалить': case 'delete': {
+        const key = !s.isMap && v(0).k === 'str' ? str(v(0).v.trim()) : v(0);
+        if (this.strict && !s.isMap && !s.dcsType && (key.k === 'str' ? !isIdentifier(key.v) : isPrimitive(key) && !isIdentifier((this.stringOf(key) ?? 'А')))) this.fail('Задано неправильное имя атрибута структуры', node);
+        if (key.k === 'str' || s.isMap) this.jdelete(s.map, this.keyOf(s, key), 'struct');
+        return UNDEF;
+      }
       case 'очистить': case 'clear': for (const k of [...s.map.keys()]) this.jdelete(s.map, k, 'struct'); return UNDEF;
       default:
         if (this.strict && !s.dcsType && !s.ofData && !s.columns && !s.owner) this.fail('Метод объекта не обнаружен (' + node.callee.name + ')', node);
@@ -5848,7 +7079,11 @@ export class FormAnalyzer {
 
   // A column Найти, Получить gave: its own properties, and the key it is deleted by.
   columnRec(vt, key) {
-    const c = this.newRec('КолонкаТаблицыЗначений');
+    const own = this.strict && (vt.columnRecs ||= new Map()), known = own && own.get(key);
+    const c = known || this.newRec(vt.ofResult ? 'КолонкаРезультатаЗапроса' : vt.valueTable ? 'КолонкаТаблицыЗначений' : 'КолонкаДереваЗначений');
+    if (own && !known) own.set(key, c);
+    c.exactType = true; c.shown = c.type;
+    if (this.strict && !c.props.has('ширина')) c.props.set('ширина', num((vt.columnWidths && vt.columnWidths.get(key)) || 0));
     for (const [l, f] of columnItems({ ...vt, columns: new Map([[key, vt.columns.get(key)]]) })[0].map) c.props.set(l, f.value);
     c.columnKey = key; c.columnOf = vt;
     return c;
@@ -5859,10 +7094,16 @@ export class FormAnalyzer {
     if (vt.columns.has(ANY_COLUMN)) return undefined;
     const names = [...vt.columns.keys()], at = args[0];
     const index = !at ? -1 : at.k === 'num' ? at.v : at.k === 'str' ? names.indexOf(at.v.toLowerCase()) : at.columnKey ? names.indexOf(at.columnKey) : at.k === 'struct' && at.map.has('имя') ? names.indexOf(String(this.force(at.map.get('имя').value).v).toLowerCase()) : -1;
+    if (this.strict && !this.cond.length) {
+      const none = /^(удалить|delete|сдвинуть|move)$/.test(l) && !names[Math.floor(index)];
+      if (/^(получить|get)$/.test(l) && at && at.k === 'num' && !names[Math.floor(index)]) this.fail('Значение индекса выходит за границы диапазона', this.stmtNode || null);
+      if (none) this.fail("Недопустимое значение параметра (параметр номер '1') (Колонка не принадлежит коллекции)", this.stmtNode || null);
+      if (/^(сдвинуть|move)$/.test(l) && args[1] && args[1].k === 'num' && (index + args[1].v < 0 || index + args[1].v >= names.length)) this.fail('Неправильное смещение внутри коллекции', this.stmtNode || null);
+    }
     if (l === 'получить' || l === 'get') return names[index] ? this.columnRec(vt, names[index]) : undefined;
     if (l === 'индекс' || l === 'indexof') return num(index);
     if (this.cond.length) return undefined;
-    const drop = (c) => { vt.columns.delete(c); for (const r of vt.items || []) if (r.k === 'struct') this.jdelete(r.map, c, 'struct'); };
+    const drop = (c) => { vt.columns.delete(c); if (vt.columnRecs) vt.columnRecs.delete(c); for (const r of vt.items || []) if (r.k === 'struct') this.jdelete(r.map, c, 'struct'); };
     if (l === 'очистить' || l === 'clear') { names.forEach(drop); return UNDEF; }
     if (l === 'удалить' || l === 'delete') { if (!names[index]) return undefined; drop(names[index]); return UNDEF; }
     if ((l === 'сдвинуть' || l === 'move') && names[index] && args[1] && args[1].k === 'num') {
@@ -5879,17 +7120,25 @@ export class FormAnalyzer {
   // (ВЫБРАТЬ Т.Поле КАК Имя ИЗ Справочник.X КАК Т ГДЕ Т.Ссылка = &Параметр).
   // Any other query stays unknown. undefined: not a query method.
   queryMethod(rec, l, args) {
+    if (rec.isTree && this.strict && !rec.holder.columns.has(ANY_COLUMN) && /^(скопировать|copy|скопироватьколонки|copycolumns)$/.test(l)) {
+      const rows = /^(скопировать|copy)$/.test(l), list = args[rows ? 1 : 0], by = rows && args[0] && args[0].k !== 'undef' ? args[0] : null;
+      const names = list && list.k === 'str' && list.v.trim() ? this.columnList({ columns: rec.holder.columns }, list.v, this.stmtNode || null) : null;
+      if (!by || by.k === 'array') return treeCopy(this, rec, rows ? (by ? by.items : rec.treeTop.items) : null, names);
+    }
     if (rec.type === 'КоллекцияКолонок' && rec.vt) {
       // A column by a name the analysis does not know (Измерение.Имя of a register's
       // metadata): the table may have any column — ANY_COLUMN among its columns.
       if ((l === 'добавить' || l === 'add') && args[0] && args[0].k !== 'str') { rec.vt.columns.set(ANY_COLUMN, ''); return UNDEF; }
       if ((l === 'добавить' || l === 'add') && args[0] && args[0].k === 'str') {
         const td = args[1];
+        if (this.strict && (!isIdentifier(args[0].v) || rec.vt.columns.has(args[0].v.toLowerCase()))) this.fail('Неверное имя колонки', this.stmtNode || null);
+        if (args[3] && args[3].k === 'num') (rec.vt.columnWidths ||= new Map()).set(args[0].v.toLowerCase(), args[3].v);
         rec.vt.columns.set(args[0].v.toLowerCase(), td && td.k === 'typedesc' && td.types.length === 1 ? td.types[0] : '');
         if (td && td.k === 'typedesc' && td.types.length) (rec.vt.columnTypes ||= new Map()).set(args[0].v.toLowerCase(), td);
         if (args[2] && args[2].k === 'str') (rec.vt.columnTitles ||= new Map()).set(args[0].v.toLowerCase(), args[2].v);
         (rec.vt.columnNames ||= new Map()).set(args[0].v.toLowerCase(), args[0].v);
-        return UNDEF;
+        if (this.strict && rec.vt.columns.get(args[0].v.toLowerCase())) this.fillColumn(rec.vt.items || (rec.ofTree && rec.ofTree.treeTop ? rec.ofTree.treeTop.items : []), args[0].v.toLowerCase(), rec.vt.columns.get(args[0].v.toLowerCase()));
+        return this.strict ? this.columnRec(rec.vt, args[0].v.toLowerCase()) : UNDEF;
       }
       // Вставить(Индекс, Имя, Тип, Заголовок): the same, in its place.
       if ((l === 'вставить' || l === 'insert') && args.length > 1) {
@@ -5901,6 +7150,7 @@ export class FormAnalyzer {
           vt.columns.clear();
           for (const [c, t] of before) vt.columns.set(c, t);
         }
+        if (this.strict && added.length) return this.columnRec(vt, added[0][0]);
         return UNDEF;
       }
       if (rec.vt.columns.has(ANY_COLUMN) && (l === 'количество' || l === 'count' || l === 'найти' || l === 'find')) return unknown('Колонки.' + l);
@@ -5918,9 +7168,11 @@ export class FormAnalyzer {
       }
       if (l === 'выполнить' || l === 'execute') {
         const text = rec.props.get('текст') || rec.props.get('text');
+        if (this.strict && (!text || (text.k === 'str' && !text.v.trim()))) this.fail('{(1, 1)}: Ожидается выражение "ВЫБРАТЬ"', this.stmtNode || null);
         const ran = this.mockQuery(rec, text);
         // Of a package: the last ВЫБРАТЬ without ПОМЕСТИТЬ, whatever tables are made and dropped after it (checked in 1C 8.3.27).
         if (ran) return ran.findLast((r) => r && !r.placed) || ran[ran.length - 1] || UNDEF;
+        if (this.strict && text && text.k === 'str' && sdblCore()) { let e = null; try { parsedQuery(text.v); } catch (x) { e = x; } if (e) this.refuseQuery(text.v, e, this.stmtNode || null); else this.checkQueryTables(text.v, this.stmtNode || null); }
         const rows = text && text.k === 'str' ? this.objectQuery(text.v, rec.params) : null;
         if (rows) return { ...this.newRec('РезультатЗапроса'), result: rows };
         // Asked for (options.queryColumns: text, parameters -> [{ name, td }] | null):
@@ -5931,9 +7183,11 @@ export class FormAnalyzer {
       // НайтиПараметры: the parameters of the text, in their order (outside strings and comments).
       if (l === 'найтипараметры' || l === 'findparameters') {
         const text = rec.props.get('текст') || rec.props.get('text');
+        if (this.strict && text && text.k === 'str' && !text.v.trim()) this.fail('{(1, 1)}: Ожидается выражение "ВЫБРАТЬ"', this.queryNode || null);
         const q = text && text.k === 'str' ? queryText(text.v) : null;
         if (!q) return unknown('Запрос.НайтиПараметры()');
-        const items = q.params.map((name) => {
+        // By the alphabet, as 1C gives them.
+        const items = (this.strict ? [...q.params].sort((x, y) => (x.toLowerCase() < y.toLowerCase() ? -1 : 1)) : q.params).map((name) => {
           const p = this.newRec('ОписаниеПараметраЗапроса', 'ОписаниеПараметраЗапроса');
           p.exactType = true;
           p.shown = 'ОписаниеПараметраЗапроса';
@@ -5956,6 +7210,8 @@ export class FormAnalyzer {
           const sub = this.newRec('Запрос', 'Новый Запрос');
           sub.props.set('текст', str(part));
           sub.params = rec.params;
+          // The package has not run as a whole: its temporary tables are not known here, neither missing nor to be asked for.
+          sub.ofPackage = true;
           return this.queryMethod(sub, 'выполнить', []);
         });
         return { k: 'array', items, conds: items.map(() => null) };
@@ -6020,7 +7276,7 @@ export class FormAnalyzer {
       const held = (levels, at) => at < rec.rows.length && levels.every((f) => this.valuesEqual(rec.rows[at].get(f) || UNDEF, rec.rows[rec.pos].get(f) || UNDEF) === true);
       if ((l === 'следующийпозначениюполя' || l === 'nextbyfieldvalue') && args[0] && args[0].k === 'str') {
         const field = args[0].v.trim().toLowerCase(), was = rec.levels || [], i = was.indexOf(field), outer = i < 0 ? was : was.slice(0, i);
-        if (rec.rows.length && !rec.rows[0].has(field)) return this.strict ? this.fail('Поле не найдено "' + args[0].v + '"', callNode) : unknown('ВыборкаИзРезультатаЗапроса.' + l);
+        if (rec.rows.length && !rec.rows[0].has(field)) return this.strict ? this.fail('Неверное значение аргумента', null) : unknown('ВыборкаИзРезультатаЗапроса.' + l);
         let at = rec.pos < 0 ? 0 : i < 0 ? rec.pos : rec.pos + 1;
         if (i >= 0 && rec.pos >= 0 && rec.pos < rec.rows.length) while (held([...outer, field], at)) at++;
         if (at >= rec.rows.length || (rec.pos >= 0 && !held(outer, at))) { if (!outer.length) rec.pos = rec.rows.length; return bool(false); }
@@ -6032,6 +7288,11 @@ export class FormAnalyzer {
         if (rec.levels && rec.levels.length && rec.pos >= 0 && rec.pos < rec.rows.length && !held(rec.levels, rec.pos + 1)) return bool(false);
         rec.pos++; return bool(rec.pos < rec.rows.length);
       }
+      if ((l === 'получить' || l === 'get') && args[0] && args[0].k === 'num' && rec.columnList) {
+        const c = rec.columnList[Math.trunc(args[0].v)], row = rec.rows[rec.pos];
+        if (c === undefined && this.strict) this.fail('Значение индекса выходит за границы диапазона', null);
+        if (c !== undefined) return row ? row.get(c.toLowerCase()) || UNDEF : UNDEF;
+      }
       if (l === 'количество' || l === 'count') return num(rec.rows.length);
       if (l === 'сбросить' || l === 'reset') { rec.pos = -1; rec.levels = null; rec.fresh = false; return UNDEF; }
       const node = rec.nodes ? rec.nodes[rec.pos] : null;
@@ -6041,12 +7302,16 @@ export class FormAnalyzer {
       }
       if (l === 'группировка' || l === 'group') return str(node ? node.name : '');
       if (l === 'уровень' || l === 'level') return num(node ? node.level : 0);
+      // On no record, or walked record by record, there is nothing under it (checked in 1C 8.3.27).
+      if ((l === 'выбрать' || l === 'select') && rec.columnList && (rec.pos < 0 || rec.pos >= rec.rows.length || (rec.linear && !args.length))) return { ...this.newRec('ВыборкаИзРезультатаЗапроса'), exactType: true, rows: [], columnList: rec.columnList, pos: -1, linear: true };
       if (l === 'выбрать' || l === 'select') return rec.totals && node ? this.selectionOf(rec, node, args) || unknown('ВыборкаИзРезультатаЗапроса.' + l) : unknown('ВыборкаИзРезультатаЗапроса.' + l);
       // НайтиСледующий(Значение, "Поля") or (Структура): the next record with these values.
       if (l === 'найтиследующий' || l === 'findnext') {
         const names = args[1] && args[1].k === 'str' ? args[1].v.split(',').map((x) => x.trim().toLowerCase()) : null;
         const want = args[0] && args[0].k === 'struct' && !args[0].open ? [...args[0].map].map(([k, f]) => [k, this.force(f.value)]) : names && names.length === 1 ? [[names[0], args[0]]] : null;
         if (!want) return unknown('ВыборкаИзРезультатаЗапроса.' + l);
+        const none = this.strict && rec.rows.length ? want.find(([k]) => !rec.rows[0].has(k)) : null;
+        if (none) this.fail('Поле не найдено : "' + (names ? args[1].v.trim() : args[0].map.get(none[0]).name) + '"', null);
         for (let i = rec.pos + 1; i < rec.rows.length; i++) {
           const eq = want.map(([k, v]) => equalValues(this.force(rec.rows[i].get(k) || UNDEF), v || UNDEF));
           if (eq.includes(false)) continue;
@@ -6080,7 +7345,7 @@ export class FormAnalyzer {
       nodes = all ? rec.totals.every(node, name) : nested ? rec.totals.nested(node, name) : name ? rec.totals.by(node, name) : rec.totals.rows(node);
       if (!nodes) return null;
     }
-    return { ...this.newRec('ВыборкаИзРезультатаЗапроса'), exactType: true, rows: nodes ? nodes.map((x) => x.row) : rec.result, pos: -1, ...(nodes ? { nodes, totals: rec.totals } : {}) };
+    return { ...this.newRec('ВыборкаИзРезультатаЗапроса'), exactType: true, rows: nodes ? nodes.map((x) => x.row) : rec.result, columnList: rec.resultColumns || rec.columnList, pos: -1, linear: plainWay, ...(nodes ? { nodes, totals: rec.totals } : {}) };
   }
 
   // The query run over the data set's tables (mocks.tables, query-run.mjs): a РезультатЗапроса of each
@@ -6089,11 +7354,11 @@ export class FormAnalyzer {
   // asked (queryGaps) and the result stays unknown.
   // inner: a query into a temporary table gives its rows, not their number.
   mockQuery(rec, text, inner = false) {
-    if ((!this.mocks.tables && !this.mocks.generate) || !text || text.k !== 'str') return null;
+    if (!text || text.k !== 'str' || (!this.mocks.tables && !this.mocks.generate && !(this.strict && BARE_QUERY(text.v)))) return null;
     const core = sdblCore();
     if (!core) return null;
     let ast;
-    try { ast = core.parseSdbl(text.v); } catch (e) { this.note('запрос', 'текст не разобран: ' + (e.message || e)); return null; }
+    try { ast = this.russianAst(text.v, (() => { const m = this.force(rec.props.get('менеджервременныхтаблиц') || rec.props.get('temptablesmanager') || UNDEF); return (m && m.k === 'rec' ? m : rec).mockTemp; })()); } catch (e) { this.note('запрос', 'текст не разобран: ' + (e.message || e)); return null; }
     dbTables(this);
     if (this.mocks.generate) this.tableGenerator ||= new TableGenerator(this.mocks.generate, (name) => this.tableMeta(name));
     const mgr = this.force(rec.props.get('менеджервременныхтаблиц') || rec.props.get('temptablesmanager') || UNDEF);
@@ -6104,10 +7369,15 @@ export class FormAnalyzer {
       temp,
       inner,
       source: text.v,
-      ownTemp: rec.text === 'Новый Запрос' && (!mgr || mgr.k === 'undef'),
+      tick: this.options.deadline ? () => { if (Date.now() > this.options.deadline) throw new TimeExceeded(); } : null,
+      ownTemp: rec.text === 'Новый Запрос' && !rec.ofPackage && (!mgr || mgr.k === 'undef'),
       table: (key) => this.mockTableSet.get(key) || this.enumTable(key),
       assumed: (name) => this.assumedTable(name),
       absent: (name, field) => dbAbsent(this, name, field),
+      partial: (name, field) => dbPartial(this, name, field),
+      gone: (ref) => dbGone(this, ref),
+      needs: this.needs || null,
+      star: this.strict && dbOn(this) ? (name, columns) => dbStar(this, name, columns) : null,
       generator: this.tableGenerator || null,
       param: (name) => {
         if (!params.has(name.toLowerCase())) return undefined;
@@ -6117,8 +7387,9 @@ export class FormAnalyzer {
       cell: (row, c) => this.force(cellOf(row, c)),
       attribute: (ref, field) => this.objectAttribute(ref.text, field) || undefined,
       meta: (name) => this.tableMeta(name),
-      shown: (v, row) => this.enumShown(v) ?? this.documentShown(v, row),
-      ownPresentation: (v) => this.ownPresentation(v),
+      shown: (v, row) => (dbOn(this) && row && !/^перечислен/i.test(v.text) ? dbShown(this, v, row) : this.enumShown(v) ?? this.documentShown(v, row)),
+      shownFirst: dbOn(this),
+      ownPresentation: (v) => !dbOn(this) && this.ownPresentation(v),
       typeOrder: this.mocks.typeOrder,
       uuid: (t) => this.hostSide().uuidOf(t),
       refId: (t) => refId(this.mocks, t),
@@ -6127,15 +7398,18 @@ export class FormAnalyzer {
     // The types of the columns by the metadata: worked out when a column is asked for its type.
     const before = new Map(temp), given = dosParamTypes(params);
     let typed;
-    const types = () => (typed ??= queryPackageColumns(text.v, queryTypeMeta(this.index), given, new Map([...before].map(([k, t]) => [k, t.columnTds ? [...t.columnTds()].map(([name, c]) => ({ ...c, name })) : t.columns.map((name) => ({ name, types: [], quals: null }))]))) || { results: [], temps: new Map() });
+    const types = () => (typed ??= queryPackageColumns(this.russianAst(text.v, before), queryTypeMeta(this.index), given, new Map([...before].map(([k, t]) => [k, t.columnTds ? [...t.columnTds()].map(([name, c]) => ({ ...c, name })) : t.columns.map((name) => ({ name, types: [], quals: null }))]))) || { results: [], temps: new Map() });
     const tdsOf = (columns, names) => new Map((names || (columns || []).map((c) => c.name)).map((n) => [n.toLowerCase(), qrColumnNamed(columns, n)]).filter(([, c]) => c));
     let results;
-    try { results = runQueryPackage(ast, env); }
+    try { const reserved = this.strict && queryReservedName(text.v); if (reserved) throw new QueryFailure(reserved); results = runQueryPackage(ast, env); }
     catch (e) {
       if (e instanceof QueryGap) {
+        if (rec.ofPackage && e.kind === 'table' && !/[.&]/.test(e.name)) return null;
         (this.queryGaps ||= new Map()).set(e.kind + ':' + e.name.toLowerCase(), { kind: e.kind, name: e.name });
         return null;
       }
+      // Values made up for a table without data refuse nothing.
+      if (e instanceof QueryFailure && /^Неверные параметры "(НЕ|И|ИЛИ|[-+*/])"/.test(e.message) && this.tableGenerator && this.tableGenerator.tables.size) { this.note('запрос', 'не вычислен по придуманным данным: ' + e.message); return null; }
       if (e instanceof QueryFailure) {
         if (!this.strict) { this.note('запрос', e.message); return null; }
         const outer = 'Ошибка при вызове метода контекста (' + ((this.queryNode && this.queryNode.callee && this.queryNode.callee.name) || 'Выполнить') + ')';
@@ -6159,6 +7433,11 @@ export class FormAnalyzer {
   }
 
   // The attributes of a table of the query (Документ.Заказ) from the configuration: [{ name, types }] | null.
+  // The tree of a query, the English names of the platform in it made Russian.
+  russianAst(text, temp) {
+    return russianQuery(parsedQuery(text), text, (table, l) => (this.tableMeta(table) || []).some((f) => f.name.toLowerCase() === l), (name) => temp && temp.get(name.toLowerCase())?.columns);
+  }
+
   tableMeta(name) {
     const parts = canonRef(name).split('.');
     const dir = parts.length >= 2 && parts.length <= 3 && (COLLECTIONS[parts[0]] || REGISTER_DIRS[parts[0]]);
@@ -6203,6 +7482,7 @@ export class FormAnalyzer {
     if (typeof x === 'boolean') return bool(x);
     if (typeof x === 'number') return num(x);
     if (typeof x === 'string') return str(x);
+    if (x instanceof JsonNumber) return numberIn(x.text);
     if (Array.isArray(x)) return { k: 'array', items: x.map((i) => this.fromJson(i, asMap)), conds: x.map(() => null) };
     const s = this.born({ k: 'struct', isMap: !!asMap, map: new Entries() });
     for (const [name, value] of Object.entries(x)) { const key = str(name); s.map.set(this.keyOf(s, key), { name, key, value: this.fromJson(value, asMap) }); }
@@ -6212,14 +7492,31 @@ export class FormAnalyzer {
   recMethod(rec, name, l, node) {
     const args = node.args.map((a) => (a ? this.eval(a) : OMITTED));
     if (rec.qs) {
+      // A text put in may have indexes and totals the schema here does not follow.
+      if (rec.fresh && /текст|text/.test(l)) rec.fresh.on = false;
       const r = qsMethod(this.qsEnv(node), rec, l, args.map((a) => (a === OMITTED ? null : this.force(a))));
       if (r !== undefined) return r === null ? unknown(this.text(node)) : r;
     }
+    if (rec.indexesOf) {
+      const list = rec.indexesOf.indexes.items, first = args[0] && args[0] !== OMITTED ? this.force(args[0]) : UNDEF;
+      if (l === 'количество' || l === 'count') return num(list.length);
+      if (l === 'очистить' || l === 'clear') { list.length = 0; return UNDEF; }
+      if ((l === 'добавить' || l === 'add') && first.k === 'str') {
+        const names = this.columnList(rec.indexesOf, first.v, node), of = rec.indexesOf.columnNames;
+        const made = this.newRec('ИндексКоллекции', names.map((c) => (of && of.get(c)) || c).join(', '));
+        made.exactType = true; made.shown = names.map((c) => (of && of.get(c)) || c).join(', ');
+        list.push(made);
+        return made;
+      }
+      if (l === 'удалить' || l === 'delete') { const i = first.k === 'num' ? Math.floor(first.v) : list.indexOf(first); if (i >= 0 && i < list.length) list.splice(i, 1); else this.fail('Значение индекса выходит за границы диапазона', node); return UNDEF; }
+    }
     // An identifier has no methods of its own.
     if (this.strict && rec.uuid && !rec.host && !rec.mock) { const m = 'Метод объекта не обнаружен (' + name + ')'; if (this.tryDepth) throw new BslException(m); this.fail(m, node); }
+    if (rec.db && rec.db.record && (l === 'модифицированность' || l === 'modified')) return dbModified(this, rec);
     if (rec.db && rec.db.record) { const r = dbRecordMethod(this, rec, l, node); if (r !== undefined) return r || unknown(this.text(node)); }
     else if (rec.db) {
-      if (l === 'этоновый' || l === 'isnew') return bool(!rec.db.ref);
+      if ((l === 'этоновый' || l === 'isnew') && !rec.db.tool) return bool(!rec.db.ref);
+      if (l === 'модифицированность' || l === 'modified') return dbModified(this, rec);
       const module = this.index.objectModuleOf(rec.db.dir, rec.db.name), entry = module && module.get(l);
       if (entry) return this.withSelf(module, rec, () => this.force(this.invokeEntry(module, entry, this.argList(node.args), false, node)));
       const own = dbObjectMethod(this, rec, l, args.map((a) => this.force(a)), node);
@@ -6230,6 +7527,7 @@ export class FormAnalyzer {
       const module = dbValueModule(this, rec), entry = module && module.get(l);
       if (entry) return this.withSelf(module, rec, () => this.force(this.invokeEntry(module, entry, this.argList(node.args), false, node)));
     }
+    if (this.strict && type === 'интернетпочтовоесообщение') mailCalled(this.hostSide(), rec, l);
     if (rec.host) {
       const r = hostMethod(this.hostSide(), rec, l, args.map((a) => this.force(a)), node);
       if (r === undefined && rec.host.sealed && this.strict) this.fail('Метод объекта не обнаружен (' + name + ')', node);
@@ -6248,58 +7546,61 @@ export class FormAnalyzer {
     }
     if (rec.bytes && !rec.buffer && (l === 'открытьпотокдлячтения' || l === 'openstreamforread')) return this.hostSide().streamOf(rec.bytes);
     // ЗаписьJSON and ЗаписьXML to a file: written as to a string, the file takes the text at Закрыть.
-    if (l === 'открытьфайл' || l === 'openfile') {
+    const stream = l === 'открытьпоток' || l === 'openstream';
+    if ((stream && /json|записьxml|xmlwriter/.test(type)) || l === 'открытьфайл' || l === 'openfile') {
       const h = this.hostSide();
       h.hostNode = node;
       const file = this.force(args[0] || UNDEF);
-      if (type === 'чтениеjson' || type === 'jsonreader') { rec.jsonText = h.hostText(file, 'utf-8'); rec.jsonTokens = undefined; return UNDEF; }
+      if (type === 'чтениеjson' || type === 'jsonreader') { jsonSource(rec, stream ? h.hostStreamText(file, 'utf-8') : h.hostText(file, 'utf-8')); return UNDEF; }
       if (['записьjson', 'jsonwriter', 'записьxml', 'xmlwriter'].includes(type)) {
         const p = args.slice(1).map((a) => this.force(a));
         const json = type === 'записьjson' || type === 'jsonwriter';
         if (json) {
           const fmt = p.find((x) => x.k === 'rec' && x.jsonFmt !== undefined);
-          rec.jsonFmt = fmt ? fmt.jsonFmt : JSON_DEFAULT; rec.jsonOut = rec.jsonFmt ? '' : null; rec.jsonStack = [];
-        } else xmlWriteMethod(rec, 'установитьстроку', [p[0] && !p[0].omitted ? p[0] : str('UTF-8')]);
-        rec.outFile = file.k === 'str' ? file.v : null;
+          jsonOpen(rec, fmt ? fmt.jsonFmt : JSON_DEFAULT);
+        } else { rec.xmlOut = undefined; xmlWriteMethod(rec, 'установитьстроку', [p[0] && !p[0].omitted && p[0].k !== 'undef' ? p[0] : str('UTF-8')]); }
+        rec.outFile = file.k === 'str' ? file.v : stream && file.k === 'rec' ? file : null;
+        rec.outEnc = json ? (p[0] && p[0].k === 'str' ? p[0].v : 'utf-8') : rec.xmlEncoding;
+        // JSON has no mark of the encoding unless asked, XML has it unless refused.
+        rec.outMark = p[1] && p[1].k === 'bool' ? p[1].v : !json;
         rec.toFile = true;
         return UNDEF;
       }
     }
     if (rec.toFile && (l === 'закрыть' || l === 'close')) {
       const json = rec.jsonOut !== undefined;
-      const out = json ? (rec.jsonOut != null && !(rec.jsonStack || []).length ? rec.jsonOut : null) : rec.xmlOut != null && !(rec.xmlStack || []).length ? rec.xmlOut : null;
-      const enc = json ? 'utf-8' : rec.xmlEncoding && /^utf-?8$/i.test(rec.xmlEncoding) ? 'utf-8' : null;
+      const out = json ? jsonWrite(rec, l, []) : xmlWriteMethod(rec, l, []);
+      const enc = binEncoding(str(rec.outEnc || 'utf-8'));
       this.hostSide().hostNode = node;
-      if (rec.outFile != null) writeTextFile(this.hostSide(), rec.outFile, enc ? out : null, enc, !json);
+      if (rec.outFile != null) writeTextFile(this.hostSide(), rec.outFile, enc && out && out.k === 'str' ? out.v : null, enc, rec.outMark);
+      rec.toFile = false;
       return UNDEF;
     }
     if ((type === 'чтениеjson' || type === 'jsonreader') && (l === 'установитьстроку' || l === 'setstring')) {
       const text = this.force(args[0] || UNDEF);
       if (this.strict && text.k !== 'str' && (isPrimitive(text) || isCollection(text))) this.fail("Несоответствие типов (параметр номер '1')", node);
-      rec.jsonText = text.k === 'str' ? text.v : null;
-      rec.jsonTokens = undefined;
+      jsonSource(rec, text.k === 'str' ? text.v : null);
       return UNDEF;
     }
-    if (type === 'записьxml' || type === 'xmlwriter') {
+    if (type === 'записьxml' || type === 'xmlwriter' || type === 'записьузловdom') {
+      if (l === 'записатьтекущий' || l === 'writecurrent') { const h = this.hostSide(); h.hostNode = node; const r = xmlWriteCurrent(h, rec, this.force(args[0] || UNDEF)); if (r && r.k === 'error') this.fail(r.text, node); return r || unknown(this.text(node)); }
       const r = xmlWriteMethod(rec, l, args.map((a) => this.force(a)));
+      if (r && r.k === 'error') this.fail(r.text, node);
       if (r !== undefined) return r || unknown(this.text(node));
     }
+    if ((type === 'цвет' || type === 'color') && (l === 'получитьабсолютный' || l === 'getabsolute') && !/^-/.test(rec.shown || '-') && rec.shown !== 'Авто') return rec;
     if (type === 'записьjson' || type === 'jsonwriter') {
       // Parameters of writing (line breaks, indents) the analysis does not follow: the text is unknown.
       if (l === 'установитьстроку' || l === 'setstring') {
         const p = node.args[0] ? this.force(args[0]) : null;
         if (p && (isPrimitive(p) || isCollection(p)) && p.k !== 'undef') this.fail("Несоответствие типов (параметр номер '1')", node);
-        rec.jsonFmt = !p || p.k === 'undef' ? JSON_DEFAULT : p.k === 'rec' && p.jsonFmt !== undefined ? p.jsonFmt : null;
-        rec.jsonOut = rec.jsonFmt ? '' : null;
-        rec.jsonStack = [];
+        jsonOpen(rec, !p || p.k === 'undef' ? JSON_DEFAULT : p.k === 'rec' && p.jsonFmt !== undefined ? p.jsonFmt : null);
         return UNDEF;
       }
-      if (l === 'закрыть' || l === 'close') return rec.jsonOut != null && !(rec.jsonStack || []).length ? str(rec.jsonOut) : unknown(this.text(node));
       const w = jsonWrite(rec, l, args.map((a) => this.force(a)), (x) => this.force(x));
       if (w && w.k === 'error') this.fail(w.text, node);
-      if (w !== undefined) return UNDEF;
+      if (w !== undefined) return w || (l === 'закрыть' || l === 'close' ? unknown(this.text(node)) : UNDEF);
     }
-    if ((type === 'чтениеjson' || type === 'jsonreader') && (l === 'закрыть' || l === 'close')) return UNDEF;
     if (type === 'чтениеjson' || type === 'jsonreader') {
       const r = jsonReadMethod(rec, l);
       if (r && r.k === 'error') this.fail(r.text, node);
@@ -6314,7 +7615,16 @@ export class FormAnalyzer {
         else if (file.k === 'str') h.writeText(file.v, sep && sep.k !== 'undef' ? null : rec.docText !== undefined ? rec.docText : rec.templateText ?? '', enc);
         return UNDEF;
       }
-      const r = textDocMethod(rec, l, args.map((a) => this.force(a)));
+      // A line of any value is its text; a number of a line stays a number.
+      const at = /^(установитьтекст|settext|добавитьстроку|addline)$/.test(l) ? 0 : /^(вставитьстроку|insertline|заменитьстроку|replaceline)$/.test(l) ? 1 : -1;
+      const given = args.map((a, i) => { const x = this.force(a); return i === at && this.strict && x.k !== 'str' && !x.omitted && (isPrimitive(x) || ['array', 'struct', 'rec', 'type', 'typedesc', 'enum', 'mdenum'].includes(x.k)) ? this.stringValue(x) : x; });
+      const r = textDocMethod(rec, l, given);
+      if (r && r.k === 'error') this.fail(r.text, node);
+      if (r && r.k === 'area') {
+        const area = this.newRec('ТекстовыйДокумент', 'ТекстовыйДокумент');
+        if (r.text === undefined) return unknown(this.text(node));
+        return Object.assign(area, { exactType: true, docText: r.text, textArea: true, textParams: new Map(rec.textParams || []) });
+      }
       if (r !== undefined) return r || unknown(this.text(node));
     }
     if ((l === 'получитьтекст' || l === 'gettext') && rec.templateText != null) return str(rec.templateText);
@@ -6324,7 +7634,12 @@ export class FormAnalyzer {
     const q = this.queryMethod(rec, l, args.map((a) => this.force(a)));
     if (q !== undefined) return q;
     if (l === 'добавить' || l === 'add') {
-      const child = this.newRec(rec.type.replace(/\.Элементы$/i, '') + '.Элемент');
+      const lock = /^(БлокировкаДанных|DataLock)$/i.test(rec.type), child = this.newRec(lock ? 'ЭлементБлокировкиДанных' : rec.type.replace(/\.Элементы$/i, '') + '.Элемент');
+      if (lock) { child.exactType = true; child.shown = child.type; }
+      // What a collection of the platform makes: the type the help says, as new.
+      const own = this.strict && !lock && platformEntry(argType(rec)), made = own && own.methods.get(l), gives = made && made[5] && made[5].length === 1 ? made[5][0] : null;
+      if (rec.fresh) rec.fresh.on = false;
+      if (gives && platformEntry(gives.toLowerCase()) && !/^Произвольн/.test(gives)) { child.type = child.shown = gives; child.exactType = true; if (!args.length) child.fresh = { on: true }; }
       child.args = args;
       rec.items.push(child);
       rec.itemConds.push([...this.cond]);
@@ -6336,11 +7651,15 @@ export class FormAnalyzer {
       rec.props.set('param:' + key.toLowerCase(), { name: key, value: args[1] });
       return UNDEF;
     }
+    const empty = this.strict && rec.fresh && rec.fresh.on ? this.emptyCollection(rec, l, args, node) : null;
+    if (empty) return empty;
     rec.calls.push({ name, args });
+    const gives = (x) => (this.strict ? hinted(x, argType(rec), l, 'methods') : x);
+    if (rec.fresh && !/^(получить|get|найти|find|количество|count|индекс|indexof)/.test(l)) rec.fresh.on = false;
     // A method of the object not followed here (Заполнить, one of its module) may change its rows.
     if (!/^(записать|write|проверитьзаполнение|checkfilling|заблокировать|lock|разблокировать|unlock|установитьновый(номер|код)|setnew(number|code)|(установить|получить)ссылкунового|[gs]etnewobjectref|этоновый|isnew|модифицированность|modified|скопировать|copy|метаданные|metadata)$/.test(l))
       for (const [k, x] of [...rec.props]) if (x && x.k === 'array' && x.part) this.jset(rec.props, k, unknown(this.text(node.callee.object || node) + '.' + x.part.split('.').pop()), 'prop');
-    return unknown(this.text(node));
+    return gives(unknown(this.text(node)));
   }
 
   construct(node) {
@@ -6361,14 +7680,68 @@ export class FormAnalyzer {
     const ref = /^(Справочник|Документ|Перечисление|ПланВидовХарактеристик|ПланОбмена|ПланСчетов|ПланВидовРасчета|БизнесПроцесс|Задача)Ссылка\.(.+)$/u.exec(name);
     if (ref) return { k: 'mdenum', text: { Справочник: 'Справочники', Документ: 'Документы', Перечисление: 'Перечисления', ПланВидовХарактеристик: 'ПланыВидовХарактеристик', ПланОбмена: 'ПланыОбмена', ПланСчетов: 'ПланыСчетов', ПланВидовРасчета: 'ПланыВидовРасчета', БизнесПроцесс: 'БизнесПроцессы', Задача: 'Задачи' }[ref[1]] + '.' + ref[2] + '.ПустаяСсылка' };
     if (/^(строка|число|дата|булево|неопределено|null|string|number|date|boolean|undefined)$/i.test(name)) { if (this.strict) this.fail('С помощью встроенной функции Новый (New) не могут создаваться значения примитивных типов (' + name + ')', node); return unknown(this.text(node)); }
+    const noWay = 'Конструктор не обнаружен (' + name + ')', entry = this.strict && platformEntry(name.toLowerCase());
+    if (this.strict && this.options.computing && ((/КомпоновкиДанных$/i.test(name) && dcDefault(this.hostSide(), name) && !dcsNew(this.hostSide(), name.toLowerCase(), items)) || (!items.length && (/^(параметрвыбора|связьпараметравыбора|choiceparameter|choiceparameterlink)$/i.test(name) || (entry && entry.entry.c && entry.entry.c[0] > 0))))) this.fail(noWay, node);
     const vars = this.frame.vars, names = items.map((_, i) => '⟨' + i + '⟩');
     names.forEach((n, i) => vars.set(n, items[i]));
-    try { return this.construct({ t: 'new', name, ltype: name.toLowerCase(), line: node.line, args: names.map((n) => ({ t: 'id', name: n, lname: n, line: node.line })) }); }
+    try { return this.construct({ t: 'new', name, type: name, typeName: name, ltype: name.toLowerCase(), line: node.line, args: names.map((n) => ({ t: 'id', name: n, lname: n, line: node.line })) }); }
     finally { for (const n of names) vars.delete(n); }
   }
 
+  // An object of the configuration the code names: whether the dump has it (what is not looked up is taken as there).
+  hasMetadata(coll, name) {
+    const dir = COLLECTIONS[String(coll).toLowerCase()], source = this.index && this.index.source;
+    if (!this.strict || !dir || !source || source.read('', 'Configuration.xml') == null) return true;
+    const names = metadataNames(source, dir);
+    // A configuration that lists none of the kind is a made-up one.
+    return !names || namesInLower(names).has(name.toLowerCase()) || ['', ...(source.extensions || [])].some((o) => source.read(o, dir + '/' + name + '.xml') != null);
+  }
+
+  // Whether a catalog or a document has the tabular section (a table of a query by its third name).
+  hasSection(coll, own, section) {
+    const dir = COLLECTIONS[String(coll).toLowerCase()];
+    if (!section || !/^(Catalogs|Documents)$/.test(dir) || /^(изменения|changes|представления|presentations)$/i.test(section)) return true;
+    const list = mdChildren(this.index.source, { k: 'md', path: [dir, own, 'ТабличныеЧасти'] });
+    return !list || list.some((m) => m.path[m.path.length - 1].toLowerCase() === section.toLowerCase());
+  }
+
+  // Whether an enumeration of the configuration has the value; null — its values are not in the dump.
+  enumHas(own, value) {
+    const source = this.index && this.index.source;
+    if (!source) return null;
+    const xml = ['', ...(source.extensions || [])].map((o) => source.read(o, 'Enums/' + own + '.xml') || '').join('');
+    if (!/<EnumValue[\s>]/.test(xml)) return null;
+    return [...xml.matchAll(/<EnumValue[^>]*>\s*(?:<InternalInfo\/>\s*)?<Properties>\s*(?:<ObjectBelonging>[^<]*<\/ObjectBelonging>\s*)?<Name>([^<]*)</g)].some((m) => m[1].toLowerCase() === value.toLowerCase());
+  }
+
+  // The constructors of the collections against what they take (1C 8.5.4).
+  checkNew(node, args) {
+    const l = node.ltype, x = args[0], bad = (text) => this.fail(text, node), kind = x && !(node.args[0] == null) ? x.k : '';
+    const mismatch = "Несоответствие типов (параметр номер '1')", wrong = "Недопустимое значение параметра (параметр номер '1')";
+    const count = platformEntry(l) && platformEntry(l).entry.c;
+    if (!count && this.index && node.typeName && !node.typeName.includes('.') && !platformType(l)) bad('Тип не определен (' + node.typeName + ')');
+    // The help has only the constructor of a document with its element.
+    if (count && !/структур|structure|^(документ(dom|html)|(dom|html)document|описаниеисточникаданных|datasourcedescription)$/.test(l) && (args.length < count[0] || (count[1] >= 0 && args.length > count[1]))) bad('Конструктор не найден');
+    if (!kind) return;
+    if (l === 'массив' || l === 'array') {
+      if (kind !== 'num' && (isPrimitive(x) || kind === 'struct' || (kind === 'array' && !x.fixed))) bad(mismatch);
+      if (kind === 'num' && x.v < 0) bad(wrong);
+    } else if (/^квалификаторы(строки|числа|даты)$/.test(l)) {
+      if (l.endsWith('даты') ? isPrimitive(x) && kind !== 'undef' : !['num', 'bool', 'undef'].includes(kind) && (isPrimitive(x) || kind === 'array' || kind === 'struct') && !(kind === 'str' && argKind(x) === 'q')) bad(mismatch);
+    } else if (/^(фиксированныймассив|fixedarray)$/.test(l)) { if (isPrimitive(x) || kind === 'struct') bad(mismatch); }
+    else if (/^(соответствие|map|фиксированноесоответствие|fixedmap)$/.test(l)) { if (isPrimitive(x) || kind === 'array' || (kind === 'struct' && !x.isMap)) bad(mismatch); }
+    else if (/^(уникальныйидентификатор|uuid)$/.test(l)) { if (kind === 'str' ? !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(x.v.trim()) : isPrimitive(x)) bad(wrong); }
+    else if (/^(описаниетипов|typedescription)$/.test(l)) {
+      if (['num', 'bool', 'date', 'null'].includes(kind) || kind === 'struct') bad(mismatch);
+      if (x.k !== 'typedesc' && args[1] && isPrimitive(args[1]) && args[1].k !== 'undef') bad("Несоответствие типов (параметр номер '2')");
+      if (kind === 'array' && x.items.every((t) => isPrimitive(t))) args[0] = { k: 'array', items: [], conds: [] };
+      if (kind === 'str') for (const t of x.v.split(',').map((n) => n.trim()).filter(Boolean)) if (!this.typeExists(t)) bad(wrong + ' (' + t + ')');
+    }
+  }
   makeValue(node) {
+    if (isEnglish(node.ltype)) { const ru = canonType(node.ltype); if (ru.toLowerCase() !== node.ltype) node = { ...node, typeName: ru, ltype: ru.toLowerCase() }; }
     const args = node.args.map((a) => (a ? this.force(this.eval(a)) : UNDEF));
+    if (this.strict) this.checkNew(node, args);
     switch (node.ltype) {
       case 'схемазапроса': case 'queryschema': return sdblCore() ? this.newQuerySchema() : unknown(this.text(node));
       case 'массив': case 'array': case 'фиксированныймассив': case 'fixedarray': {
@@ -6393,11 +7766,11 @@ export class FormAnalyzer {
         const fixed = node.ltype === 'фиксированнаяструктура' || node.ltype === 'fixedstructure';
         // Новый Структура takes a fixed structure; another value is its text (a
         // Структура is «Структура» — one key).
-        if (args[0] && args[0].k === 'struct' && !(this.strict && !fixed && !args[0].fixed && !args[0].isMap)) return this.born({ k: 'struct', map: Entries.of(args[0].map), fixed, open: args[0].open });
-        if (args[0] && args[0].k === 'struct' && this.strict) args[0] = str(plain(args[0]));
+        if (args[0] && args[0].k === 'struct' && !(this.strict && !fixed && (!args[0].fixed || args[0].isMap))) return this.born({ k: 'struct', map: Entries.of(args[0].map), fixed, open: args[0].open });
+        if (args[0] && args[0].k === 'struct' && this.strict) { const name = this.stringOf(args[0]); args[0] = str(typeof name === 'string' ? name : plain(args[0])); }
         const s = this.born({ k: 'struct', map: new Entries(), fixed });
         if (this.strict && args[0] && isPrimitive(args[0]) && args[0].k !== 'str' && args[0].k !== 'undef') this.fail("Недопустимое значение параметра (параметр номер '1')", node);
-        if (this.strict && args[0] && args[0].k === 'array') this.fail("Недопустимое значение параметра (параметр номер '1')", node);
+        if (this.strict && args[0] && ['array', 'type', 'typedesc'].includes(args[0].k)) { if (fixed) this.fail("Несоответствие типов (параметр номер '1')", node); const name = this.stringOf(args[0]); if (typeof name === 'string' && isIdentifier(name)) args[0] = str(name); }
         if (args[0] && !['str', 'struct', 'undef'].includes(args[0].k) && !isPrimitive(args[0])) s.open = true;
         if (args[0] && args[0].k === 'str') {
           const keys = structKeys(args[0].v);
@@ -6408,12 +7781,21 @@ export class FormAnalyzer {
       }
       case 'соответствие': case 'map': case 'фиксированноесоответствие': case 'fixedmap': {
         const fixed = node.ltype === 'фиксированноесоответствие' || node.ltype === 'fixedmap';
-        return this.born({ k: 'struct', isMap: true, map: args[0] && args[0].k === 'struct' ? Entries.of(args[0].map) : new Entries(), ...(fixed ? { fixed } : {}) });
+        return this.born({ k: 'struct', isMap: true, map: args[0] && args[0].k === 'struct' ? (this.strict ? Entries.inOrderOf(args[0]) : Entries.of(args[0].map)) : new Entries(), ...(fixed ? { fixed } : {}) });
       }
-      case 'описаниетипов': case 'typedescription': return typeDescription(args);
+      case 'описаниетипов': case 'typedescription':
+        if (this.strict && args[0] && args[0].k === 'type') this.fail("Несоответствие типов (параметр номер '1')", node);
+        return typeDescription(args[0] && args[0].valueList ? [UNDEF, ...args.slice(1)] : args);
+      case 'описаниепередаваемогофайла': case 'transferablefiledescription': return clientFileToMove(this, args[0], args[1]);
       case 'описаниеоповещения': case 'notifydescription':
         // A continuation: the procedure, its module (the form or a common module) and its parameters.
-        return { k: 'notify', proc: args[0] && args[0].k === 'str' ? args[0].v : '', owner: args[1] || UNDEF, extra: args[2] || UNDEF };
+        return { k: 'notify', proc: args[0] && args[0].k === 'str' ? args[0].v : '', owner: args[1] || UNDEF, extra: args[2] || UNDEF, line: node.line, ...(args[3] && args[3].k === 'str' ? { onError: args[3].v, errorOwner: args[4] || args[1] || UNDEF } : {}) };
+      case 'параметрвыбора': case 'choiceparameter': case 'связьпараметравыбора': case 'choiceparameterlink': {
+        const link = /^связь|link$/.test(node.ltype), r = this.newRec(link ? 'СвязьПараметраВыбора' : 'ПараметрВыбора'), put = (k, x) => r.props.set(k, x);
+        r.exactType = true; r.shown = r.type; put('имя', args[0] || str(''));
+        if (link) { put('путькданным', args[1] || str('')); put('изменениезначения', args[2] || { k: 'enum', text: 'РежимИзмененияСвязанногоЗначения.Очищать' }); } else put('значение', args[1] || UNDEF);
+        return r;
+      }
       case 'реквизитформы': case 'formattribute': {
         const td = args[1];
         const named = this.nameOf(args[0]);
@@ -6427,12 +7809,16 @@ export class FormAnalyzer {
       case 'шрифт': case 'font': return lookRec(this.newRec('Шрифт', 'Шрифт(' + args.map(show).join(', ') + ')'), args);
       case 'линия': case 'line': return lookRec(this.newRec('Линия', 'Линия(' + args.map(show).join(', ') + ')'), args);
       case 'полекомпоновкиданных': case 'datacompositionfield': return { k: 'enum', text: 'Поле(' + plain(args[0]) + ')', field: plain(args[0]) };
-      case 'квалификаторычисла': case 'numberqualifiers': return { k: 'rec', type: 'КвалификаторыЧисла', text: '(' + args.filter((a) => a.k === 'num').map((a) => a.v).join(',') + ')', props: new Map(), calls: [], items: [], itemConds: [],
-        q: { digits: args[0] && args[0].k === 'num' ? args[0].v : 0, frac: args[1] && args[1].k === 'num' ? args[1].v : 0, nonNegative: !!(args[2] && args[2].k === 'enum' && /(Неотрицательный|Nonnegative)$/i.test(args[2].text)) } };
-      case 'квалификаторыстроки': case 'stringqualifiers': return { k: 'rec', type: 'КвалификаторыСтроки', text: '(' + (args[0] && args[0].k === 'num' ? args[0].v : '') + ')', props: new Map(), calls: [], items: [], itemConds: [],
-        q: { length: args[0] && args[0].k === 'num' ? args[0].v : 0 } };
-      case 'квалификаторыдаты': case 'datequalifiers': return { k: 'rec', type: 'КвалификаторыДаты', text: '(' + show(args[0]) + ')', props: new Map(), calls: [], items: [], itemConds: [],
-        q: { date: args[0] && args[0].k === 'enum' && /(ДатаВремя|DateTime)$/i.test(args[0].text) ? 'DateTime' : args[0] && args[0].k === 'enum' && /(Время|Time)$/i.test(args[0].text) ? 'Time' : 'Date' } };
+      // More digits than 64 or fewer than none are not kept, nor more of the fraction than there are.
+      case 'квалификаторычисла': case 'numberqualifiers': {
+        if (this.strict && node.args[2] && args[2] && args[2].k !== 'enum' && (isPrimitive(args[2]) || args[2].k === 'undef')) this.fail("Несоответствие типов (параметр номер '3')", node);
+        const n = (a, most) => (a && a.k === 'num' ? Math.min(most, Math.max(0, Math.trunc(a.v))) : 0), digits = n(args[0], 64);
+        return madeQualifiers('квалификаторычисла', { num: { digits, frac: n(args[1], digits), nonNegative: !!(args[2] && args[2].k === 'enum' && /(Неотрицательный|Nonnegative)$/i.test(args[2].text)) } });
+      }
+      case 'квалификаторыстроки': case 'stringqualifiers':
+        return madeQualifiers('квалификаторыстроки', { str: { length: args[0] && args[0].k === 'num' ? Math.max(0, args[0].v) : 0, ...(args[1] && args[1].k === 'enum' && /(Фиксированная|Fixed)$/i.test(args[1].text) ? { fixed: true } : {}) } });
+      case 'квалификаторыдаты': case 'datequalifiers':
+        return madeQualifiers('квалификаторыдаты', { date: !args[0] || args[0].k !== 'enum' || /(ДатаВремя|DateTime)$/i.test(args[0].text) ? 'DateTime' : /(Время|Time)$/i.test(args[0].text) ? 'Time' : 'Date' });
       case 'списокзначений': case 'valuelist': return { k: 'array', items: [], conds: [], valueList: true };
       // A new identifier: random as the platform's; Строка() gives its text.
       case 'уникальныйидентификатор': case 'uuid': {
@@ -6455,11 +7841,15 @@ export class FormAnalyzer {
         const lines = given(0) ? (args[0].k === 'enum' ? /\.([^.]+)$/.exec(args[0].text)[1].toLowerCase() : null) : 'авто';
         const nl = { 'авто': '\r\n', auto: '\r\n', windows: '\r\n', unix: '\n', 'нет': '', none: '' }[lines];
         const indent = given(1) ? (args[1].k === 'str' ? args[1].v : null) : '';
-        const quotes = !given(2) || (args[2].k === 'bool' && args[2].v);
+        const flag = (i, or = false) => (!given(i) ? or : args[i].k === 'bool' ? args[i].v : null);
+        const quotes = flag(2, true);
         const esc = given(3) ? (args[3].k === 'enum' ? /\.([^.]+)$/.exec(args[3].text)[1].toLowerCase() : null) : 'нет';
-        const ascii = esc === 'символывнеascii' || esc === 'notascii' ? true : esc === 'нет' || esc === 'none' ? false : null;
-        const flags = [4, 5, 6, 7, 8].every((i) => !given(i) || (args[i].k === 'bool' && !args[i].v));
-        r.jsonFmt = nl != null && indent != null && quotes && ascii != null && flags ? jsonFormat(nl, indent, ascii) : null;
+        const ascii = esc === 'символывнеascii' || esc === 'notascii' ? true : /^(нет|none|символывнеbmp|notbmp)$/.test(esc || '') ? false : null;
+        // Angle brackets, line separators (always written so), ampersands, single quotes, the slash.
+        const flags = [flag(4), flag(5, true), flag(6), flag(7), flag(8)];
+        const known = nl != null && indent != null && quotes != null && ascii != null && !flags.includes(null);
+        const marks = known ? (flags[0] ? '<>' : '') + (flags[2] ? '&' : '') + (flags[3] || !quotes ? "'" : '') : '';
+        r.jsonFmt = known ? jsonFormat(nl, indent, ascii, { ...(marks ? { escape: new RegExp('[' + marks + ']', 'g') } : {}), ...(quotes ? {} : { quote: "'" }), ...(flags[4] ? { slash: true } : {}), ...(flags[1] ? {} : { bare: true }), ...(/^windows$/.test(lines) ? { lines: 'Windows' } : {}), ...(/bmp$/.test(esc) ? { planes: true } : {}) }) : null;
         return r;
       }
       // Новый ПараметрыЗаписиXML(Кодировка, Версия, Отступ, ОтступАтрибутов, СимволыОтступа):
@@ -6470,11 +7860,11 @@ export class FormAnalyzer {
         r.shown = node.typeName;
         const given = (i) => node.args[i] && args[i];
         const encoding = given(0) ? (args[0].k === 'str' ? args[0].v : null) : 'UTF-8';
-        const version = !given(1) || (args[1].k === 'str' && args[1].v === '1.0');
+        const version = !given(1) ? '1.0' : args[1].k === 'str' ? args[1].v : null;
         const indented = !given(2) || args[2].k === 'bool';
-        const attrs = !given(3) || (args[3].k === 'bool' && !args[3].v);
+        const attrs = !given(3) || args[3].k === 'bool';
         const indent = given(4) ? (args[4].k === 'str' ? args[4].v : null) : '\t';
-        r.xmlParams = encoding != null && version && indented && attrs && indent != null ? { encoding, indent: given(2) && !args[2].v ? null : indent } : null;
+        r.xmlParams = encoding != null && version && indented && attrs && indent != null ? { encoding, version, split: !!given(3) && args[3].v, indent: given(2) && !args[2].v ? null : indent } : null;
         return r;
       }
       // Новый ДеревоЗначений: rows with rows below them; the columns are shared by all.
@@ -6509,6 +7899,7 @@ export class FormAnalyzer {
         r.exactType = true;
         r.shown = 'ХранилищеЗначения';
         r.stored = args[0] || UNDEF;
+        if (args[1] && args[1].k !== 'undef') r.packed = true;
         return r;
       }
       // Новый БуферДвоичныхДанных(Размер, ПорядокБайтов): zero bytes.
@@ -6517,11 +7908,12 @@ export class FormAnalyzer {
         if (size == null || !Number.isInteger(size) || size < 0 || size > 1 << 20) return this.newRec(node.typeName, 'Новый ' + node.typeName);
         return binBuffer(new Uint8Array(size), !!(args[1] && args[1].k === 'enum' && /\.BigEndian$/i.test(args[1].text)));
       }
-      case 'отборкомпоновкиданных': case 'datacompositionfilter': return this.born(dcsNode('ОтборКомпоновкиДанных'));
+      case 'отборкомпоновкиданных': case 'datacompositionfilter': return this.options.computing ? dcsNew(this.hostSide(), 'отборкомпоновкиданных', []) : this.born(dcsNode('ОтборКомпоновкиДанных'));
       case 'запрос': case 'query': {
         const q = this.newRec('Запрос', 'Новый Запрос'); q.exactType = true;
-        if (args[0] && args[0].k === 'str') { q.props.set('текст', args[0]); q.names = new Map([['текст', 'Текст']]); }
+        if (args[0] && !args[0].omitted && args[0].k !== 'undef') { q.props.set('текст', args[0]); q.names = new Map([['текст', 'Текст']]); }
         q.params = queryParams();
+        if (this.strict) q.shown = 'Запрос';
         return q;
       }
       case 'форматированнаястрока': case 'formattedstring': {
@@ -6531,7 +7923,10 @@ export class FormAnalyzer {
         const part = (x) => (!x ? null : x.k === 'str' ? x.v : x.k === 'rec' && x.formatted != null ? x.formatted : x.k === 'array' && !x.conds.some(Boolean) ? joined(x.items.map((y) => this.force(y))) : null);
         const joined = (list) => { const t = list.map(part); return t.some((x) => x == null) ? null : t.join(''); };
         const text = joined(args.length > 1 && (part(args[1]) != null || isUnknownValue(args[1])) ? args : args.slice(0, 1));
+        if (this.strict && args[0] && ['num', 'date', 'bool', 'undef', 'null', 'type'].includes(args[0].k)) this.fail("Несоответствие типов (параметр номер '1')", node);
         if (text != null) r.formatted = text;
+        r.richParts = formattedParts(this.hostSide(), args);
+        if (args.length === 1 && args[0].k === 'str') r.plainText = true;
         return r;
       }
       default: {
@@ -6542,18 +7937,31 @@ export class FormAnalyzer {
         // An object of the environment: what it is and gives is outside the code.
         if (ENVIRONMENT_TYPES.has(node.ltype)) r.notComputed = this.text(node);
         // Строка() of such an object is its type's name.
-        if (cyrillicName(node.typeName)) { r.exactType = true; r.shown = node.typeName; }
+        if (cyrillicName(node.typeName) || (this.strict && shapeOf(node.ltype) !== undefined)) { r.exactType = true; r.shown = node.typeName; if (!node.args.length) r.fresh = { on: true }; }
         return r;
       }
     }
   }
 
   builtin(l, node) {
+    if (isEnglish(l)) l = russianGlobal(l).toLowerCase() || l;
     const args = this.argList(node.args);
+    // A formatted string is its text to the functions of strings.
+    if (this.strict && /^(стр(длина|заменить|найти|шаблон|разделить|начинаетсяс|заканчиваетсяна|числострок|получитьстроку|числовхождений|сравнить)|врег|нрег|трег|пустаястрока|лев|прав|сред|сокрл|сокрп|сокрлп|кодсимвола)$/.test(l)) for (const a of args) { const x = a.value && this.force(a.value); if (x && x.formatted != null) a.value = str(x.formatted); }
     // Only functions that build names, texts and types need the value now;
     // the rest only feed conditions and stay unknown over a lazy value.
     if (FORCING_BUILTINS.has(l)) for (const a of args) if (a.value) a.value = this.force(a.value);
     const v = (i) => (args[i] && args[i].value) || UNDEF;
+    const s0 = (x) => { const t = x && ['str', 'num', 'bool', 'date'].includes(this.force(x).k) ? plain(this.force(x)) : null; return typeof t === 'string' ? t : null; };
+    if (this.strict && args.length) {
+      // What the platform looks at before the kinds of the other parameters.
+      if (/^(смещение(стандартного|летнего)времени|(standardtime|daylighttime)offset)$/.test(l) && args[0].value) this.zoneOf(args[0].value, node);
+      if (/^(получитьданныевыбора|getchoicedata)$/.test(l) && ['str', 'num', 'bool', 'date', 'array', 'type', 'typedesc'].includes(v(0).k) && !v(0).mock) this.fail("Недопустимое значение параметра (параметр номер '1') (Не указан объект метаданных)", node);
+      if (/^(безопасныйрежимразделенияданных|dataseparationsafemode)$/.test(l)) { const t = s0(args[0].value); if (t != null && !/^[\p{L}_][\p{L}\d_]*$/u.test(t)) this.fail('Неверное имя разделителя ' + t, node); }
+      const refusals = argRefusals('*', l), at = refusals ? refusedArg(refusals, args.map((a) => (a.value ? this.force(a.value) : null)), '*') : 0;
+      if (refusals && !at) args.forEach((a, i) => { if (a.value && refusals[i]) a.value = argConverted(refusals[i], this.force(a.value)); });
+      if (at) this.fail("Несоответствие типов (параметр номер '" + at + "')", node);
+    }
     const all = () => args.map((a) => a.value || UNDEF);
     // A string argument: a number, a date, Булево or Неопределено as its text
     // (СтрДлина(5) = 1, СтрДлина(Неопределено) = 0); an argument left out — null.
@@ -6562,18 +7970,31 @@ export class FormAnalyzer {
       const x = v(i);
       if (x.k === 'str') return x.v;
       if (['num', 'bool', 'date', 'undef', 'null', 'type'].includes(x.k)) return plain(x);
+      if (this.strict && x.k === 'typedesc') { const t = this.stringOf(x); return typeof t === 'string' ? t : null; }
       // A value of an enumeration is its synonym.
       if (x.k === 'mdenum') return this.enumShown(x) ?? null;
       // That of a system enumeration: its name (one of several words may be shown apart, but for РежимСовместимости).
-      if (x.k === 'enum' && !x.mock) { const m = /^(РежимСовместимости)\.([\p{L}\d_]+)$|^[\p{L}]+\.(\p{Lu}\p{Ll}+)$/u.exec(x.text); if (m) return m[2] || m[3]; }
+      if (x.k === 'enum' && !x.mock) { const t = this.strict ? sysEnumText(x) : null; if (t != null) return t; const m = /^(РежимСовместимости)\.([\p{L}\d_]+)$|^[\p{L}]+\.(\p{Lu}\p{Ll}+)$/u.exec(x.text); if (m) return m[2] || m[3]; }
       // A collection the code made converts to its name (Строка(Новый Структура) = «Структура»).
       if ((x.k === 'array' && !x.ofItem && !x.dcsItems) || (x.k === 'struct' && !x.dcsType && !x.ofData)) return plain(x);
       return null;
     };
+    // The places where a number stands: Булево and a string of digits become it, any other known value is refused.
+    if (this.strict && NUMBER_AT[l]) for (const i of NUMBER_AT[l]) {
+      const x = args[i] && args[i].value && this.force(args[i].value);
+      if (!x || x.mock || x.k === 'num') continue;
+      const n = numberOf(x);
+      if (n) args[i].value = n;
+      else if (x.k === 'str' || isPrimitive(x) || isCollection(x) || ['undef', 'null', 'type', 'typedesc'].includes(x.k) || (x.k === 'rec' && x.exactType)) this.fail('Преобразование значения к типу Число не может быть выполнено', node);
+    }
     // A number argument given as a string, a date as «ГГГГММДД[ччммсс]».
     if (NUMBER_ARGS.has(l) || DATE_ARG.has(l)) {
       args.forEach((a, i) => {
         const x = a && a.value && this.force(a.value);
+        if (this.strict && i === 0 && /^(окр|round|цел|int)$/.test(l) && x && x.k === 'bool') { a.value = num(x.v ? 1 : 0); return; }
+        if (this.strict && i === 0 && /^(окр|round|цел|int)$/.test(l) && x && x.k !== 'str' && x.k !== 'num' && !x.mock && (isPrimitive(x) || x.k === 'undef' || isCollection(x))) this.fail('Преобразование значения к типу Число не может быть выполнено', node);
+        if (this.strict && DATE_ARG.has(l) && i === 0 && x && !x.mock && x.k !== 'date' && !(x.k === 'str' && /^\d{8}(\d{6})?$/.test(x.v.trim())) && (isPrimitive(x) || x.k === 'undef' || isCollection(x))) this.fail('Преобразование значения к типу Дата не может быть выполнено', node);
+        if (this.strict && i === 1 && /^(добавитьмесяц|addmonth)$/.test(l) && x && x.k === 'str') { const n = numberOf(x); if (!n) this.fail('Преобразование значения к типу Число не может быть выполнено', node); a.value = n; return; }
         if (!x || x.k !== 'str') return;
         if (DATE_ARG.has(l) && i === 0) { if (/^\d{8}(\d{6})?$/.test(x.v.trim())) a.value = date((x.v.trim() + '000000').slice(0, 14)); return; }
         if (NUMBER_ARGS.has(l)) {
@@ -6585,13 +8006,26 @@ export class FormAnalyzer {
     }
     switch (l) {
       // A message to the user: 1C shows it in the messages window.
+      // The messages shown so far, each a copy; Истина takes them away.
+      case 'получитьсообщенияпользователю': case 'getusermessages': {
+        const clear = node.args[0] ? v(0) : FALSE, kept = this.userMessages || { items: [] };
+        if (!this.strict || kept.open || clear.k !== 'bool') return unknown(this.text(node));
+        if (clear.v) { if (this.cond.length) kept.open = true; else this.userMessages = null; }
+        return { k: 'array', items: kept.items.slice(), conds: kept.items.map(() => null), fixed: true };
+      }
       case 'сообщить': case 'message':
-        this.action('message', displayValue(this.force(v(0))) ?? this.stringOf(this.force(v(0))) ?? (node.args[0] ? 'текст не вычислен: ' + this.text(node.args[0]) : ''), node);
+        this.keepMessage(null, v(0));
+        this.action('message', this.messageText(this.force(v(0))) ?? (node.args[0] ? 'текст не вычислен: ' + this.text(node.args[0]) : ''), node);
         return UNDEF;
       case 'значениезаполнено': case 'valueisfilled': {
         const x = v(0);
         if (x.k === 'str') return bool(x.v.trim() !== '');
         if (x.k === 'num') return bool(x.v !== 0);
+        if (x.k === 'typedesc' && this.strict) return bool(x.types.length > 0);
+        // An empty picture or formatted string is not filled, another one is; a font and a colour are, set or not (1C 8.5.4).
+        if (this.strict && x.k === 'rec' && x.type === 'Картинка' && x.exactType) return bool(!!(x.bytes || (x.text && x.text !== 'Новый Картинка') || (x.args && x.args.length)));
+        if (this.strict && x.k === 'rec' && x.type === 'ФорматированнаяСтрока' && x.formatted != null) return bool(x.formatted !== '');
+        if (this.strict && x.k === 'rec' && /^(Шрифт|Цвет|ХранилищеЗначения|ДеревоЗначений|ТабличныйДокумент|ДвоичныеДанные)$/.test(x.type)) return TRUE;
         if (x.k === 'bool') return TRUE;
         if (x.k === 'date') return bool(x.v !== EMPTY_DATE);
         if (x.k === 'undef' || x.k === 'null') return FALSE;
@@ -6609,14 +8043,24 @@ export class FormAnalyzer {
         if (x.k === 'item' || x.k === 'form' || x.k === 'enum' || x.k === 'mdenum' || x.k === 'type') return TRUE;
         return unknown(this.text(node));
       }
+      // In the module of an object: of the object itself.
+      case 'метаданные': case 'metadata': return this.ownMd() || unknown(this.text(node));
       case 'типзнч': case 'typeof': {
         const x = v(0);
+        if (x.k === 'data' && x.path === 'Объект') { const md = this.ownMd(), name = md && mdProperty(this.index.source, md, 'полноеимя', false); if (name) return { k: 'type', name: name.v.replace('.', 'Объект.') }; }
         const t = valueTypeName(x);
         if (t) return { k: 'type', name: t };
         if (x.k === 'item') return x.node.type ? { k: 'type', name: x.node.type } : unknown(this.text(node));
         // A reference of the data set: Документы.X.<имя> is a ДокументСсылка.X.
         if (x.k === 'mdenum') { const t = refTypeOf(x.text); if (t) return { k: 'type', name: t }; }
+        if (x.k === 'rec' && /^УсловноеОформление(\.|$)/.test(x.type)) {
+          const part = x.type.split('.'), last = part[part.length - 1], given = x.args && x.args[0];
+          const name = part.length === 1 ? 'УсловноеОформлениеКомпоновкиДанных' : last === 'Элемент' ? (part.length === 2 ? 'ЭлементУсловногоОформленияКомпоновкиДанных' : given && given.k === 'type' ? given.name : null)
+            : { Отбор: 'ОтборКомпоновкиДанных', Поля: 'ОформляемыеПоляКомпоновкиДанных', Оформление: 'ОформлениеКомпоновкиДанных' }[last];
+          if (name) return { k: 'type', name };
+        }
         if (x.k === 'data' && this.isMainData(x)) return { k: 'type', name: 'ДанныеФормыСтруктура' };
+        if (x.k === 'data' && /^cfg:DynamicList$/.test((this.model.attributes.get(String(x.path).toLowerCase()) || {}).type || '')) return { k: 'type', name: 'ДинамическийСписок' };
         if (x.declaredTypes && x.declaredTypes.length === 1) {
           const t = metadataRuntimeTypeName(x.declaredTypes[0]);
           if (t) return { k: 'type', name: t };
@@ -6625,20 +8069,44 @@ export class FormAnalyzer {
         // A system enumeration's value is of the enumeration's type; a style item of its kind.
         if (x.k === 'enum' && !x.mock && /^[\p{L}]+\.[\p{L}\d_]+$/u.test(x.text)) {
           const kind = x.text.split('.')[0];
-          const styled = /^ЦветаСтиля$/i.test(kind) ? 'Цвет' : /^ШрифтыСтиля$/i.test(kind) ? 'Шрифт' : /^БиблиотекаКартинок$/i.test(kind) ? 'Картинка' : null;
+          const styled = /^(ЦветаСтиля|WebЦвета|WebColors|WindowsЦвета|WindowsColors|ЦветаПалитры|PaletteColors)$/i.test(kind) ? 'Цвет' : /^ШрифтыСтиля$/i.test(kind) ? 'Шрифт' : /^БиблиотекаКартинок$/i.test(kind) ? 'Картинка' : null;
           return styled ? { k: 'type', name: styled } : { k: 'type', name: kind, sysEnum: true };
         }
         return unknown(this.text(node));
       }
-      case 'тип': case 'type': return s(0) ? { k: 'type', name: s(0) } : unknown(this.text(node));
-      case 'нстр': case 'nstr': return s(0) != null ? str(nstr(s(0))) : unknown(this.text(node));
+      case 'тип': case 'type':
+        if (this.strict && s(0) != null && (!s(0).trim() || !this.typeExists(s(0).trim()))) this.fail('Тип не определен' + (s(0).trim() ? ' (' + s(0).trim() + ')' : ''), node);
+        return s(0) ? { k: 'type', name: canonType(s(0).trim()) } : unknown(this.text(node));
+      case 'нстр': case 'nstr': {
+        if (s(0) == null) return unknown(this.text(node));
+        if (!this.strict) return str(nstr(s(0)));
+        const lang = args[1] && args[1].value && !['undef'].includes(v(1).k) ? s(1) : '';
+        return lang == null ? unknown(this.text(node)) : str(nstrOf(s(0), lang.trim() || 'ru'));
+      }
+      case 'местноевремя': case 'tolocaltime': case 'универсальноевремя': case 'touniversaltime': {
+        const d = v(0), z = this.zoneOf(v(1), node);
+        if (!this.strict || d.k !== 'date' || z == null) break;
+        const ms = dateSeconds(d.v) * 1000, back = l === 'универсальноевремя' || l === 'touniversaltime';
+        const sec = dateSeconds(d.v) + (back ? -zoneShiftLocal(z, ms) : zoneShift(z, ms));
+        return sec < dateSeconds(EMPTY_DATE) ? d : date(secondsDate(sec));
+      }
+      case 'часовойпояс': case 'timezone': case 'часовойпояссеанса': case 'sessiontimezone':
+        if (this.strict) return str(this.zoneOf(UNDEF, node));
+        break;
+      case 'смещениестандартноговремени': case 'standardtimeoffset': case 'смещениелетнеговремени': case 'daylighttimeoffset': {
+        const z = this.zoneOf(v(0), node), d = v(1);
+        if (!this.strict || z == null || !['date', 'undef'].includes(d.k)) break;
+        const ms = d.k === 'date' ? dateSeconds(d.v) * 1000 : (this.mocks.now ? this.mocks.now.ms : Date.now() + 62135596800000) - 62135596800000, standard = zoneStandard(z, ms);
+        return num(/^(станд|смещениест|stand)/.test(l) ? standard : zoneShift(z, ms) - standard);
+      }
       case 'стршаблон': case 'strtemplate': {
         if (s(0) != null && this.probe) all().forEach((a, i) => { if (i) this.askValue(node.args[i], a, 'text'); });
-        if (s(0) == null || !all().slice(1).every((a) => KNOWN.has(a.k))) return unknown(this.text(node));
+        const texts = this.strict && all().map((a) => (KNOWN.has(a.k) && a.k !== 'enum' && a.k !== 'mdenum' ? null : this.stringOf(a)));
+        if (s(0) == null || !all().slice(1).every((a, i) => KNOWN.has(a.k) || (texts && typeof texts[i + 1] === 'string'))) return unknown(this.text(node));
         // %N and %(N) are parameters 1..10, %% is %; any other % fails at its
         // place, a number out of 1..10 at its last digit (1C).
         const t = s(0);
-        let out = '';
+        let out = '', used = 0;
         for (let i = 0; i < t.length; i++) {
           if (t[i] !== '%') { out += t[i]; continue; }
           if (t[i + 1] === '%') { out += '%'; i++; continue; }
@@ -6650,9 +8118,12 @@ export class FormAnalyzer {
           if (!digits || (open && t[k] !== ')')) { if (this.strict) this.fail('Ошибка синтаксиса шаблона в позиции ' + (i + 1), node); return unknown(this.text(node)); }
           const n = Number(digits);
           if (n < 1 || n > 10) { if (this.strict) this.fail('Ошибка синтаксиса шаблона в позиции ' + k, node); return unknown(this.text(node)); }
-          out += args[n] ? plain(args[n].value) : '';
+          used = Math.max(used, n);
+          out += args[n] ? (texts && texts[n] != null ? texts[n] : plain(args[n].value)) : '';
           i = open ? k : k - 1;
         }
+        // A parameter given past the last one the text names is refused, but for Неопределено.
+        if (this.strict && all().some((a, i) => i > used && a.k !== 'undef')) this.fail('Слишком много фактических параметров', node);
         return str(out);
       }
       case 'строка': case 'string': { const t = this.stringOf(v(0)); return t == null ? unknown(this.text(node)) : str(t); }
@@ -6660,7 +8131,7 @@ export class FormAnalyzer {
         if (s(0) != null && this.probe) { this.askValue(node.args[1], v(1), 'text'); this.askValue(node.args[2], v(2), 'text'); }
         // The replacement is converted to a string (Неопределено to "").
         {
-          const by = s(2) ?? (KNOWN.has(v(2).k) || emptyRef(v(2)) ? plain(v(2)) : sysEnumText(v(2)));
+          const by = s(2) ?? (KNOWN.has(v(2).k) || emptyRef(v(2)) ? plain(v(2)) : this.strict ? this.stringOf(v(2)) : sysEnumText(v(2)));
           return s(0) != null && s(1) != null && by != null ? str(BSL_STRING_OPS.replace(s(0), s(1), by)) : unknown(this.text(node));
         }
       case 'пустаястрока': case 'isblankstring': return s(0) != null ? bool(BSL_STRING_OPS.blank(s(0))) : unknown(this.text(node));
@@ -6695,8 +8166,8 @@ export class FormAnalyzer {
         }
         return num(found + 1);
       }
-      case 'стрначинаетсяс': case 'strstartswith': return s(0) != null && s(1) != null ? bool(BSL_STRING_OPS.starts(s(0), s(1))) : unknown(this.text(node));
-      case 'стрзаканчиваетсяна': case 'strendswith': return s(0) != null && s(1) != null ? bool(BSL_STRING_OPS.ends(s(0), s(1))) : unknown(this.text(node));
+      case 'стрначинаетсяс': case 'strstartswith': if (this.strict && args[1] && s(1) === '') this.fail("Недопустимое значение параметра (параметр номер '2')", node); return s(0) != null && s(1) != null ? bool(BSL_STRING_OPS.starts(s(0), s(1))) : unknown(this.text(node));
+      case 'стрзаканчиваетсяна': case 'strendswith': if (this.strict && args[1] && s(1) === '') this.fail("Недопустимое значение параметра (параметр номер '2')", node); return s(0) != null && s(1) != null ? bool(BSL_STRING_OPS.ends(s(0), s(1))) : unknown(this.text(node));
       case 'стрразделить': case 'strsplit': {
         if (s(0) == null || s(1) == null) return unknown(this.text(node));
         const parts = bslStringSplit(s(0), s(1), !(v(2).k === 'bool' && !v(2).v));
@@ -6723,31 +8194,28 @@ export class FormAnalyzer {
         const x = v(0);
         if (x.k === 'num') return x;
         if (x.k === 'bool') return num(x.v ? 1 : 0);
+        if (this.strict && !x.mock && (['array', 'struct', 'type', 'typedesc', 'undef', 'null', 'date'].includes(x.k) || x.formatted != null) && node.args.length) this.fail('Преобразование значения к типу Число не может быть выполнено', node);
         if (x.k !== 'str') return unknown(this.text(node));
         if (x.v !== '' && !x.v.trim()) return num(0);
-        const m = /^\s*([-+]?)(\d*)(?:[.,](\d*))?\s*$/.exec(x.v);
-        if (!m || !(m[2] || m[3])) this.fail('Преобразование значения к типу Число не может быть выполнено', node);
-        {
-          const frac = (m[3] || '').replace(/0+$/, '');
-          const d = BigInt((m[2] || '0') + frac);
-          const v = Number((m[1] === '-' ? '-' : '') + (m[2] || '0') + '.' + (m[3] || '0'));
-          return frac ? { k: 'num', v, d: m[1] === '-' ? -d : d, s: frac.length } : num(v === 0 ? 0 : v);
-        }
+        const n = numberOf(x);
+        if (n) return n;
+        this.fail('Преобразование значения к типу Число не может быть выполнено', node);
       }
       case 'булево': case 'boolean': {
         const x = v(0);
         if (x.k === 'bool') return x;
         if (x.k === 'num') return bool(x.v !== 0);
-        if (x.k !== 'str') return unknown(this.text(node));
-        if (strBool(x.v) !== null) return bool(strBool(x.v));
+        if (x.k !== 'str' && !(this.strict && (x.k === 'date' || x.k === 'null'))) return unknown(this.text(node));
+        if (x.k === 'str' && strBool(x.v) !== null) return bool(strBool(x.v));
         this.fail('Преобразование значения к типу Булево не может быть выполнено', node);
       }
       // Dates.
       case 'дата': case 'date': {
         const a = all();
         if (a.length === 1 && a[0].k === 'date') return a[0];
-        if (a.length === 1 && a[0].k === 'str' && /^\d{8,14}$/.test(a[0].v)) return date((a[0].v + '000000').slice(0, 14));
-        if (this.strict && a.length === 1 && a[0].k === 'str') this.fail('Преобразование значения к типу Дата не может быть выполнено', node);
+        if (this.strict && a.length === 1 && a[0].k === 'str' && dateOfText(a[0].v)) return dateOfText(a[0].v);
+        if (!this.strict && a.length === 1 && a[0].k === 'str' && /^\d{8,14}$/.test(a[0].v)) return date((a[0].v + '000000').slice(0, 14));
+        if (this.strict && a.length === 1 && !a[0].mock && ['str', 'num', 'bool', 'undef', 'null', 'array', 'struct', 'type', 'typedesc'].includes(a[0].k)) this.fail('Преобразование значения к типу Дата не может быть выполнено', node);
         if (a.length >= 3 && a.every((x) => isPrimitive(x)) && !a.every((x) => x.k === 'num')) {
           const parts = a.map(numberOf);
           if (parts.some((x) => x === false)) { if (this.strict) this.fail('Преобразование значения к типу Число не может быть выполнено', node); return unknown(this.text(node)); }
@@ -6783,11 +8251,20 @@ export class FormAnalyzer {
       // Monday is 1, Sunday 7.
       case 'деньнедели': case 'weekday': return v(0).k === 'date' ? num(((Math.floor(dateSeconds(v(0).v) / 86400) % 7) + 10) % 7 + 1) : unknown(this.text(node));
       // Numbers, dates and Булево by a format string (bsl-builtins.mjs).
-      case 'формат': case 'format': return (args.length < 2 || node.args[1]) && formatValue(v(0), args.length > 1 ? v(1) : null) || unknown(this.text(node));
+      case 'формат': case 'format': {
+        const spec = args.length > 1 ? v(1) : null, x = v(0);
+        const r = (args.length < 2 || node.args[1]) && formatValue(x, this.strict && spec && spec.k === 'num' ? null : spec);
+        if (r) return r;
+        // Another value is its presentation.
+        const shown = this.strict && !isPrimitive(x) && x.k !== 'unknown' ? this.stringOf(x) : null;
+        return shown != null ? str(shown) : unknown(this.text(node));
+      }
       // Of numbers, dates or strings (one kind).
       case 'мин': case 'min': case 'макс': case 'max': {
         const list = all();
-        if (!list.length || !['num', 'date', 'str'].includes(list[0].k) || !list.every((a) => a.k === list[0].k)) return unknown(this.text(node));
+        if (this.strict && list.length > 1 && list.every((a) => isPrimitive(a) || a.k === 'undef') && !(['num', 'date', 'str', 'bool'].includes(list[0].k) && list.every((a) => a.k === list[0].k))) this.fail('Операции сравнения на больше-меньше допустимы только для значений совпадающих примитивных типов (Булево, Число, Строка, Дата)', node);
+        if (!list.length || !['num', 'date', 'str', 'bool'].includes(list[0].k) || !list.every((a) => a.k === list[0].k)) return unknown(this.text(node));
+        if (list[0].k === 'bool') return bool(l === 'макс' || l === 'max' ? list.some((a) => a.v) : list.every((a) => a.v));
         const max = l === 'макс' || l === 'max';
         const cmp = (a, b) => (a.k === 'str' ? compareStrings(a.v, b.v) : compareValues(a, b));
         return list.reduce((best, a) => ((max ? cmp(a, best) > 0 : cmp(a, best) < 0) ? a : best));
@@ -6803,7 +8280,7 @@ export class FormAnalyzer {
         if ((unnamed || (source.k === 'struct' && source.open && !source.isMap)) && target.k === 'struct' && !target.isMap) target.open = true;
         let fields = source.k === 'struct' ? [...source.map.values()].filter((f) => source.isMap || !f.key || f.key.k === 'str').map((f) => [f.name, f.value])
           : source.k === 'rec' && source.host && source.host.fields ? (source.host.fields(this.hostSide(), source) || []).map(([n, x]) => [n, x || unknown(this.text(node) + '.' + n)])
-          : source.k === 'rec' && source.rows ? [...(source.rows[source.pos] || new Map())]
+          : source.k === 'rec' && source.rows ? [...(source.rows[source.pos] || (this.strict ? (source.columnList || []).map((c) => [c.toLowerCase(), UNDEF]) : []))]
           : source.k === 'rec' ? [...source.props.entries()].filter(([k]) => !k.startsWith('param:')) : [];
         // From an object of СхемаЗапроса: those of the target's keys it has as properties.
         if (source.k === 'rec' && source.qs && target.k === 'struct') {
@@ -6811,10 +8288,15 @@ export class FormAnalyzer {
         }
         // From the form: the target's keys as the form's attributes and values.
         if (source.k === 'form' && target.k === 'struct') {
-          fields = [...target.map.values()].map((f) => [f.name, this.formMember(f.name.toLowerCase(), f.name)]).filter(([, x]) => x);
+          // A key the form has neither as an attribute nor as a property of its own keeps its value.
+          const has = (l) => !dbOn(this) || this.model.attributes.has(l) || FORM_SELF.has(l) || ['элементы', 'items', 'команды', 'commands', 'параметры', 'parameters', 'имяформы', 'formname', 'заголовок', 'title', 'толькопросмотр', 'readonly', 'уникальныйидентификатор', 'uuid', 'модифицированность', 'modified'].includes(l);
+          fields = [...target.map.values()].filter((f) => has(f.name.toLowerCase())).map((f) => [f.name, this.formMember(f.name.toLowerCase(), f.name) || (this.strict && /^(модифицированность|modified)$/i.test(f.name) ? FALSE : null)]).filter(([, x]) => x);
         }
         if (source.k === 'md' && target.k === 'struct') {
-          fields = [...target.map.values()].map((f) => [f.name, mdProperty(this.index.source, source, f.name.toLowerCase(), true)]).filter(([, x]) => x);
+          // Представление() is a method: not filled.
+          fields = [...target.map.values()].filter((f) => !this.strict || !/^(представление|presentation|полноеимя|fullname)$/i.test(f.name)).map((f) => [f.name, mdProperty(this.index.source, source, f.name.toLowerCase(), !this.strict) || (this.strict && source.path.length === 2 && (MD_OBJECT_LISTS.test(f.name) || MD_VALUE_LISTS.test(f.name)) ? mdMember(source, f.name) : null)])
+            // A name nothing is known of comes back as a path: such a key keeps its value.
+            .filter(([n, x]) => x && !(this.strict && x.k === 'md' && source.path.length % 2 === 0 && x.path.length === source.path.length + 1 && !MD_OBJECT_LISTS.test(n) && !MD_VALUE_LISTS.test(n)));
         }
         // From a form item (a new group made like an existing one): the listed properties.
         // One the code did not set is named as Элементы.X.Свойство: the overlay takes it from Form.xml.
@@ -6842,7 +8324,12 @@ export class FormAnalyzer {
         // From an object of the platform (Новый Файл(Имя)): a key it was not seen to
         // get may be one of its properties (Имя, Расширение) the analysis does not compute.
         if (source.k === 'rec' && target.k === 'struct' && !source.rows && !source.qs && !(source.host && source.host.fields)) {
-          for (const f of target.map.values()) if (!source.props.has(f.name.toLowerCase())) fields.push([f.name, unknown(this.text(node) + '.' + f.name)]);
+          const own = this.strict ? platformEntry(String(source.type).toLowerCase()) : null;
+          for (const f of target.map.values()) {
+            const l = f.name.toLowerCase();
+            if (own && !own.properties.has(l)) continue;
+            if (!source.props.has(l)) fields.push([f.name, own ? this.force(this.getMember(source, f.name, l, node)) : unknown(this.text(node) + '.' + f.name)]);
+          }
         }
         // From a value nothing is known of: each key may be overwritten.
         if ((source.k === 'unknown' || source.k === 'lazy') && target.k === 'struct') {
@@ -6850,8 +8337,24 @@ export class FormAnalyzer {
           for (const [lname, f] of [...target.map]) if (f.key && f.key.k !== 'str' && !target.isMap) this.setField(target, lname, { ...f, value: unknown(this.text(node) + '.' + f.name) });
           fields = [...target.map.values()].filter((f) => target.isMap || !f.key || f.key.k === 'str').map((f) => [f.name, unknown(this.text(node) + '.' + f.name)]);
         }
+        // A row of a tabular section has its number as well.
+        if (this.strict && source.k === 'struct' && source.owner && source.owner.part && !source.owner.set && target.k === 'struct') {
+          const no = this.lineNumber(source);
+          if (no) fields = [...fields.filter(([n]) => String(n).toLowerCase() !== 'номерстроки'), ['НомерСтроки', no]];
+        }
         let refused = [];
         if (dbOn(this) && (source.k === 'mdenum' || source.db || target.db)) ({ fields, refused } = dbFill(this, source, target, fields, (n) => this.force(this.getMember(source, n, n.toLowerCase(), node))));
+        // The key «Description» takes Наименование of a reference, an object or a selection; of the two names of one attribute the first key does (1C 8.3.27).
+        if (target.k === 'struct' && !target.isMap && (source.k === 'mdenum' || source.db || source.rows)) {
+          const keys = [...new Set([...target.map.keys(), ...((target.columns && target.columns.keys()) || [])])];
+          keys.forEach((key, i) => {
+            const ru = isEnglish(key) && russianAttribute(key).toLowerCase(), of = ru && !fields.some(([n]) => String(n).toLowerCase() === key) && this.russianName(source, key) ? this.force(this.getMember(source, key, key, node)) : null;
+            if (!of || isUnknownValue(of)) return;
+            if (!keys.slice(0, i).includes(ru)) { fields = fields.filter(([n]) => String(n).toLowerCase() !== ru); fields.push([(target.map.get(key) || {}).name || key, of]); }
+          });
+        }
+        // A map is filled neither from nor to: it has no properties.
+        if (this.strict && ((target.k === 'struct' && target.isMap) || (source.k === 'struct' && source.isMap))) fields = [];
         // A structure gets only the keys it has (a new one is not added).
         if (target.k === 'struct' && !target.isMap && !target.ofData && !target.dcsType) {
           fields = fields.filter(([name]) => target.map.has(String(name).toLowerCase()) || (target.columns && (target.columns.has(String(name).toLowerCase()) || target.columns.has(ANY_COLUMN))));
@@ -6860,8 +8363,15 @@ export class FormAnalyzer {
         // properties are filled, the excluded ones keep their values.
         const names = (x) => (x.k === 'str' ? new Set(x.v.split(',').map((n) => n.trim().toLowerCase()).filter(Boolean)) : null);
         const only = args.length > 2 ? names(this.force(v(2))) : null;
-        const except = args.length > 3 ? names(this.force(v(3))) : null;
-        if (only && only.size) fields = fields.filter(([name]) => only.has(String(name).toLowerCase()));
+        // Those listed win over those excluded; an empty list fills nothing.
+        const except = args.length > 3 && !(this.strict && only) ? names(this.force(v(3))) : null;
+        if (only && this.strict && target.k === 'struct' && !target.isMap && !target.ofData && !target.dcsType && !target.open && !(target.columns && target.columns.has(ANY_COLUMN))) {
+          for (const n of this.force(v(2)).v.split(',').map((x) => x.trim()).filter(Boolean)) if (!target.map.has(n.toLowerCase()) && !(target.columns && target.columns.has(n.toLowerCase())) && argType(target) === 'структура') this.fail("Недопустимое значение параметра (параметр номер '3') (Поле '" + n + "' объекта 'Структура' не обнаружено)", node);
+        }
+        if (only && this.strict && (argType(source) === 'структура' || argType(source) === 'соответствие')) {
+          for (const n of this.force(v(2)).v.split(',').map((x) => x.trim()).filter(Boolean)) if (source.k === 'struct' && !source.open && !source.isMap && !source.map.has(n.toLowerCase())) this.fail("Недопустимое значение параметра (параметр номер '3') (Поле '" + n + "' объекта 'Структура' не обнаружено)", node);
+        }
+        if (only && (only.size || this.strict)) fields = fields.filter(([name]) => only.has(String(name).toLowerCase()));
         if (except) fields = fields.filter(([name]) => !except.has(String(name).toLowerCase()));
         // A row of a tabular section: НомерСтроки and Ссылка are read only, never filled.
         if (target.ofData || (target.k === 'struct' && target.owner && target.owner.part)) fields = fields.filter(([name]) => !['номерстроки', 'linenumber', 'ссылка', 'ref'].includes(String(name).toLowerCase()));
@@ -6905,6 +8415,9 @@ export class FormAnalyzer {
       }
       case 'получитьскоростьклиентскогосоединения': case 'getclientconnectionspeed':
         return this.strict ? { k: 'enum', text: 'СкоростьКлиентскогоСоединения.Обычная' } : unknown(this.text(node));
+      // The parameters of the session in the data are of the one they were taken in: it has no client.
+      case 'текущийрежимзапуска': case 'currentrunmode':
+        return this.onClient() && this.frame && this.frame.ctx === 'client' ? { k: 'enum', text: 'РежимЗапускаКлиентскогоПриложения.УправляемоеПриложение' } : dbOn(this) ? UNDEF : unknown(this.text(node));
       case 'имяпользователя': case 'username': return this.dataValue('ИмяПользователя');
       case 'полноеимяпользователя': case 'userfullname': return this.dataValue('ПолноеИмяПользователя');
       // Other forms: what a form opened by the code returns is data of the data
@@ -6953,20 +8466,42 @@ export class FormAnalyzer {
       }
       case 'рольдоступна': case 'isinrole': {
         const role = s(0) && this.mocks.roles.get(mockKey(s(0)));
+        if (this.strict && s(0) != null && !/^[\p{L}_][\p{L}\d_]*$/u.test(s(0))) this.fail("Недопустимое значение параметра (параметр номер '1')", node);
         if (typeof role === 'boolean') return bool(role);
         // Roles the set does not list follow its full rights flag.
         if (this.mocks.fullRights) { this.note('assumption', 'ПравоДоступа/РольДоступна = Истина: показ для полных прав'); return TRUE; }
         return FALSE;
       }
+      // All rights given: every field is open with no condition.
+      case 'параметрыдоступа': case 'accessparameters': {
+        if (!dbOn(this) || !this.mocks.fullRights) return unknown(this.text(node));
+        const r = this.newRec('ПараметрыДоступа');
+        r.exactType = true; r.props.set('доступность', TRUE); r.props.set('ограничениеусловием', FALSE);
+        return r;
+      }
       case 'праводоступа': case 'accessright':
+        if (this.strict && s(0)) {
+          const right = s(0).trim(), object = v(1);
+          if (!ACCESS_RIGHTS.has(right.toLowerCase())) this.fail('Указанное право не существует: ' + s(0), node);
+          if (object.k === 'md' && object.path.length === 2 && object.path[0] === 'Catalogs' && NO_CATALOG_RIGHTS.has(right.toLowerCase())) this.fail('Право ' + right + ' неприменимо к ' + mdFullName(object), node);
+        }
         if (this.mocks.fullRights) { this.note('assumption', 'ПравоДоступа/РольДоступна = Истина: показ для полных прав'); return TRUE; }
         return FALSE;
+      case 'установитьпараметрыфункциональныхопцийформы': case 'setformfunctionaloptionparameters': if (dbOn(this)) this.jset((this.formOptions ||= new Map()), 'параметры', v(0)); return UNDEF;
+      case 'получитьфункциональнуюопциюформы': case 'getformfunctionaloption': {
+        if (!dbOn(this)) return unknown(this.text(node));
+        const given = this.formOptions && this.formOptions.get('параметры'), own = given && dbOption(this, s(0), given);
+        if (own) return own;
+        const option = s(0) ? this.mocks.options.get(mockKey(s(0))) : undefined;
+        return option !== undefined ? mockValue(option) : dbOption(this, s(0), null) || unknown(this.text(node));
+      }
       case 'получитьфункциональнуюопцию': case 'getfunctionaloption': {
         if (s(0)) this.optionReads.set(mockKey(s(0)), s(0));
         // With parameters of its own the value is another one than the set's (read without them).
         if (node.args.length > 1 && node.args[1]) return dbOption(this, s(0), v(1)) || unknown(this.text(node));
         const option = s(0) ? this.mocks.options.get(mockKey(s(0))) : undefined;
         if (option !== undefined) return mockValue(option);
+        if (this.needs) this.needs.name('option', s(0));
         return dbOption(this, s(0), null) || unknown(this.text(node));
       }
       // The error caught by the nearest Исключение.
@@ -6981,7 +8516,7 @@ export class FormAnalyzer {
         if (this.lastErrorInfo && this.lastErrorInfo.cause) return str(this.lastErrorInfo.cause);
         return str(this.lastErrorText != null ? this.lastErrorText : this.lastError || '');
       case 'информацияобошибке': case 'errorinfo': {
-        const info = this.newRec('ИнформацияОбОшибке');
+        const info = Object.assign(this.newRec('ИнформацияОбОшибке'), { exactType: true });
         const deep = !this.lastErrorUnknown && this.lastErrorInfo && this.lastErrorInfo.cause ? this.lastErrorInfo : null;
         const text = this.lastErrorUnknown ? unknown(this.text(node) + '.Описание') : deep ? str(deep.outer) : str(this.lastErrorText != null ? this.lastErrorText : this.lastError || '');
         info.errorTexts = {
@@ -6996,7 +8531,7 @@ export class FormAnalyzer {
         }
         let cause = UNDEF;
         if (deep) {
-          cause = this.newRec('ИнформацияОбОшибке');
+          cause = Object.assign(this.newRec('ИнформацияОбОшибке'), { exactType: true });
           for (const n of ['описание', 'description']) cause.props.set(n, str(deep.cause));
           for (const n of ['причина', 'cause']) cause.props.set(n, UNDEF);
         }
@@ -7022,11 +8557,35 @@ export class FormAnalyzer {
       case 'начатьтранзакцию': case 'begintransaction': this.transactions++; return UNDEF;
       case 'зафиксироватьтранзакцию': case 'committransaction':
       case 'отменитьтранзакцию': case 'rollbacktransaction': this.transactions = Math.max(0, this.transactions - 1); return UNDEF;
+      case 'получитьнавигационнуюссылку': case 'geturl': {
+        const x = v(0), at = v(1), bad = "Недопустимое значение параметра (параметр номер '1')";
+        if (!this.strict || x.mock || x.k === 'unknown') return unknown(this.text(node));
+        if (at.k === 'str' && at.v && (['str', 'num', 'bool', 'date', 'null'].includes(x.k))) this.fail('Ошибка получения навигационной ссылки. Возможно передана некорректная ссылка.', node);
+        if (x.k === 'undef') this.fail(bad, node);
+        if (x.k === 'md') {
+          const full = mdFullName(x), kind = String(x.path[0] || '');
+          if (x.path.length === 2 && full) return str('e1cib/' + (/^(Reports|DataProcessors)$/.test(kind) ? 'app' : 'list') + '/' + full);
+          if (x.path.length > 2 && full) this.fail(bad + ' (Нельзя получить навигационную ссылку на объект метаданных ' + full + ')', node);
+          return unknown(this.text(node));
+        }
+        const type = x.k === 'mdenum' ? /^([\p{L}]+)Ссылка\.(.+)$/u.exec(refTypeOf(x.text) || '') : null;
+        if (type && type[1] !== 'Перечисление') {
+          const id = x.uuid || refId(this.mocks, x.text), part = at.k === 'str' && at.v ? '.' + at.v : '';
+          const [a, b, c, d, e] = String(id || '').split('-');
+          return e && (at.k === 'str' || at.k === 'undef') ? str('e1cib/data/' + type[1] + '.' + type[2] + part + '?ref=' + d + e + c + b + a) : unknown(this.text(node));
+        }
+        const shown = isPrimitive(x) || type ? this.stringOf({ k: 'type', name: type ? type[0] : { str: 'Строка', num: 'Число', bool: 'Булево', date: 'Дата', null: 'Null' }[x.k] }) : null;
+        if (shown) this.fail(bad + ' (Нельзя получить навигационную ссылку от значения типа ' + shown + ')', node);
+        return unknown(this.text(node));
+      }
       case 'транзакцияактивна': case 'transactionactive': return bool(this.transactions > 0);
       // The form's data outside a form: the value itself.
-      case 'данныеформывзначение': case 'formdatatovalue': return v(0);
+      case 'данныеформывзначение': case 'formdatatovalue':
+        if (this.strict && (isPrimitive(v(0)) || v(0).valueList || v(0).k === 'undef')) this.fail("Несоответствие типов (параметр номер '1')", node);
+        return v(0);
       case 'значениевданныеформы': case 'valuetoformdata':
       case 'копироватьданныеформы': case 'copyformdata':
+        if (this.strict && args[0] && (isPrimitive(v(0)) || v(0).k === 'undef' || v(0).k === 'type') && !v(0).mock) this.fail("Несоответствие типов (параметр номер '1')", node);
         if (args[1] && args[1].ref) args[1].ref(v(0));
         return UNDEF;
       // The privileged, safe and exclusive modes: what the code set it reads back;
@@ -7038,6 +8597,7 @@ export class FormAnalyzer {
       case 'установитьбезопасныйрежим': case 'setsafemode':
         { const f = this.force(v(0)); this.safeMode = f.k === 'bool' && f.v ? TRUE : null; }
         return UNDEF;
+      case 'получитьотключениебезопасногорежима': case 'getsafemodedisabled': if (dbOn(this)) return FALSE; return unknown(this.text(node));
       case 'безопасныйрежим': case 'safemode': return this.safeMode || (dbOn(this) ? FALSE : unknown(this.text(node)));
       case 'установитьмонопольныйрежим': case 'setexclusivemode':
         { const f = this.force(v(0)); this.exclusive = f.k === 'bool' ? f : null; }
@@ -7068,31 +8628,68 @@ export class FormAnalyzer {
         return unknown(this.text(node));
       // JSON through ЧтениеJSON / ЗаписьJSON.
       case 'прочитатьjson': case 'readjson': {
+        if (this.strict && args[1] && args[1].value && v(1).k !== 'bool' && v(1).k !== 'undef' && (isPrimitive(v(1)) || isCollection(v(1)))) this.fail("Несоответствие типов (параметр номер '2')", node);
         if (this.strict && args.length > 2 && args[2] && args[2].value && !['str', 'array', 'undef'].includes(v(2).k) && (isPrimitive(v(2)) || isCollection(v(2)))) this.fail("Несоответствие типов (параметр номер '3')", node);
         if (this.strict && args.length > 3 && args[3] && args[3].value && v(3).k !== 'undef' && (isPrimitive(v(3)) || isCollection(v(3)))) this.fail("Несоответствие типов (параметр номер '4')", node);
         const reader = v(0);
-        if (reader.k !== 'rec' || reader.jsonText == null || (reader.jsonTokens !== undefined && reader.jsonPos >= 0)) return unknown(this.text(node));
-        let parsed;
-        try { parsed = JSON.parse(reader.jsonText); } catch (err) {
-          if (this.strict) this.fail(/end of JSON|Unterminated|Unexpected end/i.test(String(err && err.message)) ? 'Недопустимое состояние потока чтения JSON' : 'Непредвиденный символ при чтении JSON', node);
-          return unknown(this.text(node));
+        if (reader.k !== 'rec' || !/^(чтениеjson|jsonreader)$/i.test(reader.type || '') || reader.jsonText === null) return unknown(this.text(node));
+        const asMap = v(1).k === 'bool' && v(1).v, whole = reader.jsonText !== undefined && reader.jsonTokens === undefined && !reader.jsonWhole;
+        let parsed = BROKEN_JSON;
+        try { if (whole) parsed = jsonParse(reader.jsonText); } catch { /* 1C takes more than JSON has: by the tokens */ }
+        if (parsed === BROKEN_JSON) {
+          const r = jsonReadValue(reader, {
+            array: (items) => ({ k: 'array', items, conds: items.map(() => null) }),
+            object: (pairs) => {
+              const s = this.born({ k: 'struct', isMap: asMap, map: new Entries() });
+              for (const [name, value] of pairs) { if (!asMap && !JSON_NAME.test(name)) this.fail(badJsonText(name), node); const key = str(name); s.map.set(this.keyOf(s, key), { name, key, value }); }
+              return s;
+            },
+          });
+          if (r && r.error) this.fail(r.error, node);
+          return r ? r.value : unknown(this.text(node));
         }
-        return this.fromJson(parsed, v(1).k === 'bool' && v(1).v);
+        reader.jsonWhole = true;
+        const wrong = asMap ? null : badJsonName(parsed);
+        if (wrong != null && this.strict) this.fail(badJsonText(wrong), node);
+        return this.fromJson(parsed, asMap);
+      }
+      // A value as a text of JSON, without an object of writing (8.5.4): a structure and an array, no Соответствие, date or Null.
+      case 'записатьзначениеjson': case 'writejsonvalue': {
+        if (!this.strict || args.length > 1) return unknown(this.text(node));
+        const fits = (y) => { const x = this.force(y); return !x || x.k === 'unknown' || x.mock ? null : x.k === 'struct' ? !x.isMap && all3(mapFields(x).map((f) => fits(f.value))) : x.k === 'array' ? !x.valueTable && !x.valueList && all3(x.items.map(fits)) : ['str', 'num', 'bool', 'undef'].includes(x.k); };
+        const all3 = (list) => (list.includes(false) ? false : list.includes(null) ? null : true);
+        const ok = fits(v(0));
+        if (ok === false) this.fail('Значение содержит данные недопустимых типов.', node);
+        const text = ok ? jsonOf(v(0), (x) => this.force(x), JSON_DEFAULT) : null;
+        return text == null ? unknown(this.text(node)) : str(text);
+      }
+      case 'прочитатьзначениеjson': case 'readjsonvalue': {
+        if (!this.strict || args.length > 1 || v(0).k !== 'str') { if (this.strict && !v(0).mock && ['num', 'bool', 'date', 'array', 'struct'].includes(v(0).k)) this.fail("Несоответствие типов (параметр номер '1')", node); return unknown(this.text(node)); }
+        let parsed;
+        // What stands after the value is not read.
+        try { parsed = jsonParse(v(0).v); } catch { const t = v(0).v, m = /^\s*(?:-?\d+(?:\.\d+)?(?:e[-+]?\d+)?|true|false|null|"(?:[^"\\]|\\.)*")(?=\s)/i.exec(t); try { parsed = jsonParse(m ? m[0] : jsonHead(t)); } catch { this.fail('Строка не является допустимой строкой JSON.', node); } }
+        const wrong = badJsonName(parsed);
+        if (wrong != null) this.fail(badJsonText(wrong), node);
+        return this.fromJson(parsed, false);
       }
       case 'записатьjson': case 'writejson': {
         const writer = v(0);
         const text = writer.k === 'rec' && writer.jsonOut != null ? jsonOf(v(1), (x) => this.force(x), writer.jsonFmt || JSON_DEFAULT) : null;
         if (text == null) {
           if (this.strict && writer.k === 'rec' && writer.jsonOut != null && isWritable(this.force(v(1)))) this.fail('Значение содержит данные недопустимых типов.', node);
+          if (writer.k === 'rec' && writer.jsonOut === undefined && /^(записьjson|jsonwriter)$/i.test(writer.type || '')) this.fail('Приемник данных JSON не открыт', node);
           if (writer.k === 'rec') writer.jsonOut = null;
           return UNDEF;
         }
-        writer.jsonOut += text;
+        const put = jsonPut(writer, text);
+        if (put.k === 'error') this.fail(put.text, node);
         return UNDEF;
       }
       // Вычислить: the expression of the text in this method's variables.
       case 'вычислить': case 'eval': {
         if (s(0) == null) return unknown(this.text(node));
+        const wrong = this.strict && this.options.runText !== false ? expressionError(s(0)) : null;
+        if (wrong) this.fail('{<Неизвестный модуль>(' + wrong.line + ',' + wrong.col + ')}: ' + wrong.message, node);
         let expr;
         try { expr = parseModule('Функция __Вычислить()\nВозврат ' + s(0) + ';\nКонецФункции').methods.get('__вычислить').body[0].value; } catch { expr = null; }
         if (!expr) return unknown(this.text(node));
@@ -7103,7 +8700,15 @@ export class FormAnalyzer {
         try { r = this.force(this.eval(expr)); } finally { this.probe = probe; }
         return r.k === 'unknown' ? unknown(this.text(node)) : r;
       }
-      case 'предопределенноезначение': case 'predefinedvalue': return s(0) ? { k: 'mdenum', text: this.strict ? refSpelling(s(0)) : s(0) } : unknown(this.text(node));
+      case 'предопределенноезначение': case 'predefinedvalue':
+        if (this.strict && s(0) != null) {
+          const parts = s(0).split('.'), plural = QUERY_COLLECTIONS[parts[0].toLowerCase()], missing = 'Предопределенное значение "' + s(0) + '" не найдено.';
+          if (!/^[\p{L}\d_.]+$/u.test(s(0))) this.fail(missing, node);
+          if (/^[\p{L}\d_.]*$/u.test(s(0)) && /^(справочник|документ|перечисление|план|бизнес|задача)/i.test(parts[0]) === false && !/^[A-Za-z]/.test(s(0))) this.fail(missing, node);
+          if (plural && parts.length >= 2 && !this.hasMetadata(plural, parts[1])) this.fail(missing, node);
+          if (plural === 'перечисления' && parts.length === 3 && !/^(пустаяссылка|emptyref)$/i.test(parts[2]) && this.enumHas(parts[1], parts[2]) === false) this.fail(missing, node);
+        }
+        return s(0) ? { k: 'mdenum', text: this.strict ? refSpelling(s(0)) : s(0) } : unknown(this.text(node));
       // ИзXMLТипа("CatalogRef.Валюты", ""): the type of an object the configuration has,
       // Неопределено for one it has not (the dump answers); the rest — bsl-platform.mjs.
       case 'изxmlтипа': case 'fromxmltype': {
@@ -7139,7 +8744,8 @@ export class FormAnalyzer {
         // A reference named (a predefined item): its identifier is among the data.
         if ((l === 'xmlстрока' || l === 'xmlstring') && node.args[0]) {
           const x = v(0);
-          if (x.k === 'mdenum' && !x.mock && !/^(перечисления|enums)\./i.test(x.text)) { const id = refId(this.mocks, x.text); return id ? str(id) : unknown(this.text(node)); }
+          if (this.strict && x.k === 'rec' && x.type === 'ХранилищеЗначения') { const b = storageBytes(this.hostSide(), x); return b ? str(binBase64(b, true).replace(/\r/g, '')) : unknown(this.text(node)); }
+          if (x.k === 'mdenum' && !x.mock && !/^(перечисления|enums)\./i.test(x.text)) { const id = refId(this.mocks, x.text); if (!id && this.needs) this.needs.object(x.text); return id ? str(id) : unknown(this.text(node)); }
         }
         if ((l === 'xmlзначение' || l === 'xmlvalue') && node.args.length > 1) {
           const t = v(0), x = v(1), m = t.k === 'type' && x.k === 'str' && /^(\p{L}+)Ссылка\.(.+)$/u.exec(t.name), md = m && mdByFullName(m[1] + '.' + m[2]);
@@ -7152,8 +8758,14 @@ export class FormAnalyzer {
         const fn = GLOBAL_FUNCTIONS[l];
         const given = args.map((a) => (a && a.value ? this.force(a.value) : OMITTED));
         if (isHostFunction(l)) return hostFunction(this.hostSide(), l, given, node) || unknown(this.text(node));
-        for (const i of STRING_ARGS[l] || []) if (given[i] && i < args.length && ['num', 'bool', 'date', 'undef', 'null'].includes(given[i].k)) given[i] = str(plain(given[i]));
+        for (const i of STRING_ARGS[l] || []) if (given[i] && i < args.length) {
+          if (['num', 'bool', 'date', 'undef', 'null'].includes(given[i].k)) given[i] = str(plain(given[i]));
+          else if (this.strict && !given[i].mock && ['array', 'struct', 'type', 'typedesc'].includes(given[i].k)) { const t = this.stringOf(given[i]); if (typeof t === 'string') given[i] = str(t); }
+          // A reference and an item of an enumeration are taken by their presentation (8.3.27).
+          else if (this.strict && /^(md)?enum$/.test(given[i].k)) { const t = s(i); if (t != null) given[i] = str(t); }
+        }
         const r = fn && fn(given);
+        if (r && r.k === 'array' && /^(получитьсклонениястроки|getstringdeclensions)$/.test(l) && given.length > 2 && given[0].v !== r.items[0].v && this.strict) this.action('assumed', 'Склонение составлено по правилам языка, у платформы может отличаться: ' + given[0].v, node);
         if (r && r.k === 'error') this.fail(r.text, node);
         // A function of the environment ...Асинх (ПоместитьФайлНаСерверАсинх,
         // ПодключитьРасширениеРаботыСФайламиАсинх): an Обещание of what it gives.
@@ -7161,6 +8773,7 @@ export class FormAnalyzer {
         return r || unknown(this.text(node));
       }
     }
+    return unknown(this.text(node));
   }
 
   // An error of the platform at a node: raised as 1C raises it.
@@ -7168,6 +8781,8 @@ export class FormAnalyzer {
   // lists the errors of every path it ran, the path's conditions with them, and
   // whether a Попытка of the code takes it.
   fail(text, node) {
+    if (this.saidName && text.endsWith(this.saidName[0])) text = text.slice(0, -this.saidName[0].length) + this.saidName[1];
+    if (text.endsWith('не обнаружено ()')) text = text.slice(0, -3);
     const line = node ? node.line : 0;
     const src = this.frame && this.frame.src;
     const where = moduleTitle(src && src.name);
@@ -7313,61 +8928,33 @@ export class FormAnalyzer {
 // recorded objects); everything else is immutable or identity-bound.
 // The copy keeps what a value is (a value table, a tabular section's row, a
 // filter item) and where an adapter's row was added.
-// ЗаписьJSON by steps (ЗаписатьНачалоОбъекта, ЗаписатьИмяСвойства, ЗаписатьЗначение...):
-// the text as ЗаписатьJSON writes it — a line per value (CR LF), no indent. A
-// step out of order or a value JSON has not leaves the text unknown (null);
-// undefined — not a step of writing.
-function jsonWrite(rec, l, args, force) {
-  const steps = ['записатьначалообъекта', 'writestartobject', 'записатьконецобъекта', 'writeendobject', 'записатьначаломассива', 'writestartarray',
-    'записатьконецмассива', 'writeendarray', 'записатьимясвойства', 'writepropertyname', 'записатьзначение', 'writevalue', 'записатьбезобработки', 'writeraw'];
-  if (!steps.includes(l)) return undefined;
-  if (rec.jsonOut == null) return null;
-  const stack = rec.jsonStack || (rec.jsonStack = []);
-  const fmt = rec.jsonFmt || JSON_DEFAULT;
-  const top = stack[stack.length - 1];
-  const broken = () => { rec.jsonOut = null; return null; };
-  // A value goes to the open object (after its name), the open array, or the text itself (once).
-  const put = (text, raw) => {
-    const top = stack[stack.length - 1];
-    if (!top) { if (rec.jsonOut !== '') return broken(); rec.jsonOut = text; return true; }
-    if (top.object) { if (top.name == null || raw) return broken(); top.parts.push({ text: jsonOf({ k: 'str', v: top.name }, (x) => x, fmt) + (fmt.nl ? ': ' : ':') + text }); top.name = null; return true; }
-    top.parts.push({ text, raw });
-    return true;
-  };
-  switch (l) {
-    case 'записатьначалообъекта': case 'writestartobject': case 'записатьначаломассива': case 'writestartarray':
-      if (top && top.object && top.name == null) return broken();
-      stack.push({ object: /объекта|object/.test(l), parts: [], name: null });
-      return true;
-    case 'записатьконецобъекта': case 'writeendobject': case 'записатьконецмассива': case 'writeendarray': {
-      const object = /объекта|object/.test(l);
-      if (!top || top.object !== object || top.name != null) return broken();
-      stack.pop();
-      const [open, close] = object ? ['{', '}'] : ['[', ']'];
-      // A raw text goes as it is: no line break before it, and the writer does not
-      // count it as a value (the next value has no comma before it; checked in 1C).
-      let values = 0;
-      const pad = fmt.indent.repeat(stack.length + 1);
-      const body = top.parts.map((p) => (p.raw ? p.text : (values++ ? ',' : '') + (fmt.nl ? fmt.nl + pad : '') + p.text)).join('');
-      const text = top.parts.length ? open + body + (fmt.nl ? fmt.nl + fmt.indent.repeat(stack.length) : '') + close : open + close;
-      return put(text);
-    }
-    case 'записатьимясвойства': case 'writepropertyname':
-      if (!top || !top.object || top.name != null || !args[0] || args[0].k !== 'str') return broken();
-      top.name = args[0].v;
-      return true;
-    case 'записатьзначение': case 'writevalue': {
-      const x = args[0];
-      if (x && ['date', 'array', 'struct', 'type'].includes(x.k)) return { k: 'error', text: "Несоответствие типов (параметр номер '1')" };
-      const text = x && ['str', 'num', 'bool', 'undef', 'null'].includes(x.k) && !x.omitted ? jsonOf(x, force, fmt) : null;
-      return text == null || args.length > 1 ? broken() : put(text);
-    }
-    case 'записатьбезобработки': case 'writeraw':
-      return args[0] && args[0].k === 'str' ? put(args[0].v, true) : broken();
-    default: return undefined;
+// A query of no table of the base (constants, its own temporary tables) needs no data.
+const BARE_QUERY = (t) => !/(?:^|[^\p{L}\p{N}_.&])(?:Справочник|Документ|ЖурналДокументов|Регистр\p{L}+|Перечисление|План\p{L}+|Константа|Константы|Задача|БизнесПроцесс|Последовательность|ВнешнийИсточникДанных|КритерийОтбора|Catalog|Document|\p{L}+Register|Enum|ChartOf\p{L}+|ExchangePlan|Constant|Constants|Task|BusinessProcess|DocumentJournal|Sequence|ExternalDataSource|FilterCriterion)\s*[.\s]/iu.test(t);
+// A name JSON gives a Структура: an identifier (ПрочитатьJSON fails on another); the first wrong one of a parsed value.
+const BROKEN_JSON = Symbol('json');
+const JSON_NAME = /^[\p{L}_][\p{L}\p{N}_]*$/u;
+const badJsonText = (name) => "Недопустимое имя свойства: '" + name + "' для чтения JSON в объект Структура";
+// The first array or object of a text, whatever follows it.
+function jsonHead(t) {
+  let depth = 0, quoted = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (quoted) { if (c === '\\') i++; else if (c === '"') quoted = false; } else if (c === '"') quoted = true;
+    else if (c === '[' || c === '{') depth++;
+    else if ((c === ']' || c === '}') && --depth === 0) return t.slice(0, i + 1);
   }
+  return t;
 }
 
+function badJsonName(x) {
+  if (!x || typeof x !== 'object' || x instanceof JsonNumber) return null;
+  for (const name of Object.keys(x)) {
+    if (!Array.isArray(x) && !JSON_NAME.test(name)) return name;
+    const inner = badJsonName(x[name]);
+    if (inner != null) return inner;
+  }
+  return null;
+}
 
 function cloneValue(v, seen = new Map()) {
   if (!v || typeof v !== 'object') return v;
@@ -7449,6 +9036,24 @@ function treeChildren(row) {
   return row.treeChildren;
 }
 
+// ДеревоЗначений.Скопировать(Строки, Колонки): the rows with those below them, in a tree of its own.
+function treeCopy(interp, tree, rows, names) {
+  const own = tree.holder, copy = interp.newRec('ДеревоЗначений', 'Новый ДеревоЗначений');
+  copy.exactType = true; copy.shown = 'ДеревоЗначений'; copy.isTree = true;
+  copy.holder = { columns: new Map([...own.columns].filter(([c]) => !names || names.includes(c))) };
+  for (const k of ['columnNames', 'columnTypes', 'columnTitles', 'columnWidths']) if (own[k]) copy.holder[k] = new Map(own[k]);
+  copy.treeTop = { k: 'array', items: [], conds: [], tabular: true, treeRows: true, columns: copy.holder.columns, tree: copy, parentRow: null };
+  const put = (to, list) => {
+    for (const row of list) {
+      const made = interp.born({ k: 'struct', map: new Map([...row.map].filter(([c]) => !names || names.includes(c)).map(([c, f]) => [c, { ...f }])), columns: copy.holder.columns });
+      to.items.push(ownRow(to, made)); to.conds.push(null);
+      if (row.treeChildren && row.treeChildren.items.length) put(treeChildren(made), row.treeChildren.items);
+    }
+  };
+  if (rows) put(copy.treeTop, rows);
+  return copy;
+}
+
 // The rows of a collection of a value tree, with the rows below each (deep) first.
 function* treeRowsOf(coll, deep) {
   for (const row of coll.items) {
@@ -7457,6 +9062,12 @@ function* treeRowsOf(coll, deep) {
   }
 }
 
+// A parameter of the session holds only collections that are fixed.
+function fixedDeep(v) {
+  if (!v || v.fixed || (v.k !== 'struct' && v.k !== 'array') || v.tabular || v.valueList) return;
+  v.fixed = true;
+  for (const x of v.k === 'array' ? v.items : [...v.map.values()].map((f) => f.value)) fixedDeep(x);
+}
 function ownRow(table, row) {
   if (row instanceof TableRow) row.owner = table;
   else if (row && typeof row === 'object') Object.defineProperty(row, 'owner', { value: table, writable: true, configurable: true, enumerable: false });
@@ -7656,24 +9267,68 @@ function dcsNode(type) {
   return { k: 'struct', map, dcsType: type };
 }
 
+// The name of an object's type in the table of the arguments refused.
+const INDEXED = /^(получить|get|удалить|delete|установить|set|сдвинуть|move|вставить|insert)$/;
+const QUERY_TYPES = /^(Запрос|РезультатЗапроса|ВыборкаИзРезультатаЗапроса)$/;
+// A value of a system enumeration (ВидЦвета.Авто), not a library of colours or pictures.
+function plainEnum(x) {
+  if (x.k !== 'enum' || x.mock || x.field != null || !/^[\p{L}\d]+\.[\p{L}\d_]+$/u.test(x.text || '') || /^(Цвета|Шрифты|Рамки|Web|Windows|Библиотека)/.test(x.text)) return false;
+  const [type, value] = x.text.split('.'), entry = platformEntry(type.toLowerCase());
+  return enumTitle(type, value) != null || !!(entry && entry.entry.en);
+}
+// A value not known of a type the help names for the property or the method: its methods still refuse what they do not take.
+function hinted(value, type, l, kind) {
+  const entry = type && platformEntry(type), m = entry && entry[kind].get(l), types = m && m[kind === 'methods' ? 5 : 3];
+  const t = types && types.length === 1 ? types[0].toLowerCase() : '', own = t && platformEntry(t);
+  if (own && !own.entry.en && !HINT_NOT.test(t) && (own.methods.size || own.properties.size)) value.hint = t;
+  // A property of a value of an enumeration, whichever it is: there is none.
+  else if (types && types.length && types.every((x) => { const e = platformEntry(x.toLowerCase()); return e && e.entry.en; })) value.hintEnum = true;
+  return value;
+}
+const HINT_NOT = /^(произвольн|строка|число|булево|дата|массив|структура|соответствие|фиксированн|тип$|описаниетипов|таблицазначений|деревозначений|списокзначений)/;
+function argType(obj) {
+  if (obj.hint) return obj.hint;
+  if (obj.k === 'global') { const c = globalThis.BslPlatformCatalog, p = c && c.g.p[obj.name.toLowerCase()]; return p && p[3] && p[3].length === 1 && !HINT_NOT.test(p[3][0].toLowerCase()) ? p[3][0].toLowerCase() : ''; }
+  if (obj.k === 'rec') return obj.type === 'КоллекцияКолонок' && obj.vt ? (obj.ofQuery ? '' : obj.ofTree ? 'коллекцияколонокдеревазначений' : 'коллекцияколоноктаблицызначений') : (obj.exactType || QUERY_TYPES.test(obj.type)) ? String(obj.type).toLowerCase() : '';
+  if (obj.k === 'array') {
+    if (obj.fixed) return 'фиксированныймассив';
+    if (obj.formData) return '';
+    if (obj.treeRows) return 'коллекциястрокдеревазначений';
+    if (obj.valueTable) return 'таблицазначений';
+    if (obj.valueList) return 'списокзначений';
+    return obj.tabular || obj.ofItem || obj.dcsItems || obj.part || obj.queryParams ? '' : 'массив';
+  }
+  if (obj.k === 'struct') {
+    if (obj.owner) return obj.owner.treeRows ? 'строкадеревазначений' : obj.owner.valueTable && !obj.owner.part && !obj.owner.set ? 'строкатаблицызначений' : '';
+    if (obj.listItem) return 'элементсписказначений';
+    return obj.dcsType || obj.ofData || obj.columns ? '' : obj.isMap ? (obj.fixed ? 'фиксированноесоответствие' : 'соответствие') : obj.fixed ? 'фиксированнаяструктура' : 'структура';
+  }
+  return obj.k === 'typedesc' ? 'описаниетипов' : '';
+}
+
 function typeDescription(args) {
   const types = [];
   const quals = [];
   const first = args[0];
   if (first) {
-    if (first.k === 'str') types.push(...first.v.split(',').map((x) => x.trim()).filter(Boolean));
+    if (first.k === 'str') for (const name of first.v.split(',').map((x) => canonType(x.trim()))) { if (name && !types.some((t) => t.toLowerCase() === name.toLowerCase())) types.push(name); }
     else if (first.k === 'typedesc') types.push(...first.types);
     else if (first.k === 'array') types.push(...first.items.filter((x) => x.k !== 'str').map((x) => (x.k === 'type' ? x.name : show(x))));
     else if (first.k === 'type') types.push(first.name);
     // A value the analysis does not know: a type it cannot name, not "no types".
     else if (first.k !== 'undef') types.push(/^⟨/.test(show(first)) ? show(first) : '⟨' + show(first) + '⟩');
   }
+  // ОписаниеТипов(Исходное, Добавляемые, Вычитаемые): the types taken away.
+  const names = (x) => (!x ? [] : x.k === 'array' ? x.items.map((t) => (t.k === 'type' ? t.name : t.k === 'str' ? t.v : '')) : x.k === 'str' ? x.v.split(',') : []).map((t) => canonType(t.trim()).toLowerCase()).filter(Boolean);
+  const gone = first && first.k === 'typedesc' && args[2] ? names(args[2]) : [];
+  if (gone.length) for (let i = types.length - 1; i >= 0; i--) if (gone.includes(types[i].toLowerCase())) types.splice(i, 1);
   // ОписаниеТипов(Исходное, ДобавляемыеТипы): the added types.
   const added = first && first.k === 'typedesc' ? args[1] : null;
   if (added && added.k === 'array') types.push(...added.items.map((x) => (x.k === 'type' ? x.name : x.k === 'str' ? x.v : '⟨' + show(x) + '⟩')));
-  else if (added && added.k === 'str') types.push(...added.v.split(',').map((x) => x.trim()).filter(Boolean));
+  else if (added && added.k === 'str') types.push(...added.v.split(',').map((x) => canonType(x.trim())).filter(Boolean));
   else if (added && added.k !== 'undef' && added.k !== 'rec') types.push('⟨' + show(added) + '⟩');
-  const q = {};
+  // Those of the description it is made of stay.
+  const q = first && first.k === 'typedesc' && first.q ? { ...first.q } : {};
   for (const a of args.slice(1)) if (a && a.k === 'rec' && /^Квалификаторы/.test(a.type)) {
     quals.push(a.text);
     if (a.q) Object.assign(q, a.type === 'КвалификаторыЧисла' ? { num: a.q } : a.type === 'КвалификаторыДаты' ? a.q : { str: a.q });
@@ -7682,6 +9337,19 @@ function typeDescription(args) {
   return { k: 'typedesc', types, text, ...(q.num || q.str || q.date ? { q } : {}) };
 }
 
+// НСтр of a run: «язык = 'текст'» divided by «;»; a text in no such form, a language it does not have — an empty string (1C 8.5.4).
+function nstrOf(s, lang) {
+  const item = /\s*([\p{L}\d_]+)\s*=\s*(?:'((?:[^']|'')*)'|"((?:[^"]|"")*)"|([^;'"]*))\s*(;|$)/uy;
+  let out = null, at = 0;
+  while (at < s.length && s.slice(at).trim()) {
+    item.lastIndex = at;
+    const m = item.exec(s);
+    if (!m) return '';
+    if (out == null && m[1].toLowerCase() === lang.toLowerCase()) out = m[2] != null ? m[2].replace(/''/g, "'") : m[3] != null ? m[3].replace(/""/g, '"') : m[4].trim();
+    at = item.lastIndex;
+  }
+  return out ?? '';
+}
 function nstr(s) {
   const m = /(?:^|;)\s*ru\s*=\s*'((?:[^']|'')*)'/i.exec(s);
   return m ? m[1].replace(/''/g, "'") : s;
@@ -7736,6 +9404,26 @@ function assignedIn(body) {
   return out;
 }
 
+// The session parameters a method writes, itself or through the methods of its module it calls.
+const sessionWritesCache = new WeakMap();
+function sessionWritesOf(module, method) {
+  if (sessionWritesCache.has(method)) return sessionWritesCache.get(method);
+  const names = new Set(), seen = new Set([method]), queue = [method];
+  const walk = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    const to = n.t === 'assign' && n.target && n.target.t === 'member' ? n.target : null;
+    if (to && to.obj && to.obj.t === 'id' && /^(параметрысеанса|sessionparameters)$/.test(to.obj.lname)) names.add(to.name);
+    const entry = n.t === 'call' && n.callee && n.callee.t === 'id' ? module.get(n.callee.lname) : null;
+    const called = entry && (entry.change || entry.base || entry.ext);
+    if (called && !seen.has(called)) { seen.add(called); queue.push(called); }
+    for (const k in n) if (n[k] && typeof n[k] === 'object') walk(n[k]);
+  };
+  for (const m of queue) walk(m.body);
+  sessionWritesCache.set(method, names);
+  return names;
+}
+
 // The variables a method assigns (a parameter assigned is written back to the caller).
 const assignedCache = new WeakMap();
 // The names a method assigns or gives on to a call (which may assign them):
@@ -7776,11 +9464,9 @@ function emptyRef(v) {
 // when the name is one word (ТипЕдиницыИнтервалаВремениАнализаДанных.День — «День»);
 // a name of several words is presented with spaces the analysis does not know.
 // Enumerations whose names of several words were read from 1C (НачалоЭлемента — «Начало элемента»).
-const JOB_STATES = { 'Активно': 'Задание выполняется', 'Завершено': 'Задание выполнено', 'ЗавершеноАварийно': 'Задание завершено с ошибками', 'Отменено': 'Задание отменено пользователем' };
-const SPACED_ENUMS = new Set(['ВариантСтандартногоПериода', 'ТипУзлаXML', 'ТипУзлаDOM', 'ТипРезультатаDOMXPath', 'ТипЗаписиЗапроса', 'ТипЗаполненияОбластиТабличногоДокумента', 'ВидФасетаXDTO', 'ВидСравненияКомпоновкиДанных', 'ТипГруппировкиКомпоновкиДанных', 'ТипДополненияПериодаКомпоновкиДанных', 'РежимОтображенияЭлементаНастройкиКомпоновкиДанных', 'ТипУзораТабличногоДокумента', 'РазмерКартинки', 'ТипЛинииЯчейкиТабличногоДокумента']);
 // What Цвет, Шрифт and Линия of the code tell of themselves; a form of the constructor not known tells nothing.
 function lookRec(r, given) {
-  const args = given.map((a) => (a && a.omitted ? undefined : a));
+  const args = given.map((a) => (a && (a.omitted || (a.k === 'undef' && r.type === 'Шрифт')) ? undefined : a));
   const put = (list) => { r.exactType = true; for (const [ru, en, v] of list) { r.props.set(ru.toLowerCase(), v); r.props.set(en.toLowerCase(), v); } return r; };
   const kind = (t) => ({ k: 'enum', text: t });
   if (r.type === 'Цвет') {
@@ -7797,26 +9483,32 @@ function lookRec(r, given) {
   }
   const base = args[0] && args[0].k === 'rec' ? args[0] : null;
   if (base && !base.fontOf) return r;
-  if (!args.length || (args[0] && !base && args[0].k !== 'str')) return r;
-  const own = base ? args.slice(1) : args, was = base ? base.fontOf : [undefined, undefined, FALSE, FALSE, FALSE, FALSE, num(100)];
+  if (args[0] && !base && args[0].k !== 'str') return r;
+  const own = (base ? args.slice(1) : args).map((x) => (x && x.k === 'undef' ? undefined : x));
+  // Without a name it is the font of the style with what is given changed (checked in 1C 8.5.4).
+  const styled = base ? base.styledFont : !own[0], off = styled ? UNDEF : FALSE, was = base ? base.fontOf : [str(''), num(styled ? -1 : 0), off, off, off, off, num(100)];
   const f = was.map((x, i) => own[i] || x);
-  if (f.some((x, i) => x && x.k !== ['str', 'num', 'bool', 'bool', 'bool', 'bool', 'num'][i])) return r;
-  r.fontOf = f;
-  if (f[0] && f[1] && !f.slice(3, 6).some((x) => x.v) && f[6].v === 100) r.shown = f[0].v + ', ' + f[1].v + (f[2].v ? ', полужирный' : '');
-  return put([['Имя', 'Name', f[0]], ['Размер', 'Size', f[1]], ['Жирный', 'Bold', f[2]], ['Наклонный', 'Italic', f[3]], ['Подчеркивание', 'Underline', f[4]], ['Зачеркивание', 'Strikeout', f[5]], ['Масштаб', 'Scale', f[6]]].filter((x) => x[2]));
+  if (f.some((x, i) => x && x.k !== 'undef' && x.k !== ['str', 'num', 'bool', 'bool', 'bool', 'bool', 'num'][i])) return r;
+  r.fontOf = f; r.styledFont = !!styled && !f[0].v;
+  const auto = !args.length || (base && base.autoFont && !own.some(Boolean));
+  r.autoFont = !!auto;
+  r.shown = auto ? 'Авто' : (r.styledFont ? 'стиль: Обычный шрифт текста' + (f[1].v > 0 ? ', ' + f[1].v : '') : f[0].v + ', ' + f[1].v) + ['полужирный', 'наклонный', 'подчеркнутый', 'зачеркнутый'].map((t, i) => (f[i + 2].v ? ', ' + t : '')).join('') + (f[6].v === 100 ? '' : ', ' + f[6].v + '%');
+  return put([['Вид', 'Type', kind(auto ? 'ВидШрифта.АвтоШрифт' : r.styledFont ? 'ВидШрифта.ЭлементСтиля' : 'ВидШрифта.Абсолютный')], ['Имя', 'Name', f[0]], ['Размер', 'Size', f[1]], ['Жирный', 'Bold', f[2]], ['Наклонный', 'Italic', f[3]], ['Подчеркивание', 'Underline', f[4]], ['Зачеркивание', 'Strikeout', f[5]], ['Масштаб', 'Scale', f[6]]].filter((x) => x[2]));
 }
-const WEB_COLORS = { 'Красный': 'Красный (Red)', 'Синий': 'Синий (Blue)' };
-const ENUM_TITLES = { 'ГоризонтальноеПоложение.Авто': 'Автоматически', 'ГоризонтальноеПоложение.Лево': 'Прижать влево', 'ГоризонтальноеПоложение.Центр': 'Центрировать', 'ГоризонтальноеПоложение.Право': 'Прижать вправо', 'ГоризонтальноеПоложение.ПоШирине': 'По ширине',
-  'ВертикальноеПоложение.Верх': 'Прижать вверх', 'ВертикальноеПоложение.Центр': 'Центрировать', 'ВертикальноеПоложение.Низ': 'Прижать вниз', 'ВидЦвета.АвтоЦвет': 'Авто цвет', 'РазмерКартинки.АвтоРазмер': 'Автоматический размер', 'НаправлениеСортировкиКомпоновкиДанных.Возр': 'По возрастанию', 'НаправлениеСортировкиКомпоновкиДанных.Убыв': 'По убыванию', 'ТипГруппыЭлементовОтбораКомпоновкиДанных.ГруппаИ': 'Группа И' };
+// A schedule: how often by days and by the time of a day; null — of the weeks, months or anything else it has set.
+function scheduleText(v) {
+  const at = new Map([...v.props].map(([l, x]) => [l, x && x.k === 'lazy' ? x.value : x])), used = ['периодповторадней', 'времяначала', 'времяконца', 'периодповторавтечениедня'];
+  if ([...at].some(([l, x]) => !used.includes(l) && !(x && (x.k === 'undef' || (x.k === 'num' && !x.v) || (x.k === 'date' && x.v === EMPTY_DATE))))) return null;
+  if (used.some((l) => at.has(l) && !['num', 'date', 'undef'].includes((at.get(l) || {}).k))) return null;
+  const n = (l) => (at.get(l) && at.get(l).k === 'num' ? at.get(l).v : 0), t = (l, word) => { const x = at.get(l); return x && x.k === 'date' && x.v !== EMPTY_DATE ? word + ' ' + Number(x.v.slice(8, 10)) + ':' + x.v.slice(10, 12) + ':' + x.v.slice(12, 14) + ' ' : ''; };
+  const days = n(used[0]), every = n(used[3]);
+  return (days === 0 ? 'один день' : days === 1 ? 'каждый день' : 'каждый ' + days + '-й день') + '; ' + t(used[1], 'с') + t(used[2], 'по') + (every ? 'каждые ' + every + ' секунд' : 'один раз в день');
+}
 const holdsReturn = (x) => !!x && typeof x === 'object' && (x.t === 'return' || Object.values(x).some(holdsReturn));
 function sysEnumText(v) {
-  const own = v && v.k === 'enum' && v.field == null && !v.mock && /^([^.()]+)\.([\p{L}\d]+)$/u.exec(v.text || '');
-  if (own && Object.hasOwn(ENUM_TITLES, v.text)) return ENUM_TITLES[v.text];
-  if (own && SPACED_ENUMS.has(own[1])) return typePresentation(own[2]);
-  if (own && own[1] === 'СостояниеФоновогоЗадания' && Object.hasOwn(JOB_STATES, own[2])) return JOB_STATES[own[2]];
-  // «Красный (Red)».
-  if (own && /^(WebЦвета|WebColors)$/i.test(own[1])) return WEB_COLORS[own[2]] || null;
-  if (own && own[1] === 'ХешФункция') return 'Хеш функция ' + own[2];
+  const own = v && v.k === 'enum' && v.field == null && !v.mock && /^([^.()]+)\.([\p{L}\d_]+)$/u.exec(v.text || '');
+  const title = own ? enumTitle(own[1], own[2]) : null;
+  if (title != null) return title;
   const m = v && v.k === 'enum' && v.field == null && !v.mock && /^([^.()]+)\.([A-ZА-ЯЁ][a-zа-яё0-9]*)$/.exec(v.text || '');
   return m && globalThis.BslSystemEnums && globalThis.BslSystemEnums.has(m[1]) ? m[2] : null;
 }
@@ -7919,7 +9611,7 @@ function knownWhole(v, depth = 0) {
   if (!v || (v.k !== 'array' && v.k !== 'struct') || v.open || depth > 3) return false;
   const parts = (v.k === 'array' ? v.items : [...v.map.values()].map((f) => f.value)).map((p) => (p && p.k === 'lazy' && p.done ? p.value : p));
   // A reference, an enumeration value, a type are known as they are.
-  return parts.every((p) => p && (KNOWN.has(p.k) || ((p.k === 'mdenum' || p.k === 'enum' || p.k === 'type' || p.k === 'md') && !p.mock) || (p.k === 'rec' && (!!p.host || !!p.uuid)) || knownWhole(p, depth + 1)));
+  return parts.every((p) => p && (KNOWN.has(p.k) || ((p.k === 'mdenum' || p.k === 'enum' || p.k === 'type' || p.k === 'md') && !p.mock) || (p.k === 'typedesc' && !p.types.some((t) => t.includes('⟨'))) || (p.k === 'rec' && (!!p.host || !!p.uuid || p.exactType && !p.items?.length)) || knownWhole(p, depth + 1)));
 }
 
 // So is an array or a structure whose unknown parts all are (Тексты.Добавить(Текст)
@@ -8002,6 +9694,13 @@ function plainExpr(n) {
 
 function isKnownish(v) { return v && !['unknown', 'data'].includes(v.k); }
 
+// Новый КвалификаторыЧисла(…): as a description of types gives them.
+function madeQualifiers(l, own) {
+  const rec = typeQualifiers({ types: [], q: own }, l);
+  rec.shown = rec.type;
+  rec.qualifiers = JSON.stringify(rec.q);
+  return rec;
+}
 // КвалификаторыЧисла, КвалификаторыСтроки, КвалификаторыДаты, КвалификаторыДвоичныхДанных of a description of types;
 // null: another property, or a type is not known.
 function typeQualifiers(td, l) {
@@ -8033,7 +9732,7 @@ function knownColumnTypes(names, rows, tds) {
     if (!t || qrPartial(t) || t.types.some((x) => !typeName(x))) continue;
     // Every column takes Null besides its types; НЕОПРЕДЕЛЕНО alone has none at all.
     const td = typeDescriptionOf(t), own = new Set(td.types.map(normType));
-    if (td.types.length) td.text = (td.types = [...td.types, 'Null']).join(', ');
+    if (td.types.length || !t.undef) td.text = (td.types = [...td.types, 'Null']).join(', ');
     if ([...valueTypes(rows, c)].every((x) => own.has(x))) out.set(c, td);
   }
   return out;
@@ -8062,6 +9761,8 @@ export function equalValues(a, b) {
   if (a.k === 'num' && b.k === 'num') return decCompare(a, b) === 0;
   // A collection the code made is never a primitive value.
   if ((KNOWN.has(a.k) && (b.k === 'struct' || b.k === 'array')) || (KNOWN.has(b.k) && (a.k === 'struct' || a.k === 'array'))) return false;
+  // Nor a reference or an item of an enumeration: РасширенныеВидыПродукции(Массив) asks of an array whether it is one.
+  if ((['struct', 'array'].includes(a.k) && ['enum', 'mdenum'].includes(b.k) && !b.mock) || (['struct', 'array'].includes(b.k) && ['enum', 'mdenum'].includes(a.k) && !a.mock)) return false;
   // Булево equals a number as 1 or 0 (Истина = 1).
   if ((a.k === 'bool' && b.k === 'num') || (a.k === 'num' && b.k === 'bool')) return (a.k === 'bool' ? +a.v : a.v) === (b.k === 'bool' ? +b.v : b.v);
   if (KNOWN.has(a.k) && KNOWN.has(b.k)) return a.k === b.k && (a.v === b.v || (a.k === 'undef') || (a.k === 'null'));
@@ -8083,7 +9784,17 @@ export function equalValues(a, b) {
   }
   if ((a.k === 'enum' || a.k === 'mdenum') && (b.k === 'enum' || b.k === 'mdenum')) return enumText(a.text) === enumText(b.text);
   if (a.k === 'item' && b.k === 'item') return a.node === b.node;
+  // An attribute of the form, an item or the form is no primitive value: ПолучитьРеквизиты().Найти("Имя") finds none.
+  if ((['formattr', 'item', 'form'].includes(a.k) && ['str', 'num', 'bool', 'date'].includes(b.k)) || (['formattr', 'item', 'form'].includes(b.k) && ['str', 'num', 'bool', 'date'].includes(a.k))) return false;
   if (a.k === 'md' && b.k === 'md') return mdEqual(a, b);
+  // An object of metadata is no value of an enumeration, of the system neither.
+  if ((a.k === 'md' && ((b.k === 'enum' && !b.mock) || b.k === 'mdenum')) || (b.k === 'md' && ((a.k === 'enum' && !a.mock) || a.k === 'mdenum'))) return false;
+  // Nor is a manager (Справочники.Товары) a reference, an item of an enumeration or a primitive value.
+  if ((a.k === 'manager' && (KNOWN.has(b.k) || (['enum', 'mdenum'].includes(b.k) && !b.mock))) || (b.k === 'manager' && (KNOWN.has(a.k) || (['enum', 'mdenum'].includes(a.k) && !a.mock)))) return false;
+  // An object of the base is no value: neither its reference nor a primitive one.
+  if ((a.k === 'rec' && a.db && (KNOWN.has(b.k) || (b.k === 'mdenum' && !b.mock))) || (b.k === 'rec' && b.db && (KNOWN.has(a.k) || (a.k === 'mdenum' && !a.mock)))) return false;
+  // Nor is a result of a query, a selection or another object of the platform a string, a number or a date.
+  if ((a.k === 'rec' && (a.exactType || QUERY_TYPES.test(a.type)) && isPrimitive(b)) || (b.k === 'rec' && (b.exactType || QUERY_TYPES.test(b.type)) && isPrimitive(a))) return false;
   // A value known to exist is never Неопределено or NULL.
   if (DEFINITE.has(a.k) && (b.k === 'undef' || b.k === 'null')) return false;
   if (DEFINITE.has(b.k) && (a.k === 'undef' || a.k === 'null')) return false;
@@ -8097,9 +9808,12 @@ export function equalValues(a, b) {
     const other = a.uuid ? b : a;
     if (KNOWN.has(other.k) || (['mdenum', 'enum'].includes(other.k) && !other.mock) || ['struct', 'array', 'type', 'typedesc', 'md'].includes(other.k) || (other.k === 'rec' && other.exactType)) return false;
   }
+  // A formatted string is a value: of plain ones the texts tell, one of looks is not a plain one.
+  if (a.k === 'rec' && b.k === 'rec' && a.formatted != null && b.formatted != null && (a.formatted !== b.formatted || a.plainText || b.plainText)) return a.formatted === b.formatted && !!a.plainText && !!b.plainText;
   // A color or a font is a value: equal when made the same way.
   // ДвоичныеДанные are equal by their bytes.
   if (a.k === 'rec' && b.k === 'rec' && a.bytes && b.bytes && !a.buffer && !b.buffer) return a.bytes.length === b.bytes.length && a.bytes.every((x, i) => x === b.bytes[i]);
+  if (a.k === 'rec' && b.k === 'rec' && a.qualifiers && b.qualifiers) return a.type === b.type && a.qualifiers === b.qualifiers;
   if (a.k === 'rec' && b.k === 'rec' && a.type === b.type && /^(Цвет|Шрифт)$/.test(a.type)) return a.text && b.text ? a.text === b.text : null;
   // Collections and objects the code made compare by reference: two of them are different values.
   if (BY_REFERENCE.has(a.k) && BY_REFERENCE.has(b.k)) return false;

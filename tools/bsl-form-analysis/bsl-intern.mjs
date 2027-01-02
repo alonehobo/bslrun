@@ -1,5 +1,8 @@
 // ЗначениеВСтрокуВнутр and ЗначениеИзСтрокиВнутр of plain values, arrays, structures, maps,
 // value tables and lists, as 1C 8.3.27 writes them (bsl-host.1c.json).
+import { numberIn } from './bsl-builtins.mjs';
+import { mapFields } from './bsl-map-order.mjs';
+
 const INTERN = { array: '51e7a0d2-530b-11d4-b98a-008048da3034', struct: '4238019d-7e49-4fc9-91db-b6b951d5cf8e', map: '3d48feae-a9c6-4c5a-a099-9eb6477630c6',
   fixedArray: '4500381b-db30-4a10-9db4-990038032acf', fixedStruct: '3ee983d7-ace7-40f9-bb7e-2e916fcddd56', uuid: 'fc01b5df-97fe-449b-83d4-218a090e681e',
   binary: '87126200-3e98-44e0-b931-ccb1d7edc497', table: 'acf6192e-81ca-46ef-93a6-5a6968b78663', list: '4772b3b4-f4a3-49c0-a1a5-8cb5961511a3' };
@@ -27,7 +30,7 @@ function internList(h, value) {
     case 'null': return ['"L"'];
     case 'undef': return v.mock || v.empty ? null : ['"U"'];
     case 'typedesc': {
-      const types = v.types.map((x) => INTERN_PATTERN[String(x).toLowerCase()]);
+      const types = h.a.typesOf(v).map((x) => INTERN_PATTERN[String(x).toLowerCase()]);
       return types.some((x) => !x) || /\(/.test(v.text || '') ? null : ['"#"', 'f5c65050-3bbb-11d5-b988-0050bae0a95d', ['"Pattern"', ...types.map((x) => ['"' + x + '"'])]];
     }
     case 'type': { const t = INTERN_TYPES[String(v.name).toLowerCase()]; return t ? ['"T"', t] : null; }
@@ -46,9 +49,9 @@ function internList(h, value) {
     case 'struct': {
       if (v.open || v.columns || v.dcsType || v.ofData || v.listItem || (v.isMap && v.fixed)) return null;
       // The order 1C keeps the keys of a map in is its own.
-      if (v.isMap && v.map.size > 1) return null;
+      if (v.isMap && v.map.size > 1 && !v.map.orderKnown) return null;
       const pairs = [];
-      for (const f of v.map.values()) { const p = all([f.key && v.isMap ? f.key : h.str(f.name), f.value]); if (!p) return null; pairs.push(p); }
+      for (const f of mapFields(v)) { const p = all([f.key && v.isMap ? f.key : h.str(f.name), f.value]); if (!p) return null; pairs.push(p); }
       return ['"#"', v.isMap ? INTERN.map : v.fixed ? INTERN.fixedStruct : INTERN.struct, [String(pairs.length), ...pairs]];
     }
     default: return null;
@@ -85,6 +88,22 @@ function internValueList(h, v) {
   });
   if (items.includes(null)) return null;
   return ['"#"', INTERN.list, ['6', INTERN_LIST_ITEM, '0', '0', [String(items.length), ...items], ['"Pattern"'], '0', String(items.length - 1)]];
+}
+// ХранилищеЗначения as XML keeps it: 01 01, the length of the text in eight bytes, the text of
+// ЗначениеВСтрокуВнутр in UTF-8 with its BOM. A compressed one is not written here (null).
+export function storageBytes(h, rec) {
+  const text = rec.stored && !rec.packed ? internString(h, h.force(rec.stored)) : null;
+  if (text == null) return null;
+  const body = new TextEncoder().encode('\uFEFF' + text.replace(/\r?\n/g, '\r\n')), out = new Uint8Array(10 + body.length);
+  out[0] = 1; out[1] = 1;
+  new DataView(out.buffer).setUint32(2, body.length, true);
+  out.set(body, 10);
+  return out;
+}
+// The value of such bytes; undefined — not read here.
+export function storageValue(h, bytes) {
+  if (bytes.length < 13 || bytes[0] !== 1 || bytes[1] !== 1) return undefined;
+  return internValue(h, new TextDecoder().decode(bytes.subarray(10)).replace(/^\uFEFF/, ''));
 }
 export function internString(h, value) { const l = internList(h, value); return l && internText(l); }
 
@@ -131,7 +150,7 @@ export function internValue(h, text) {
   const value = (l) => {
     const kind = Array.isArray(l) && l[0] && l[0].text;
     switch (kind) {
-      case 'N': return /^-?[\d.]+(e[-+]?\d+)?$/i.test(l[1]) ? h.num(Number(l[1])) : undefined;
+      case 'N': return /^-?[\d.]+(e[-+]?\d+)?$/i.test(l[1]) ? numberIn(l[1]) : undefined;
       case 'S': return l[1] && l[1].text !== undefined ? h.str(l[1].text) : undefined;
       case 'B': return h.bool(l[1] === '1');
       case 'D': return /^\d{8,14}$/.test(l[1]) ? { k: 'date', v: l[1].padEnd(14, '0') } : undefined;

@@ -2,6 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { openCode, run } from '../bslrun/api.mjs';
 
 const RECORDED = JSON.parse(fs.readFileSync(new URL('./bsl-dcs.1c.json', import.meta.url), 'utf8'));
@@ -26,6 +28,21 @@ test('what is not followed is asked, never given wrong', () => {
   const count = 'Результат = Т9.Количество();';
   assert.equal(status(base + field + group + '‹run›' + count), 'done');
   assert.equal(status(base + field + group + 'Ф = Г.ПоляГруппировки.Элементы.Добавить(Тип("ПолеГруппировкиКомпоновкиДанных")); Ф.Поле = Новый ПолеКомпоновкиДанных("Т"); Ф.ТипГруппировки = ТипГруппировкиКомпоновкиДанных.Иерархия; ‹run›' + count), 'done');
-  assert.equal(status(base + field + group + field.replace('"Т"', '"СистемныеПоля.НомерПоПорядку"') + '‹run›' + count), 'needs-answers');
+  // An attribute of a field whose type the data set does not tell.
+  assert.equal(status(base + field + group + field.replace('"Т"', '"Т.Код"') + '‹run›' + count), 'needs-answers');
   assert.equal(status(base + field + group + 'Если Парам = 1 Тогда Н.Выбор.Элементы.Очистить(); КонецЕсли; ‹run›' + count), 'needs-answers');
+});
+
+// System fields, parameters, folders and attributes of references put into a table and a tree (1C 8.5.4, bsl-dcs-fields.1c.json).
+test('a collection has the columns and the records of 1C: system fields, parameters, attributes of references, «Авто»', () => {
+  const F = JSON.parse(fs.readFileSync(new URL('./bsl-dcs-fields.1c.json', import.meta.url), 'utf8')), at = fs.mkdtempSync(path.join(os.tmpdir(), 'dcs-fields-'));
+  try {
+    for (const [name, text] of Object.entries(F.base)) { fs.mkdirSync(path.dirname(path.join(at, name)), { recursive: true }); fs.writeFileSync(path.join(at, name), text); }
+    for (const [name, c] of Object.entries(F.cases)) {
+      const code = 'Функция Т() Экспорт\nРезультат = ""; Попытка\n' + c.code.replace(/‹(\w+)›/g, (_, n) => F.parts[n]) + '\nИсключение Результат = "ОШИБКА: " + КраткоеПредставлениеОшибки(ИнформацияОбОшибке()); КонецПопытки;\nВозврат Результат;\nКонецФункции';
+      const r = run(openCode(code, { base: at }), { method: 'Т', ...(c.q ? { mocks: structuredClone(F.mocks) } : {}) });
+      assert.equal(r.status, 'done', name + ' ' + (r.error || JSON.stringify(r.questions)));
+      assert.equal(nbsp(r.value.text), nbsp(c.want), name);
+    }
+  } finally { fs.rmSync(at, { recursive: true, force: true }); }
 });

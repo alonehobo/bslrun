@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { lookRow } from '../bsl-form-analysis/bsl-tabdoc-look.mjs';
 import { tabIs } from '../bsl-form-analysis/bsl-tabdoc.mjs';
 import { CHART_CSS, chartSvg } from '../bsl-form-analysis/bsl-chart.mjs';
+import { ganttSvg } from '../bsl-form-analysis/bsl-gantt.mjs';
 import { hKnown, hRaw } from '../bsl-form-analysis/bsl-host.mjs';
 
 const MAX_ROWS = 2000, MAX_NODES = 60000, MAX_DEPTH = 8, MAX_TEXT = 20000;
@@ -62,6 +63,14 @@ function joinedCells(row, own, c, last) {
   while (to <= last && joined(to) && empty(to) && !row.cells.get(to).cs) to++;
   return to - c;
 }
+const font2 = (f) => Math.round(((f.font && f.font.size) || 8) * 96 / 72 * 1.25);
+// A picture of a cell: its own bytes, or a sign with the name of one the program has no artwork of.
+function pictureHtml(p, size) {
+  const high = p.mode === 'ByFontSize' ? size : 16, mime = !p.data ? '' : /^\/9j/.test(p.data) ? 'image/jpeg' : /^R0lG/.test(p.data) ? 'image/gif' : /^Qk/.test(p.data) ? 'image/bmp' : /^(PHN2|PD94)/.test(p.data) ? 'image/svg+xml' : 'image/png';
+  if (p.data) return `<img class="pic" alt="" height="${high}" src="data:${mime};base64,${esc(p.data.replace(/[^A-Za-z0-9+/=]/g, ''))}">`;
+  const name = String(p.ref || '').replace(/^v8ui:/, '');
+  return `<svg class="pic" role="img" aria-label="Картинка ${esc(name)}" width="${high}" height="${high}" viewBox="0 0 16 16"><title>${esc(name)}</title><rect x="1.5" y="2.5" width="13" height="11" rx="1.5" fill="none" stroke="#6b7280"/><circle cx="5.5" cy="6.5" r="1.3" fill="#6b7280"/><path d="M2.5 12l3.5-3 2.5 2 2.5-3 2.5 3" fill="none" stroke="#6b7280"/></svg>`;
+}
 function sheetHtml(doc) {
   const h = hKnown(doc, 'h'), w = hKnown(doc, 'w') || 0;
   if (h === undefined) return '<p class="note">Содержимое документа не вычислено.</p>';
@@ -98,10 +107,11 @@ function sheetHtml(doc) {
         const text = !cell ? '' : cell.kind === 'param' ? '<' + cell.name + '>' : cell.text;
         const f = { ...row.all, ...look.f, ...(cs > 1 && !look.cs ? { r: ((row.cells.get(to) || look).f || {}).r } : {}) }, next = own.get(to + 1);
         const shown = chart ? chartSvg(chart, Math.round(edges[end] - edges[from]), rs * 15 - 4, { color: colorOf }) : text == null ? '<span class="unknown" title="Не вычислено">?</span>' : cell && cell.kind === 'param' ? `<span class="param">${esc(text)}</span>` : esc(text);
+        const pic = f.pic && !chart ? pictureHtml(f.pic, font2(f)) : '';
         const full = (x) => !!x && (x.kind === 'param' || x.text !== ''), ha = String(f.ha || '').toLowerCase();
         const spill = !(ha !== 'right' && full(next)) && !((ha === 'right' || ha === 'center') && before), side = { center: 'center', right: 'flex-end' }[ha];
         const limit = row.h && /^wrap$/i.test(f.wrap || '') && rs === 1 ? row.h : row.max;
-        out += `<td${end - from > 1 ? ` colspan="${end - from}"` : ''}${rs > 1 ? ` rowspan="${rs}"` : ''} style="${esc(cellStyle(f, cell, spill))}">` + (limit && shown ? `<div style="max-height:${Math.round(limit)}px;overflow:hidden">${shown}</div>` : shown && side && spill && !/^(wrap|cut|block)$/i.test(f.wrap || '') ? `<div style="display:flex;justify-content:${side}"><span>${shown}</span></div>` : shown) + '</td>';
+        out += `<td${end - from > 1 ? ` colspan="${end - from}"` : ''}${rs > 1 ? ` rowspan="${rs}"` : ''} style="${esc(cellStyle(f, cell, spill))}">` + pic + (limit && shown ? `<div style="max-height:${Math.round(limit)}px;overflow:hidden">${shown}</div>` : shown && side && spill && !/^(wrap|cut|block)$/i.test(f.wrap || '') ? `<div style="display:flex;justify-content:${side}"><span>${shown}</span></div>` : shown) + '</td>';
         mark = end;
         before = full(cell);
       }
@@ -190,6 +200,8 @@ class Viewer {
     const items = v.host.items && v.host.items(h, v);
     if (items && items.length) parts.push(this.table(['Значение'], items.map((x) => [x])));
     const d = v.host.describe && v.host.describe(h, v);
+    if (d && d.gantt) parts.unshift(`<div class="scroll">${ganttSvg(d.gantt, { color: colorOf })}</div>`);
+    if (d && d.formatted != null) parts.splice(0, parts.length, `<div class="paper">${d.formatted}</div>`);
     if (d && d.text) parts.push(`<details${parts.length ? '' : ' open'}><summary>Текст</summary><pre>${esc(d.text.slice(0, 200000))}</pre></details>`);
     return parts.length ? parts.join('') : null;
   }
@@ -281,7 +293,7 @@ table{border-collapse:collapse}.scroll{overflow:auto;max-height:80vh;width:fit-c
 .tree button,.tree i{display:inline-block;width:18px;padding:0;border:0;background:none;color:var(--dim);font:inherit;text-align:left}.tree button{cursor:pointer}.tree button::before{content:'▾'}.tree button[aria-expanded=false]::before{content:'▸'}.tree td:first-child .num{display:inline}
 .tree tr[hidden]{display:none}.plain{font-size:16px}
 .paper{overflow:auto;max-width:100%;width:fit-content;padding:16px;background:#fff;color:#000;border:1px solid var(--line);color-scheme:light}
-.sheet{table-layout:fixed;font:8pt/1.2 Arial,sans-serif}.sheet td{padding:0 3px;overflow:hidden;white-space:pre}.sheet .param{color:#6b5300}.sheet .unknown{color:#a4161a}${CHART_CSS}`;
+.sheet{table-layout:fixed;font:8pt/1.2 Arial,sans-serif}.sheet td{padding:0 3px;overflow:hidden;white-space:pre}.sheet .pic{vertical-align:middle;margin-right:2px}.sheet .param{color:#6b5300}.sheet .unknown{color:#a4161a}${CHART_CSS}`;
 const SCRIPT = `document.addEventListener('click',e=>{const b=e.target.closest('.tree button');if(!b)return;const open=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',open);const row=b.closest('tr'),level=+row.dataset.level;let shut=null;for(let r=row.nextElementSibling;r&&+r.dataset.level>level;r=r.nextElementSibling){const l=+r.dataset.level;if(shut!==null&&l<=shut)shut=null;r.hidden=!open||shut!==null;const own=r.querySelector('button');if(shut===null&&own&&own.getAttribute('aria-expanded')!=='true')shut=l}})`;
 const STATUS = { done: 'Вычислено полностью', 'needs-answers': 'Нужны ответы: результат не окончательный', raised: 'Исключение', failed: 'Не выполнено', 'not-reached': 'Строка не достигнута' };
 

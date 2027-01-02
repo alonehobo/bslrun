@@ -3,7 +3,8 @@
 // «Собрать запрос по коду»). What the analysis cannot decide — a condition, a
 // functional option, a call — comes back as a question; the answers go in as a
 // data set (conditions, calls) and the method runs again.
-import { FormAnalyzer, PARAM_QUESTION, DIALOG_QUESTION, LOOP_QUESTION, ProbeTaken, MemoryBudgetExceeded, TimeExceeded, DepthExceeded, QUIET_OWNER, show, cloneValue, columnItems } from './form-interpreter.mjs';
+import { mapFields } from './bsl-map-order.mjs';
+import { FormAnalyzer, BslException, PARAM_QUESTION, DIALOG_QUESTION, LOOP_QUESTION, ProbeTaken, MemoryBudgetExceeded, TimeExceeded, DepthExceeded, QUIET_OWNER, show, cloneValue, columnItems } from './form-interpreter.mjs';
 import { answerValue, numberText, dateText, mockKey } from './mocks.mjs';
 import { exprText } from './bsl-parser.mjs';
 import { COLLECTIONS, FORM_KINDS } from './config-index.mjs';
@@ -359,7 +360,7 @@ function directAtStop(index, job) {
   return { method: method.name, debugStop: { line: plan.line, reason: plan.reason, direct: plan.direct } };
 }
 
-function evaluateOnce(index, { rel, owner = '', line, variable = '', expression = '', range = null, mocks = null, check = false, inputs = null, pastReturns = false, maxKept = 0, debugStop = null, _out = null, engine = 'auto', executionInfo = false, effects = false, allQuestions = false, budget = null, coverage = false, view = null }) {
+function evaluateOnce(index, { rel, owner = '', line, variable = '', expression = '', range = null, mocks = null, check = false, inputs = null, pastReturns = false, maxKept = 0, debugStop = null, needs = null, _out = null, engine = 'auto', executionInfo = false, effects = false, allQuestions = false, budget = null, coverage = false, view = null }) {
   // The debugger: the lines [from, to] of a method; its variables after them.
   if (range) { line = range[1]; variable = ''; expression = ''; }
   const mod = moduleOf(index, rel);
@@ -383,7 +384,7 @@ function evaluateOnce(index, { rel, owner = '', line, variable = '', expression 
   // their values are followed deeper than for a form: one value is wanted, and
   // library checks (ПроверитьПараметр → Проверить → ПодставитьПараметрыВСтроку) nest.
   // budget: a smaller one of the static check, which runs many methods ({ maxSteps, pureSteps, callSteps, nestedCallSteps }).
-  const a = new FormAnalyzer(index, mod.kind === 'form' ? mod.name : '', { mocks, rel, newObject: mod.kind !== 'form', unknownInputData: mod.kind === 'form', openChoiceLists: mod.kind === 'form', deferContinuations: true, moduleVarsUnknown: true, cutCallsWrite: true, maxSteps: STEPS, strict: true, runText: !!allQuestions, pureDepth: 8, pureSteps: 250_000, callSteps: 250_000, nestedCallSteps: 100_000, dialogs: check ? 'unknown' : 'default', checking: !!check, computing: !check, pastReturns, coverage, ...(maxKept ? { maxKept } : {}), ...(budget || {}), // The look of spreadsheet documents: for the page of a result and the values window.
+  const a = new FormAnalyzer(index, mod.kind === 'form' ? mod.name : '', { mocks, rel, newObject: mod.kind !== 'form', unknownInputData: mod.kind === 'form', openChoiceLists: mod.kind === 'form', deferContinuations: true, moduleVarsUnknown: true, cutCallsWrite: true, maxSteps: STEPS, strict: true, runText: !!allQuestions, pureDepth: 8, pureSteps: 250_000, callSteps: 250_000, nestedCallSteps: 100_000, dialogs: check ? 'unknown' : 'default', checking: !!check, computing: !check, pastReturns, coverage, needs, ...(maxKept ? { maxKept } : {}), ...(budget || {}), // The look of spreadsheet documents: for the page of a result and the values window.
     ...(check ? {} : { look: true }) });
   if (stoppedStatement && debugStop.context) a.stoppedContext = { src: parsed,
     values: new Map(Object.entries(debugStop.context).map(([name, value]) => [name.toLowerCase(), answerValue(value, name)])) };
@@ -507,8 +508,8 @@ function evaluateOnce(index, { rel, owner = '', line, variable = '', expression 
               const coll = values[0];
               runtime.checkIterable(coll, node);
               const items = coll.k === 'array' && !coll.conds.some(Boolean) ? coll.items
-                : coll.k === 'struct' && !coll.open ? [...coll.map.values()].map(f => runtime.keyValue(f))
-                : coll.k === 'rec' && coll.vt && !coll.vt.columns.has('*') ? columnItems(coll.vt) : null;
+                : coll.k === 'struct' && !coll.open ? (runtime.strict ? mapFields(coll) : [...coll.map.values()]).map(f => runtime.keyValue(f))
+                : coll.k === 'rec' && coll.vt && !coll.vt.columns.has('*') ? (runtime.strict ? [...coll.vt.columns.keys()].map(c => runtime.columnRec(coll.vt, c)) : columnItems(coll.vt)) : null;
               result = items ? { k: 'array', items, conds: items.map(() => null) } : { k: 'unknown' }; break;
             }
           }
@@ -531,7 +532,14 @@ function evaluateOnce(index, { rel, owner = '', line, variable = '', expression 
     } else if (engine === 'interpreter' || !pureMocks || coverage) execution = { engine: 'interpreter', reason: engine === 'interpreter' ? 'requested' : coverage ? 'coverage' : 'mock overrides' };
     if (execution.engine === 'interpreter') {
       a.runBodyOf(mod, mod.kind === 'form');
+      if (allQuestions && useResult && !check) a.later = [];
       result = a.invokeMethod(mod, method, args, mod.kind === 'form');
+      a.runLater();
+      // Асинх: the run waits for the method, its value and its exception are the run's.
+      if (allQuestions && useResult && method.isAsync && result && result.k === 'promise') {
+        if (result.error) throw new BslException(result.error);
+        result = a.askClient(result.value);
+      }
     }
   } catch (e) {
     // The value is taken: the run stops there.

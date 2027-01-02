@@ -1,0 +1,1290 @@
+{
+ "areas": {
+  "template": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><document xmlns=\"http://v8.1c.ru/8.2/data/spreadsheet\" xmlns:v8=\"http://v8.1c.ru/8.1/data/core\" xmlns:v8ui=\"http://v8.1c.ru/8.1/data/ui\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"><languageSettings><currentLanguage>ru</currentLanguage><defaultLanguage>ru</defaultLanguage><languageInfo><id>ru</id><code>Русский</code><description>Русский</description></languageInfo></languageSettings><columns><size>6</size><columnsItem><index>0</index><column><formatIndex>1</formatIndex></column></columnsItem><columnsItem><index>1</index><column><formatIndex>2</formatIndex></column></columnsItem><columnsItem><index>2</index><column><formatIndex>3</formatIndex></column></columnsItem><columnsItem><index>3</index><column><formatIndex>1</formatIndex></column></columnsItem><columnsItem><index>4</index><column><formatIndex>2</formatIndex></column></columnsItem><columnsItem><index>5</index><column><formatIndex>3</formatIndex></column></columnsItem></columns><columns><id>11111111-2222-4333-8444-555555555555</id><size>5</size><columnsItem><index>0</index><column><formatIndex>4</formatIndex></column></columnsItem><columnsItem><index>1</index><column><formatIndex>5</formatIndex></column></columnsItem><columnsItem><index>2</index><column><formatIndex>6</formatIndex></column></columnsItem><columnsItem><index>3</index><column><formatIndex>4</formatIndex></column></columnsItem><columnsItem><index>4</index><column><formatIndex>5</formatIndex></column></columnsItem></columns><rowsItem><index>0</index><row><formatIndex>8</formatIndex><c><i>0</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r1c1</v8:content></v8:item></tl></c></c><c><i>1</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r1c2</v8:content></v8:item></tl></c></c><c><i>2</i><c><f>7</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r1c3</v8:content></v8:item></tl></c></c><c><i>3</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r1c4</v8:content></v8:item></tl></c></c><c><i>4</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r1c5</v8:content></v8:item></tl></c></c><c><i>5</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r1c6</v8:content></v8:item></tl></c></c></row></rowsItem><rowsItem><index>1</index><row><formatIndex>9</formatIndex><c><i>0</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r2c1</v8:content></v8:item></tl></c></c><c><i>1</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r2c2</v8:content></v8:item></tl></c></c><c><i>2</i><c><f>7</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r2c3</v8:content></v8:item></tl></c></c><c><i>3</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r2c4</v8:content></v8:item></tl></c></c><c><i>4</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r2c5</v8:content></v8:item></tl></c></c><c><i>5</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r2c6</v8:content></v8:item></tl></c></c></row></rowsItem><rowsItem><index>2</index><row><formatIndex>8</formatIndex><c><i>0</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r3c1</v8:content></v8:item></tl></c></c><c><i>1</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r3c2</v8:content></v8:item></tl></c></c><c><i>2</i><c><f>7</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r3c3</v8:content></v8:item></tl></c></c><c><i>3</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r3c4</v8:content></v8:item></tl></c></c><c><i>4</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r3c5</v8:content></v8:item></tl></c></c><c><i>5</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r3c6</v8:content></v8:item></tl></c></c></row></rowsItem><rowsItem><index>3</index><row><formatIndex>9</formatIndex><c><i>0</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r4c1</v8:content></v8:item></tl></c></c><c><i>1</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r4c2</v8:content></v8:item></tl></c></c><c><i>2</i><c><f>7</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r4c3</v8:content></v8:item></tl></c></c><c><i>3</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r4c4</v8:content></v8:item></tl></c></c><c><i>4</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r4c5</v8:content></v8:item></tl></c></c><c><i>5</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r4c6</v8:content></v8:item></tl></c></c></row></rowsItem><rowsItem><index>4</index><row><formatIndex>8</formatIndex><c><i>0</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r5c1</v8:content></v8:item></tl></c></c><c><i>1</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r5c2</v8:content></v8:item></tl></c></c><c><i>2</i><c><f>7</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r5c3</v8:content></v8:item></tl></c></c><c><i>3</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r5c4</v8:content></v8:item></tl></c></c><c><i>4</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r5c5</v8:content></v8:item></tl></c></c><c><i>5</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r5c6</v8:content></v8:item></tl></c></c></row></rowsItem><rowsItem><index>5</index><row><columnsID>11111111-2222-4333-8444-555555555555</columnsID><formatIndex>9</formatIndex><c><i>0</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r6c1</v8:content></v8:item></tl></c></c><c><i>1</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r6c2</v8:content></v8:item></tl></c></c><c><i>2</i><c><f>7</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r6c3</v8:content></v8:item></tl></c></c><c><i>3</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r6c4</v8:content></v8:item></tl></c></c><c><i>4</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r6c5</v8:content></v8:item></tl></c></c></row></rowsItem><rowsItem><index>6</index><row><columnsID>11111111-2222-4333-8444-555555555555</columnsID><formatIndex>8</formatIndex><c><i>0</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r7c1</v8:content></v8:item></tl></c></c><c><i>1</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r7c2</v8:content></v8:item></tl></c></c><c><i>2</i><c><f>7</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r7c3</v8:content></v8:item></tl></c></c><c><i>3</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r7c4</v8:content></v8:item></tl></c></c><c><i>4</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r7c5</v8:content></v8:item></tl></c></c></row></rowsItem><rowsItem><index>7</index><row><columnsID>11111111-2222-4333-8444-555555555555</columnsID><formatIndex>9</formatIndex><c><i>0</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r8c1</v8:content></v8:item></tl></c></c><c><i>1</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r8c2</v8:content></v8:item></tl></c></c><c><i>2</i><c><f>7</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r8c3</v8:content></v8:item></tl></c></c><c><i>3</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r8c4</v8:content></v8:item></tl></c></c><c><i>4</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r8c5</v8:content></v8:item></tl></c></c></row></rowsItem><rowsItem><index>8</index><row><columnsID>11111111-2222-4333-8444-555555555555</columnsID><formatIndex>8</formatIndex><c><i>0</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r9c1</v8:content></v8:item></tl></c></c><c><i>1</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r9c2</v8:content></v8:item></tl></c></c><c><i>2</i><c><f>7</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r9c3</v8:content></v8:item></tl></c></c><c><i>3</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r9c4</v8:content></v8:item></tl></c></c><c><i>4</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r9c5</v8:content></v8:item></tl></c></c></row></rowsItem><rowsItem><index>9</index><row><columnsID>11111111-2222-4333-8444-555555555555</columnsID><formatIndex>9</formatIndex><c><i>0</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r10c1</v8:content></v8:item></tl></c></c><c><i>1</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r10c2</v8:content></v8:item></tl></c></c><c><i>2</i><c><f>7</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r10c3</v8:content></v8:item></tl></c></c><c><i>3</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r10c4</v8:content></v8:item></tl></c></c><c><i>4</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r10c5</v8:content></v8:item></tl></c></c></row></rowsItem><drawing><drawingType>Picture</drawingType><id>1</id><formatIndex>10</formatIndex><beginRow>0</beginRow><beginRowOffset>3</beginRowOffset><endRow>1</endRow><endRowOffset>5</endRowOffset><beginColumn>1</beginColumn><beginColumnOffset>4</beginColumnOffset><endColumn>1</endColumn><endColumnOffset>30</endColumnOffset><autoSize>false</autoSize><pictureSize>Proportionally</pictureSize><zOrder>1</zOrder><pictureIndex>1</pictureIndex></drawing><drawing><drawingType>Picture</drawingType><id>2</id><formatIndex>10</formatIndex><beginRow>1</beginRow><beginRowOffset>3</beginRowOffset><endRow>2</endRow><endRowOffset>5</endRowOffset><beginColumn>2</beginColumn><beginColumnOffset>4</beginColumnOffset><endColumn>4</endColumn><endColumnOffset>10</endColumnOffset><autoSize>false</autoSize><pictureSize>Proportionally</pictureSize><zOrder>2</zOrder><pictureIndex>1</pictureIndex></drawing><drawing><drawingType>Picture</drawingType><id>3</id><formatIndex>10</formatIndex><beginRow>6</beginRow><beginRowOffset>0</beginRowOffset><endRow>6</endRow><endRowOffset>20</endRowOffset><beginColumn>1</beginColumn><beginColumnOffset>2</beginColumnOffset><endColumn>3</endColumn><endColumnOffset>7</endColumnOffset><autoSize>false</autoSize><pictureSize>Proportionally</pictureSize><zOrder>3</zOrder><pictureIndex>1</pictureIndex></drawing><drawing><drawingType>Picture</drawingType><id>4</id><formatIndex>10</formatIndex><beginRow>8</beginRow><beginRowOffset>2</beginRowOffset><endRow>9</endRow><endRowOffset>4</endRowOffset><beginColumn>3</beginColumn><beginColumnOffset>5</beginColumnOffset><endColumn>4</endColumn><endColumnOffset>6</endColumnOffset><autoSize>false</autoSize><pictureSize>Proportionally</pictureSize><zOrder>4</zOrder><pictureIndex>1</pictureIndex></drawing><templateMode>true</templateMode><defaultFormatIndex>1</defaultFormatIndex><height>10</height><vgRows>10</vgRows><merge><r>0</r><c>1</c><w>2</w></merge><merge><r>1</r><c>2</c><h>1</h></merge><merge><r>2</r><c>3</c><w>2</w></merge><merge><r>6</r><c>1</c><w>2</w><columnsID>11111111-2222-4333-8444-555555555555</columnsID></merge><merge><r>7</r><c>0</c><h>1</h><w>1</w><columnsID>11111111-2222-4333-8444-555555555555</columnsID></merge><merge><r>8</r><c>3</c><h>1</h><w>1</w><columnsID>11111111-2222-4333-8444-555555555555</columnsID></merge><namedItem xsi:type=\"NamedItemCells\"><name>Верх1</name><area><type>Rows</type><beginRow>0</beginRow><endRow>1</endRow><beginColumn>-1</beginColumn><endColumn>-1</endColumn></area></namedItem><namedItem xsi:type=\"NamedItemCells\"><name>Низ1</name><area><type>Rows</type><beginRow>5</beginRow><endRow>9</endRow><beginColumn>-1</beginColumn><endColumn>-1</endColumn></area></namedItem><namedItem xsi:type=\"NamedItemCells\"><name>КолБ</name><area><type>Columns</type><beginRow>-1</beginRow><endRow>-1</endRow><beginColumn>1</beginColumn><endColumn>1</endColumn><columnsID>11111111-2222-4333-8444-555555555555</columnsID></area></namedItem><namedItem xsi:type=\"NamedItemCells\"><name>КолГ</name><area><type>Columns</type><beginRow>-1</beginRow><endRow>-1</endRow><beginColumn>3</beginColumn><endColumn>3</endColumn><columnsID>11111111-2222-4333-8444-555555555555</columnsID></area></namedItem><namedItem xsi:type=\"NamedItemCells\"><name>КолОсн</name><area><type>Columns</type><beginRow>-1</beginRow><endRow>-1</endRow><beginColumn>2</beginColumn><endColumn>2</endColumn></area></namedItem><namedItem xsi:type=\"NamedItemCells\"><name>Клетки</name><area><type>Rectangle</type><beginRow>6</beginRow><endRow>8</endRow><beginColumn>2</beginColumn><endColumn>3</endColumn><columnsID>11111111-2222-4333-8444-555555555555</columnsID></area></namedItem><namedItem xsi:type=\"NamedItemCells\"><name>КлеткиВ</name><area><type>Rectangle</type><beginRow>1</beginRow><endRow>2</endRow><beginColumn>3</beginColumn><endColumn>4</endColumn></area></namedItem><namedItem xsi:type=\"NamedItemDrawing\"><name>Р1</name><drawingID>1</drawingID></namedItem><namedItem xsi:type=\"NamedItemDrawing\"><name>Р2</name><drawingID>2</drawingID></namedItem><namedItem xsi:type=\"NamedItemDrawing\"><name>Р3</name><drawingID>3</drawingID></namedItem><namedItem xsi:type=\"NamedItemDrawing\"><name>Р4</name><drawingID>4</drawingID></namedItem><format><width>40</width></format><format><width>60</width></format><format><width>80</width></format><format><width>100</width></format><format><width>50</width></format><format><width>30</width></format><format><backColor>#FFCC00</backColor></format><format><height>40</height></format><format><height>56</height></format><format/><picture><index>0</index><picture>iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==</picture></picture></document>",
+  "cases": [
+   [
+    "Д.УдалитьОбласть(Д.Область(\"КолБ\"), Г)",
+    {
+     "rows": [
+      "1 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r1c1 2=r1c2 3=r1c3* 4=r1c4 5=r1c5 6=r1c6",
+      "2 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r2c1 2=r2c2 3=r2c3* 4=r2c4 5=r2c5 6=r2c6",
+      "3 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r3c1 2=r3c2 3=r3c3* 4=r3c4 5=r3c5 6=r3c6",
+      "4 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r4c1 2=r4c2 3=r4c3* 4=r4c4 5=r4c5 6=r4c6",
+      "5 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r5c1 2=r5c2 3=r5c3* 4=r5c4 5=r5c5 6=r5c6",
+      "6 56 [0:100 1:30 2:100 3:50] 1=r6c1 2=r6c3* 3=r6c4 4=r6c5",
+      "7 40 [0:100 1:30 2:100 3:50] 1=r7c1 2=r7c3* 3=r7c4 4=r7c5",
+      "8 56 [0:100 1:30 2:100 3:50] 1=r8c1 2=r8c3* 3=r8c4 4=r8c5",
+      "9 40 [0:100 1:30 2:100 3:50] 1=r9c1 2=r9c3* 3=r9c4 4=r9c5",
+      "10 56 [0:100 1:30 2:100 3:50] 1=r10c1 2=r10c3* 3=r10c4 4=r10c5"
+     ],
+     "merges": [
+      "0,1+0,2",
+      "1,2+1,0",
+      "2,3+0,2",
+      "6,1+0,1",
+      "7,0+1,0",
+      "8,2+1,1"
+     ],
+     "drawn": [
+      "1 0+3..1+5 1+4..1+30",
+      "2 1+3..2+5 1+4..3+10",
+      "3 6+0..6+20 1+0..2+7",
+      "4 8+2..9+4 2+5..3+6"
+     ],
+     "names": [
+      "Верх1 1-2,0-0",
+      "Клетки 7-9,2-3",
+      "КлеткиВ 2-3,4-5",
+      "КолГ 0-0,3-3",
+      "КолОсн 0-0,3-3",
+      "Низ1 6-10,0-0",
+      "Р1",
+      "Р2",
+      "Р3",
+      "Р4"
+     ]
+    }
+   ],
+   [
+    "Д.УдалитьОбласть(Д.Область(\"КолГ\"), Г)",
+    {
+     "rows": [
+      "1 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r1c1 2=r1c2 3=r1c3* 4=r1c4 5=r1c5 6=r1c6",
+      "2 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r2c1 2=r2c2 3=r2c3* 4=r2c4 5=r2c5 6=r2c6",
+      "3 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r3c1 2=r3c2 3=r3c3* 4=r3c4 5=r3c5 6=r3c6",
+      "4 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r4c1 2=r4c2 3=r4c3* 4=r4c4 5=r4c5 6=r4c6",
+      "5 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r5c1 2=r5c2 3=r5c3* 4=r5c4 5=r5c5 6=r5c6",
+      "6 56 [0:100 1:50 2:30 3:50] 1=r6c1 2=r6c2 3=r6c3* 4=r6c5",
+      "7 40 [0:100 1:50 2:30 3:50] 1=r7c1 2=r7c2 3=r7c3* 4=r7c5",
+      "8 56 [0:100 1:50 2:30 3:50] 1=r8c1 2=r8c2 3=r8c3* 4=r8c5",
+      "9 40 [0:100 1:50 2:30 3:50] 1=r9c1 2=r9c2 3=r9c3* 4=r9c5",
+      "10 56 [0:100 1:50 2:30 3:50] 1=r10c1 2=r10c2 3=r10c3* 4=r10c5"
+     ],
+     "merges": [
+      "0,1+0,2",
+      "1,2+1,0",
+      "2,3+0,2",
+      "6,1+0,1",
+      "7,0+1,1",
+      "8,3+1,0"
+     ],
+     "drawn": [
+      "1 0+3..1+5 1+4..1+30",
+      "2 1+3..2+5 2+4..3+10",
+      "3 6+0..6+20 1+2..3+0",
+      "4 8+2..9+4 3+0..3+6"
+     ],
+     "names": [
+      "Верх1 1-2,0-0",
+      "Клетки 7-9,3-3",
+      "КлеткиВ 2-3,4-5",
+      "КолБ 0-0,2-2",
+      "КолОсн 0-0,3-3",
+      "Низ1 6-10,0-0",
+      "Р1",
+      "Р2",
+      "Р3",
+      "Р4"
+     ]
+    }
+   ],
+   [
+    "Д.УдалитьОбласть(Д.Область(\"КолОсн\"), Г)",
+    {
+     "rows": [
+      "1 40 [0:40 1:60 2:40 3:60 4:80] 1=r1c1 2=r1c2 3=r1c4 4=r1c5 5=r1c6",
+      "2 56 [0:40 1:60 2:40 3:60 4:80] 1=r2c1 2=r2c2 3=r2c4 4=r2c5 5=r2c6",
+      "3 40 [0:40 1:60 2:40 3:60 4:80] 1=r3c1 2=r3c2 3=r3c4 4=r3c5 5=r3c6",
+      "4 56 [0:40 1:60 2:40 3:60 4:80] 1=r4c1 2=r4c2 3=r4c4 4=r4c5 5=r4c6",
+      "5 40 [0:40 1:60 2:40 3:60 4:80] 1=r5c1 2=r5c2 3=r5c4 4=r5c5 5=r5c6",
+      "6 56 [0:100 1:50 2:30 3:100 4:50] 1=r6c1 2=r6c2 3=r6c3* 4=r6c4 5=r6c5",
+      "7 40 [0:100 1:50 2:30 3:100 4:50] 1=r7c1 2=r7c2 3=r7c3* 4=r7c4 5=r7c5",
+      "8 56 [0:100 1:50 2:30 3:100 4:50] 1=r8c1 2=r8c2 3=r8c3* 4=r8c4 5=r8c5",
+      "9 40 [0:100 1:50 2:30 3:100 4:50] 1=r9c1 2=r9c2 3=r9c3* 4=r9c4 5=r9c5",
+      "10 56 [0:100 1:50 2:30 3:100 4:50] 1=r10c1 2=r10c2 3=r10c3* 4=r10c4 5=r10c5"
+     ],
+     "merges": [
+      "0,1+0,1",
+      "2,2+0,2",
+      "6,1+0,2",
+      "7,0+1,1",
+      "8,3+1,1"
+     ],
+     "drawn": [
+      "1 0+3..1+5 1+4..1+30",
+      "2 1+3..2+5 2+0..3+10",
+      "3 6+0..6+20 1+2..2+7",
+      "4 8+2..9+4 2+5..3+6"
+     ],
+     "names": [
+      "Верх1 1-2,0-0",
+      "Клетки 7-9,3-4",
+      "КлеткиВ 2-3,3-4",
+      "КолБ 0-0,2-2",
+      "КолГ 0-0,4-4",
+      "Низ1 6-10,0-0",
+      "Р1",
+      "Р2",
+      "Р3",
+      "Р4"
+     ]
+    }
+   ],
+   [
+    "Д.УдалитьОбласть(Д.Область(\"C2\"), Г)",
+    {
+     "rows": [
+      "1 40 [0:40 1:80 2:40 3:60 4:80] 1=r1c1 2=r1c3* 3=r1c4 4=r1c5 5=r1c6",
+      "2 56 [0:40 1:80 2:40 3:60 4:80] 1=r2c1 2=r2c3* 3=r2c4 4=r2c5 5=r2c6",
+      "3 40 [0:40 1:80 2:40 3:60 4:80] 1=r3c1 2=r3c3* 3=r3c4 4=r3c5 5=r3c6",
+      "4 56 [0:40 1:80 2:40 3:60 4:80] 1=r4c1 2=r4c3* 3=r4c4 4=r4c5 5=r4c6",
+      "5 40 [0:40 1:80 2:40 3:60 4:80] 1=r5c1 2=r5c3* 3=r5c4 4=r5c5 5=r5c6",
+      "6 56 [0:100 1:50 2:30 3:100 4:50] 1=r6c1 2=r6c2 3=r6c3* 4=r6c4 5=r6c5",
+      "7 40 [0:100 1:50 2:30 3:100 4:50] 1=r7c1 2=r7c2 3=r7c3* 4=r7c4 5=r7c5",
+      "8 56 [0:100 1:50 2:30 3:100 4:50] 1=r8c1 2=r8c2 3=r8c3* 4=r8c4 5=r8c5",
+      "9 40 [0:100 1:50 2:30 3:100 4:50] 1=r9c1 2=r9c2 3=r9c3* 4=r9c4 5=r9c5",
+      "10 56 [0:100 1:50 2:30 3:100 4:50] 1=r10c1 2=r10c2 3=r10c3* 4=r10c4 5=r10c5"
+     ],
+     "merges": [
+      "0,1+0,1",
+      "1,1+1,0",
+      "2,2+0,2",
+      "6,1+0,2",
+      "7,0+1,1",
+      "8,3+1,1"
+     ],
+     "drawn": [
+      "2 1+3..2+5 1+4..3+10",
+      "3 6+0..6+20 1+0..2+7",
+      "4 8+2..9+4 2+5..3+6"
+     ],
+     "names": [
+      "Верх1 1-2,0-0",
+      "Клетки 7-9,3-4",
+      "КлеткиВ 2-3,3-4",
+      "КолБ 0-0,2-2",
+      "КолГ 0-0,4-4",
+      "КолОсн 0-0,2-2",
+      "Низ1 6-10,0-0",
+      "Р2",
+      "Р3",
+      "Р4"
+     ]
+    }
+   ],
+   [
+    "Д.УдалитьОбласть(Д.Область(\"C2:C3\"), Г)",
+    {
+     "rows": [
+      "1 40 [0:40 1:40 2:60 3:80] 1=r1c1 2=r1c4 3=r1c5 4=r1c6",
+      "2 56 [0:40 1:40 2:60 3:80] 1=r2c1 2=r2c4 3=r2c5 4=r2c6",
+      "3 40 [0:40 1:40 2:60 3:80] 1=r3c1 2=r3c4 3=r3c5 4=r3c6",
+      "4 56 [0:40 1:40 2:60 3:80] 1=r4c1 2=r4c4 3=r4c5 4=r4c6",
+      "5 40 [0:40 1:40 2:60 3:80] 1=r5c1 2=r5c4 3=r5c5 4=r5c6",
+      "6 56 [0:100 1:50 2:30 3:100 4:50] 1=r6c1 2=r6c2 3=r6c3* 4=r6c4 5=r6c5",
+      "7 40 [0:100 1:50 2:30 3:100 4:50] 1=r7c1 2=r7c2 3=r7c3* 4=r7c4 5=r7c5",
+      "8 56 [0:100 1:50 2:30 3:100 4:50] 1=r8c1 2=r8c2 3=r8c3* 4=r8c4 5=r8c5",
+      "9 40 [0:100 1:50 2:30 3:100 4:50] 1=r9c1 2=r9c2 3=r9c3* 4=r9c4 5=r9c5",
+      "10 56 [0:100 1:50 2:30 3:100 4:50] 1=r10c1 2=r10c2 3=r10c3* 4=r10c4 5=r10c5"
+     ],
+     "merges": [
+      "2,1+0,2",
+      "6,1+0,2",
+      "7,0+1,1",
+      "8,3+1,1"
+     ],
+     "drawn": [
+      "2 1+3..2+5 1+0..2+10",
+      "3 6+0..6+20 1+0..1+7",
+      "4 8+2..9+4 1+5..2+6"
+     ],
+     "names": [
+      "Верх1 1-2,0-0",
+      "Клетки 7-9,3-4",
+      "КлеткиВ 2-3,2-3",
+      "КолБ 0-0,2-2",
+      "КолГ 0-0,4-4",
+      "Низ1 6-10,0-0",
+      "Р2",
+      "Р3",
+      "Р4"
+     ]
+    }
+   ],
+   [
+    "Д.УдалитьОбласть(Д.Область(\"R2:R3\"), В)",
+    {
+     "rows": [
+      "1 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r1c1 2=r1c2 3=r1c3* 4=r1c4 5=r1c5 6=r1c6",
+      "2 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r4c1 2=r4c2 3=r4c3* 4=r4c4 5=r4c5 6=r4c6",
+      "3 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r5c1 2=r5c2 3=r5c3* 4=r5c4 5=r5c5 6=r5c6",
+      "4 56 [0:100 1:50 2:30 3:100 4:50] 1=r6c1 2=r6c2 3=r6c3* 4=r6c4 5=r6c5",
+      "5 40 [0:100 1:50 2:30 3:100 4:50] 1=r7c1 2=r7c2 3=r7c3* 4=r7c4 5=r7c5",
+      "6 56 [0:100 1:50 2:30 3:100 4:50] 1=r8c1 2=r8c2 3=r8c3* 4=r8c4 5=r8c5",
+      "7 40 [0:100 1:50 2:30 3:100 4:50] 1=r9c1 2=r9c2 3=r9c3* 4=r9c4 5=r9c5",
+      "8 56 [0:100 1:50 2:30 3:100 4:50] 1=r10c1 2=r10c2 3=r10c3* 4=r10c4 5=r10c5"
+     ],
+     "merges": [
+      "0,1+0,2",
+      "4,1+0,2",
+      "5,0+1,1",
+      "6,3+1,1"
+     ],
+     "drawn": [
+      "1 0+3..1+0 1+4..1+30",
+      "3 4+0..4+20 1+2..3+7",
+      "4 6+2..7+4 3+5..4+6"
+     ],
+     "names": [
+      "Верх1 1-1,0-0",
+      "Клетки 5-7,3-4",
+      "КолБ 0-0,2-2",
+      "КолГ 0-0,4-4",
+      "КолОсн 0-0,3-3",
+      "Низ1 4-8,0-0",
+      "Р1",
+      "Р3",
+      "Р4"
+     ]
+    }
+   ],
+   [
+    "Д.УдалитьОбласть(Д.Область(\"R7\"), В)",
+    {
+     "rows": [
+      "1 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r1c1 2=r1c2 3=r1c3* 4=r1c4 5=r1c5 6=r1c6",
+      "2 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r2c1 2=r2c2 3=r2c3* 4=r2c4 5=r2c5 6=r2c6",
+      "3 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r3c1 2=r3c2 3=r3c3* 4=r3c4 5=r3c5 6=r3c6",
+      "4 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r4c1 2=r4c2 3=r4c3* 4=r4c4 5=r4c5 6=r4c6",
+      "5 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r5c1 2=r5c2 3=r5c3* 4=r5c4 5=r5c5 6=r5c6",
+      "6 56 [0:100 1:50 2:30 3:100 4:50] 1=r6c1 2=r6c2 3=r6c3* 4=r6c4 5=r6c5",
+      "7 56 [0:100 1:50 2:30 3:100 4:50] 1=r8c1 2=r8c2 3=r8c3* 4=r8c4 5=r8c5",
+      "8 40 [0:100 1:50 2:30 3:100 4:50] 1=r9c1 2=r9c2 3=r9c3* 4=r9c4 5=r9c5",
+      "9 56 [0:100 1:50 2:30 3:100 4:50] 1=r10c1 2=r10c2 3=r10c3* 4=r10c4 5=r10c5"
+     ],
+     "merges": [
+      "0,1+0,2",
+      "1,2+1,0",
+      "2,3+0,2",
+      "6,0+1,1",
+      "7,3+1,1"
+     ],
+     "drawn": [
+      "1 0+3..1+5 1+4..1+30",
+      "2 1+3..2+5 2+4..4+10",
+      "4 7+2..8+4 3+5..4+6"
+     ],
+     "names": [
+      "Верх1 1-2,0-0",
+      "Клетки 7-8,3-4",
+      "КлеткиВ 2-3,4-5",
+      "КолБ 0-0,2-2",
+      "КолГ 0-0,4-4",
+      "КолОсн 0-0,3-3",
+      "Низ1 6-9,0-0",
+      "Р1",
+      "Р2",
+      "Р4"
+     ]
+    }
+   ],
+   [
+    "Д.УдалитьОбласть(Д.Область(2, 2, 3, 3), Г)",
+    {
+     "rows": [
+      "1 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r1c1 2=r1c2 3=r1c3* 4=r1c4 5=r1c5 6=r1c6",
+      "2 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r2c1 2=r2c4 3=r2c5 4=r2c6",
+      "3 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r3c1 2=r3c4 3=r3c5 4=r3c6",
+      "4 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r4c1 2=r4c2 3=r4c3* 4=r4c4 5=r4c5 6=r4c6",
+      "5 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r5c1 2=r5c2 3=r5c3* 4=r5c4 5=r5c5 6=r5c6",
+      "6 56 [0:100 1:50 2:30 3:100 4:50] 1=r6c1 2=r6c2 3=r6c3* 4=r6c4 5=r6c5",
+      "7 40 [0:100 1:50 2:30 3:100 4:50] 1=r7c1 2=r7c2 3=r7c3* 4=r7c4 5=r7c5",
+      "8 56 [0:100 1:50 2:30 3:100 4:50] 1=r8c1 2=r8c2 3=r8c3* 4=r8c4 5=r8c5",
+      "9 40 [0:100 1:50 2:30 3:100 4:50] 1=r9c1 2=r9c2 3=r9c3* 4=r9c4 5=r9c5",
+      "10 56 [0:100 1:50 2:30 3:100 4:50] 1=r10c1 2=r10c2 3=r10c3* 4=r10c4 5=r10c5"
+     ],
+     "merges": [
+      "0,1+0,2",
+      "2,1+0,2",
+      "6,1+0,2",
+      "7,0+1,1",
+      "8,3+1,1"
+     ],
+     "drawn": [
+      "1 0+3..1+5 1+4..1+30",
+      "2 1+3..2+5 1+0..2+10",
+      "3 6+0..6+20 1+2..3+7",
+      "4 8+2..9+4 3+5..4+6"
+     ],
+     "names": [
+      "Верх1 1-2,0-0",
+      "Клетки 7-9,3-4",
+      "КлеткиВ 2-3,2-3",
+      "КолБ 0-0,2-2",
+      "КолГ 0-0,4-4",
+      "КолОсн 0-0,3-3",
+      "Низ1 6-10,0-0",
+      "Р1",
+      "Р2",
+      "Р3",
+      "Р4"
+     ]
+    }
+   ],
+   [
+    "Д.УдалитьОбласть(Д.Область(2, 2, 3, 3), В)",
+    {
+     "rows": [
+      "1 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r1c1 2=r1c2 3=r1c3* 4=r1c4 5=r1c5 6=r1c6",
+      "2 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r2c1 2=r4c2 3=r4c3* 4=r2c4 5=r2c5 6=r2c6",
+      "3 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r3c1 2=r5c2 3=r5c3* 4=r3c4",
+      "4 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r4c1 4=r4c4 5=r4c5 6=r4c6",
+      "5 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r5c1 4=r5c4 5=r5c5 6=r5c6",
+      "6 56 [0:100 1:50 2:30 3:100 4:50] 1=r6c1 2=r6c2 3=r6c3* 4=r6c4 5=r6c5",
+      "7 40 [0:100 1:50 2:30 3:100 4:50] 1=r7c1 2=r7c2 3=r7c3* 4=r7c4 5=r7c5",
+      "8 56 [0:100 1:50 2:30 3:100 4:50] 1=r8c1 2=r8c2 3=r8c3* 4=r8c4 5=r8c5",
+      "9 40 [0:100 1:50 2:30 3:100 4:50] 1=r9c1 2=r9c2 3=r9c3* 4=r9c4 5=r9c5",
+      "10 56 [0:100 1:50 2:30 3:100 4:50] 1=r10c1 2=r10c2 3=r10c3* 4=r10c4 5=r10c5"
+     ],
+     "merges": [
+      "0,1+0,2",
+      "6,1+0,2",
+      "7,0+1,1",
+      "8,3+1,1"
+     ],
+     "drawn": [
+      "1 0+3..1+0 1+4..1+30",
+      "2 1+3..2+5 2+4..4+10",
+      "3 6+0..6+20 1+2..3+7",
+      "4 8+2..9+4 3+5..4+6"
+     ],
+     "names": [
+      "Верх1 1-2,0-0",
+      "Клетки 7-9,3-4",
+      "КлеткиВ 2-3,4-5",
+      "КолБ 0-0,2-2",
+      "КолГ 0-0,4-4",
+      "КолОсн 0-0,3-3",
+      "Низ1 6-10,0-0",
+      "Р1",
+      "Р2",
+      "Р3",
+      "Р4"
+     ]
+    }
+   ],
+   [
+    "Д.УдалитьОбласть(Д.Область(\"Клетки\"), Г)",
+    {
+     "rows": [
+      "1 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r1c1 2=r1c2 3=r1c3* 4=r1c4 5=r1c5 6=r1c6",
+      "2 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r2c1 2=r2c2 3=r2c3* 4=r2c4 5=r2c5 6=r2c6",
+      "3 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r3c1 2=r3c2 3=r3c3* 4=r3c4 5=r3c5 6=r3c6",
+      "4 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r4c1 2=r4c2 3=r4c3* 4=r4c4 5=r4c5 6=r4c6",
+      "5 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r5c1 2=r5c2 3=r5c3* 4=r5c4 5=r5c5 6=r5c6",
+      "6 56 [0:100 1:50 2:30 3:100 4:50] 1=r6c1 2=r6c2 3=r6c3* 4=r6c4 5=r6c5",
+      "7 40 [0:100 1:50 2:30 3:100 4:50] 1=r7c1 2=r7c2 3=r7c5",
+      "8 56 [0:100 1:50 2:30 3:100 4:50] 1=r8c1 2=r8c2 3=r8c5",
+      "9 40 [0:100 1:50 2:30 3:100 4:50] 1=r9c1 2=r9c2",
+      "10 56 [0:100 1:50 2:30 3:100 4:50] 1=r10c1 2=r10c2 3=r10c3*"
+     ],
+     "merges": [
+      "0,1+0,2",
+      "1,2+1,0",
+      "2,3+0,2",
+      "7,0+1,1"
+     ],
+     "drawn": [
+      "1 0+3..1+5 1+4..1+30",
+      "2 1+3..2+5 2+4..4+10",
+      "3 6+0..6+20 1+2..2+0",
+      "4 8+2..9+4 3+5..4+6"
+     ],
+     "names": [
+      "Верх1 1-2,0-0",
+      "КлеткиВ 2-3,4-5",
+      "КолБ 0-0,2-2",
+      "КолГ 0-0,4-4",
+      "КолОсн 0-0,3-3",
+      "Низ1 6-10,0-0",
+      "Р1",
+      "Р2",
+      "Р3",
+      "Р4"
+     ]
+    }
+   ],
+   [
+    "Д.УдалитьОбласть(Д.Область(\"R2:R3\"), Н)",
+    {
+     "rows": [
+      "1 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r1c1 2=r1c2 3=r1c3* 4=r1c4 5=r1c5 6=r1c6",
+      "2 - [0:40 1:60 2:80 3:40 4:60 5:80]",
+      "3 - [0:40 1:60 2:80 3:40 4:60 5:80]",
+      "4 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r4c1 2=r4c2 3=r4c3* 4=r4c4 5=r4c5 6=r4c6",
+      "5 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r5c1 2=r5c2 3=r5c3* 4=r5c4 5=r5c5 6=r5c6",
+      "6 56 [0:100 1:50 2:30 3:100 4:50] 1=r6c1 2=r6c2 3=r6c3* 4=r6c4 5=r6c5",
+      "7 40 [0:100 1:50 2:30 3:100 4:50] 1=r7c1 2=r7c2 3=r7c3* 4=r7c4 5=r7c5",
+      "8 56 [0:100 1:50 2:30 3:100 4:50] 1=r8c1 2=r8c2 3=r8c3* 4=r8c4 5=r8c5",
+      "9 40 [0:100 1:50 2:30 3:100 4:50] 1=r9c1 2=r9c2 3=r9c3* 4=r9c4 5=r9c5",
+      "10 56 [0:100 1:50 2:30 3:100 4:50] 1=r10c1 2=r10c2 3=r10c3* 4=r10c4 5=r10c5"
+     ],
+     "merges": [
+      "0,1+0,2",
+      "1,2+1,0",
+      "2,3+0,2",
+      "6,1+0,2",
+      "7,0+1,1",
+      "8,3+1,1"
+     ],
+     "drawn": [
+      "1 0+3..1+5 1+4..1+30",
+      "3 6+0..6+20 1+2..3+7",
+      "4 8+2..9+4 3+5..4+6"
+     ],
+     "names": [
+      "Верх1 1-2,0-0",
+      "Клетки 7-9,3-4",
+      "КлеткиВ 2-3,4-5",
+      "КолБ 0-0,2-2",
+      "КолГ 0-0,4-4",
+      "КолОсн 0-0,3-3",
+      "Низ1 6-10,0-0",
+      "Р1",
+      "Р3",
+      "Р4"
+     ]
+    }
+   ],
+   [
+    "Д.УдалитьОбласть(Д.Область(\"C2\"), Н)",
+    {
+     "rows": [
+      "1 40 [0:40 2:80 3:40 4:60 5:80] 1=r1c1 3=r1c3* 4=r1c4 5=r1c5 6=r1c6",
+      "2 56 [0:40 2:80 3:40 4:60 5:80] 1=r2c1 3=r2c3* 4=r2c4 5=r2c5 6=r2c6",
+      "3 40 [0:40 2:80 3:40 4:60 5:80] 1=r3c1 3=r3c3* 4=r3c4 5=r3c5 6=r3c6",
+      "4 56 [0:40 2:80 3:40 4:60 5:80] 1=r4c1 3=r4c3* 4=r4c4 5=r4c5 6=r4c6",
+      "5 40 [0:40 2:80 3:40 4:60 5:80] 1=r5c1 3=r5c3* 4=r5c4 5=r5c5 6=r5c6",
+      "6 56 [0:100 1:50 2:30 3:100 4:50] 1=r6c1 2=r6c2 3=r6c3* 4=r6c4 5=r6c5",
+      "7 40 [0:100 1:50 2:30 3:100 4:50] 1=r7c1 2=r7c2 3=r7c3* 4=r7c4 5=r7c5",
+      "8 56 [0:100 1:50 2:30 3:100 4:50] 1=r8c1 2=r8c2 3=r8c3* 4=r8c4 5=r8c5",
+      "9 40 [0:100 1:50 2:30 3:100 4:50] 1=r9c1 2=r9c2 3=r9c3* 4=r9c4 5=r9c5",
+      "10 56 [0:100 1:50 2:30 3:100 4:50] 1=r10c1 2=r10c2 3=r10c3* 4=r10c4 5=r10c5"
+     ],
+     "merges": [
+      "0,1+0,2",
+      "1,2+1,0",
+      "2,3+0,2",
+      "6,1+0,2",
+      "7,0+1,1",
+      "8,3+1,1"
+     ],
+     "drawn": [
+      "2 1+3..2+5 2+4..4+10",
+      "3 6+0..6+20 1+2..3+7",
+      "4 8+2..9+4 3+5..4+6"
+     ],
+     "names": [
+      "Верх1 1-2,0-0",
+      "Клетки 7-9,3-4",
+      "КлеткиВ 2-3,4-5",
+      "КолБ 0-0,2-2",
+      "КолГ 0-0,4-4",
+      "КолОсн 0-0,3-3",
+      "Низ1 6-10,0-0",
+      "Р2",
+      "Р3",
+      "Р4"
+     ]
+    }
+   ],
+   [
+    "Д.УдалитьОбласть(Д.Область(\"R2\"), Г)",
+    {
+     "rows": [
+      "1 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r1c1 2=r1c2 3=r1c3* 4=r1c4 5=r1c5 6=r1c6",
+      "2 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r3c1 2=r3c2 3=r3c3* 4=r3c4 5=r3c5 6=r3c6",
+      "3 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r4c1 2=r4c2 3=r4c3* 4=r4c4 5=r4c5 6=r4c6",
+      "4 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r5c1 2=r5c2 3=r5c3* 4=r5c4 5=r5c5 6=r5c6",
+      "5 56 [0:100 1:50 2:30 3:100 4:50] 1=r6c1 2=r6c2 3=r6c3* 4=r6c4 5=r6c5",
+      "6 40 [0:100 1:50 2:30 3:100 4:50] 1=r7c1 2=r7c2 3=r7c3* 4=r7c4 5=r7c5",
+      "7 56 [0:100 1:50 2:30 3:100 4:50] 1=r8c1 2=r8c2 3=r8c3* 4=r8c4 5=r8c5",
+      "8 40 [0:100 1:50 2:30 3:100 4:50] 1=r9c1 2=r9c2 3=r9c3* 4=r9c4 5=r9c5",
+      "9 56 [0:100 1:50 2:30 3:100 4:50] 1=r10c1 2=r10c2 3=r10c3* 4=r10c4 5=r10c5"
+     ],
+     "merges": [
+      "0,1+0,2",
+      "1,3+0,2",
+      "5,1+0,2",
+      "6,0+1,1",
+      "7,3+1,1"
+     ],
+     "drawn": [
+      "1 0+3..1+0 1+4..1+30",
+      "2 1+0..1+5 2+4..4+10",
+      "3 5+0..5+20 1+2..3+7",
+      "4 7+2..8+4 3+5..4+6"
+     ],
+     "names": [
+      "Верх1 1-1,0-0",
+      "Клетки 6-8,3-4",
+      "КлеткиВ 2-2,4-5",
+      "КолБ 0-0,2-2",
+      "КолГ 0-0,4-4",
+      "КолОсн 0-0,3-3",
+      "Низ1 5-9,0-0",
+      "Р1",
+      "Р2",
+      "Р3",
+      "Р4"
+     ]
+    }
+   ],
+   [
+    "Д.УдалитьОбласть(Д.Область(\"C2\"), В)",
+    {
+     "rows": [
+      "1 40 [0:40 1:80 2:40 3:60 4:80] 1=r1c1 2=r1c3* 3=r1c4 4=r1c5 5=r1c6",
+      "2 56 [0:40 1:80 2:40 3:60 4:80] 1=r2c1 2=r2c3* 3=r2c4 4=r2c5 5=r2c6",
+      "3 40 [0:40 1:80 2:40 3:60 4:80] 1=r3c1 2=r3c3* 3=r3c4 4=r3c5 5=r3c6",
+      "4 56 [0:40 1:80 2:40 3:60 4:80] 1=r4c1 2=r4c3* 3=r4c4 4=r4c5 5=r4c6",
+      "5 40 [0:40 1:80 2:40 3:60 4:80] 1=r5c1 2=r5c3* 3=r5c4 4=r5c5 5=r5c6",
+      "6 56 [0:100 1:50 2:30 3:100 4:50] 1=r6c1 2=r6c2 3=r6c3* 4=r6c4 5=r6c5",
+      "7 40 [0:100 1:50 2:30 3:100 4:50] 1=r7c1 2=r7c2 3=r7c3* 4=r7c4 5=r7c5",
+      "8 56 [0:100 1:50 2:30 3:100 4:50] 1=r8c1 2=r8c2 3=r8c3* 4=r8c4 5=r8c5",
+      "9 40 [0:100 1:50 2:30 3:100 4:50] 1=r9c1 2=r9c2 3=r9c3* 4=r9c4 5=r9c5",
+      "10 56 [0:100 1:50 2:30 3:100 4:50] 1=r10c1 2=r10c2 3=r10c3* 4=r10c4 5=r10c5"
+     ],
+     "merges": [
+      "0,1+0,1",
+      "1,1+1,0",
+      "2,2+0,2",
+      "6,1+0,2",
+      "7,0+1,1",
+      "8,3+1,1"
+     ],
+     "drawn": [
+      "2 1+3..2+5 1+4..3+10",
+      "3 6+0..6+20 1+0..2+7",
+      "4 8+2..9+4 2+5..3+6"
+     ],
+     "names": [
+      "Верх1 1-2,0-0",
+      "Клетки 7-9,3-4",
+      "КлеткиВ 2-3,3-4",
+      "КолБ 0-0,2-2",
+      "КолГ 0-0,4-4",
+      "КолОсн 0-0,2-2",
+      "Низ1 6-10,0-0",
+      "Р2",
+      "Р3",
+      "Р4"
+     ]
+    }
+   ],
+   [
+    "Д.УдалитьОбласть(Д.Область(\"R2:R3\"))",
+    {
+     "rows": [
+      "1 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r1c1 2=r1c2 3=r1c3* 4=r1c4 5=r1c5 6=r1c6",
+      "2 - [0:40 1:60 2:80 3:40 4:60 5:80]",
+      "3 - [0:40 1:60 2:80 3:40 4:60 5:80]",
+      "4 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r4c1 2=r4c2 3=r4c3* 4=r4c4 5=r4c5 6=r4c6",
+      "5 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r5c1 2=r5c2 3=r5c3* 4=r5c4 5=r5c5 6=r5c6",
+      "6 56 [0:100 1:50 2:30 3:100 4:50] 1=r6c1 2=r6c2 3=r6c3* 4=r6c4 5=r6c5",
+      "7 40 [0:100 1:50 2:30 3:100 4:50] 1=r7c1 2=r7c2 3=r7c3* 4=r7c4 5=r7c5",
+      "8 56 [0:100 1:50 2:30 3:100 4:50] 1=r8c1 2=r8c2 3=r8c3* 4=r8c4 5=r8c5",
+      "9 40 [0:100 1:50 2:30 3:100 4:50] 1=r9c1 2=r9c2 3=r9c3* 4=r9c4 5=r9c5",
+      "10 56 [0:100 1:50 2:30 3:100 4:50] 1=r10c1 2=r10c2 3=r10c3* 4=r10c4 5=r10c5"
+     ],
+     "merges": [
+      "0,1+0,2",
+      "1,2+1,0",
+      "2,3+0,2",
+      "6,1+0,2",
+      "7,0+1,1",
+      "8,3+1,1"
+     ],
+     "drawn": [
+      "1 0+3..1+5 1+4..1+30",
+      "3 6+0..6+20 1+2..3+7",
+      "4 8+2..9+4 3+5..4+6"
+     ],
+     "names": [
+      "Верх1 1-2,0-0",
+      "Клетки 7-9,3-4",
+      "КлеткиВ 2-3,4-5",
+      "КолБ 0-0,2-2",
+      "КолГ 0-0,4-4",
+      "КолОсн 0-0,3-3",
+      "Низ1 6-10,0-0",
+      "Р1",
+      "Р3",
+      "Р4"
+     ]
+    }
+   ],
+   [
+    "Д.ВставитьОбласть(Д.Область(\"R1:R2\"), Д.Область(\"R4\"), В)",
+    {
+     "rows": [
+      "1 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r1c1 2=r1c2 3=r1c3* 4=r1c4 5=r1c5 6=r1c6",
+      "2 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r2c1 2=r2c2 3=r2c3* 4=r2c4 5=r2c5 6=r2c6",
+      "3 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r3c1 2=r3c2 3=r3c3* 4=r3c4 5=r3c5 6=r3c6",
+      "4 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r1c1 2=r1c2 3=r1c3* 4=r1c4 5=r1c5 6=r1c6",
+      "5 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r2c1 2=r2c2 3=r2c3* 4=r2c4 5=r2c5 6=r2c6",
+      "6 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r4c1 2=r4c2 3=r4c3* 4=r4c4 5=r4c5 6=r4c6",
+      "7 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r5c1 2=r5c2 3=r5c3* 4=r5c4 5=r5c5 6=r5c6",
+      "8 56 [0:100 1:50 2:30 3:100 4:50] 1=r6c1 2=r6c2 3=r6c3* 4=r6c4 5=r6c5",
+      "9 40 [0:100 1:50 2:30 3:100 4:50] 1=r7c1 2=r7c2 3=r7c3* 4=r7c4 5=r7c5",
+      "10 56 [0:100 1:50 2:30 3:100 4:50] 1=r8c1 2=r8c2 3=r8c3* 4=r8c4 5=r8c5",
+      "11 40 [0:100 1:50 2:30 3:100 4:50] 1=r9c1 2=r9c2 3=r9c3* 4=r9c4 5=r9c5",
+      "12 56 [0:100 1:50 2:30 3:100 4:50] 1=r10c1 2=r10c2 3=r10c3* 4=r10c4 5=r10c5"
+     ],
+     "merges": [
+      "0,1+0,2",
+      "1,2+1,0",
+      "10,3+1,1",
+      "2,3+0,2",
+      "3,1+0,2",
+      "8,1+0,2",
+      "9,0+1,1"
+     ],
+     "drawn": [
+      "1 0+3..1+5 1+4..1+30",
+      "2 1+3..2+5 2+4..4+10",
+      "3 8+0..8+20 1+2..3+7",
+      "4 10+2..11+4 3+5..4+6",
+      "5 3+3..4+5 1+4..1+30"
+     ],
+     "names": [
+      "Верх1 4-5,0-0",
+      "Клетки 9-11,3-4",
+      "КлеткиВ 2-3,4-5",
+      "КолБ 0-0,2-2",
+      "КолГ 0-0,4-4",
+      "КолОсн 0-0,3-3",
+      "Низ1 8-12,0-0",
+      "Р1",
+      "Р2",
+      "Р3",
+      "Р4"
+     ]
+    }
+   ],
+   [
+    "Д.ВставитьОбласть(Д.Область(\"R1:R2\"), Д.Область(\"R12\"), В)",
+    {
+     "rows": [
+      "1 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r1c1 2=r1c2 3=r1c3* 4=r1c4 5=r1c5 6=r1c6",
+      "2 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r2c1 2=r2c2 3=r2c3* 4=r2c4 5=r2c5 6=r2c6",
+      "3 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r3c1 2=r3c2 3=r3c3* 4=r3c4 5=r3c5 6=r3c6",
+      "4 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r4c1 2=r4c2 3=r4c3* 4=r4c4 5=r4c5 6=r4c6",
+      "5 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r5c1 2=r5c2 3=r5c3* 4=r5c4 5=r5c5 6=r5c6",
+      "6 56 [0:100 1:50 2:30 3:100 4:50] 1=r6c1 2=r6c2 3=r6c3* 4=r6c4 5=r6c5",
+      "7 40 [0:100 1:50 2:30 3:100 4:50] 1=r7c1 2=r7c2 3=r7c3* 4=r7c4 5=r7c5",
+      "8 56 [0:100 1:50 2:30 3:100 4:50] 1=r8c1 2=r8c2 3=r8c3* 4=r8c4 5=r8c5",
+      "9 40 [0:100 1:50 2:30 3:100 4:50] 1=r9c1 2=r9c2 3=r9c3* 4=r9c4 5=r9c5",
+      "10 56 [0:100 1:50 2:30 3:100 4:50] 1=r10c1 2=r10c2 3=r10c3* 4=r10c4 5=r10c5",
+      "11 - [0:40 1:60 2:80 3:40 4:60 5:80]",
+      "12 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r1c1 2=r1c2 3=r1c3* 4=r1c4 5=r1c5 6=r1c6",
+      "13 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r2c1 2=r2c2 3=r2c3* 4=r2c4 5=r2c5 6=r2c6"
+     ],
+     "merges": [
+      "0,1+0,2",
+      "1,2+1,0",
+      "11,1+0,2",
+      "2,3+0,2",
+      "6,1+0,2",
+      "7,0+1,1",
+      "8,3+1,1"
+     ],
+     "drawn": [
+      "1 0+3..1+5 1+4..1+30",
+      "2 1+3..2+5 2+4..4+10",
+      "3 6+0..6+20 1+2..3+7",
+      "4 8+2..9+4 3+5..4+6",
+      "5 11+3..12+5 1+4..1+30"
+     ],
+     "names": [
+      "Верх1 12-13,0-0",
+      "Клетки 7-9,3-4",
+      "КлеткиВ 2-3,4-5",
+      "КолБ 0-0,2-2",
+      "КолГ 0-0,4-4",
+      "КолОсн 0-0,3-3",
+      "Низ1 6-10,0-0",
+      "Р1",
+      "Р2",
+      "Р3",
+      "Р4"
+     ]
+    }
+   ],
+   [
+    "Д.ВставитьОбласть(Д.Область(\"R7\"), Д.Область(\"R2\"), В)",
+    {
+     "rows": [
+      "1 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r1c1 2=r1c2 3=r1c3* 4=r1c4 5=r1c5 6=r1c6",
+      "2 40 [0:100 1:50 2:30 3:100 4:50] 1=r7c1 2=r7c2 3=r7c3* 4=r7c4 5=r7c5",
+      "3 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r2c1 2=r2c2 3=r2c3* 4=r2c4 5=r2c5 6=r2c6",
+      "4 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r3c1 2=r3c2 3=r3c3* 4=r3c4 5=r3c5 6=r3c6",
+      "5 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r4c1 2=r4c2 3=r4c3* 4=r4c4 5=r4c5 6=r4c6",
+      "6 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r5c1 2=r5c2 3=r5c3* 4=r5c4 5=r5c5 6=r5c6",
+      "7 56 [0:100 1:50 2:30 3:100 4:50] 1=r6c1 2=r6c2 3=r6c3* 4=r6c4 5=r6c5",
+      "8 40 [0:100 1:50 2:30 3:100 4:50] 1=r7c1 2=r7c2 3=r7c3* 4=r7c4 5=r7c5",
+      "9 56 [0:100 1:50 2:30 3:100 4:50] 1=r8c1 2=r8c2 3=r8c3* 4=r8c4 5=r8c5",
+      "10 40 [0:100 1:50 2:30 3:100 4:50] 1=r9c1 2=r9c2 3=r9c3* 4=r9c4 5=r9c5",
+      "11 56 [0:100 1:50 2:30 3:100 4:50] 1=r10c1 2=r10c2 3=r10c3* 4=r10c4 5=r10c5"
+     ],
+     "merges": [
+      "0,1+0,2",
+      "1,1+0,2",
+      "2,2+1,0",
+      "3,3+0,2",
+      "7,1+0,2",
+      "8,0+1,1",
+      "9,3+1,1"
+     ],
+     "drawn": [
+      "1 0+3..2+5 1+4..1+30",
+      "2 2+3..3+5 2+4..4+10",
+      "3 7+0..7+20 1+2..3+7",
+      "4 9+2..10+4 3+5..4+6",
+      "5 1+0..1+20 1+2..3+7"
+     ],
+     "names": [
+      "Верх1 1-3,0-0",
+      "Клетки 8-10,3-4",
+      "КлеткиВ 3-4,4-5",
+      "КолБ 0-0,2-2",
+      "КолГ 0-0,4-4",
+      "КолОсн 0-0,3-3",
+      "Низ1 7-11,0-0",
+      "Р1",
+      "Р2",
+      "Р3",
+      "Р4"
+     ]
+    }
+   ],
+   [
+    "Д.ВставитьОбласть(Е.Область(\"R2:R3\"), Д.Область(\"R1\"), В)",
+    {
+     "rows": [
+      "1 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r2c1 2=r2c2 3=r2c3* 4=r2c4 5=r2c5 6=r2c6",
+      "2 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r3c1 2=r3c2 3=r3c3* 4=r3c4 5=r3c5 6=r3c6",
+      "3 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r1c1 2=r1c2 3=r1c3* 4=r1c4 5=r1c5 6=r1c6",
+      "4 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r2c1 2=r2c2 3=r2c3* 4=r2c4 5=r2c5 6=r2c6",
+      "5 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r3c1 2=r3c2 3=r3c3* 4=r3c4 5=r3c5 6=r3c6",
+      "6 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r4c1 2=r4c2 3=r4c3* 4=r4c4 5=r4c5 6=r4c6",
+      "7 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r5c1 2=r5c2 3=r5c3* 4=r5c4 5=r5c5 6=r5c6",
+      "8 56 [0:100 1:50 2:30 3:100 4:50] 1=r6c1 2=r6c2 3=r6c3* 4=r6c4 5=r6c5",
+      "9 40 [0:100 1:50 2:30 3:100 4:50] 1=r7c1 2=r7c2 3=r7c3* 4=r7c4 5=r7c5",
+      "10 56 [0:100 1:50 2:30 3:100 4:50] 1=r8c1 2=r8c2 3=r8c3* 4=r8c4 5=r8c5",
+      "11 40 [0:100 1:50 2:30 3:100 4:50] 1=r9c1 2=r9c2 3=r9c3* 4=r9c4 5=r9c5",
+      "12 56 [0:100 1:50 2:30 3:100 4:50] 1=r10c1 2=r10c2 3=r10c3* 4=r10c4 5=r10c5"
+     ],
+     "merges": [
+      "0,2+1,0",
+      "1,3+0,2",
+      "10,3+1,1",
+      "2,1+0,2",
+      "3,2+1,0",
+      "4,3+0,2",
+      "8,1+0,2",
+      "9,0+1,1"
+     ],
+     "drawn": [
+      "1 2+3..3+5 1+4..1+30",
+      "2 3+3..4+5 2+4..4+10",
+      "3 8+0..8+20 1+2..3+7",
+      "4 10+2..11+4 3+5..4+6",
+      "5 0+3..1+5 2+4..4+10"
+     ],
+     "names": [
+      "Верх1 3-4,0-0",
+      "Клетки 9-11,3-4",
+      "КлеткиВ 1-2,4-5",
+      "КолБ 0-0,2-2",
+      "КолГ 0-0,4-4",
+      "КолОсн 0-0,3-3",
+      "Низ1 8-12,0-0",
+      "Р1",
+      "Р2",
+      "Р3",
+      "Р4"
+     ]
+    }
+   ],
+   [
+    "Д.ВставитьОбласть(Д.Область(1, 2, 2, 3), Д.Область(4, 4), В)",
+    {
+     "rows": [
+      "1 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r1c1 2=r1c2 3=r1c3* 4=r1c4 5=r1c5 6=r1c6",
+      "2 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r2c1 2=r2c2 3=r2c3* 4=r2c4 5=r2c5 6=r2c6",
+      "3 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r3c1 2=r3c2 3=r3c3* 4=r3c4 5=r3c5 6=r3c6",
+      "4 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r4c1 2=r4c2 3=r4c3* 4=r1c2 5=r1c3* 6=r4c6",
+      "5 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r5c1 2=r5c2 3=r5c3* 4=r2c2 5=r2c3* 6=r5c6",
+      "6 56 [0:100 1:50 2:30 3:100 4:50] 1=r6c1 2=r6c2 3=r6c3* 4=r6c4 5=r6c5",
+      "7 40 [0:100 1:50 2:30 3:100 4:50] 1=r7c1 2=r7c2 5=r7c5",
+      "8 56 [0:100 1:50 2:30 3:100 4:50] 1=r8c1 2=r8c2 3=r8c3* 4=r8c4 5=r8c5",
+      "9 40 [0:100 1:50 2:30 3:100 4:50] 1=r9c1 2=r9c2 3=r9c3* 4=r9c4 5=r9c5",
+      "10 56 [0:100 1:50 2:30 3:100 4:50] 1=r10c1 2=r10c2 3=r10c3* 4=r10c4 5=r10c5"
+     ],
+     "merges": [
+      "0,1+0,2",
+      "1,2+1,0",
+      "2,3+0,2",
+      "7,0+1,1",
+      "8,3+1,1"
+     ],
+     "drawn": [
+      "1 0+3..1+5 1+4..1+30",
+      "2 1+3..2+5 2+4..4+10",
+      "3 6+0..6+20 1+2..3+7",
+      "4 8+2..9+4 3+5..4+6",
+      "5 3+3..4+5 3+4..3+30"
+     ],
+     "names": [
+      "Верх1 1-2,0-0",
+      "Клетки 7-9,3-4",
+      "КлеткиВ 2-3,4-5",
+      "КолБ 0-0,2-2",
+      "КолГ 0-0,4-4",
+      "КолОсн 0-0,3-3",
+      "Низ1 6-10,0-0",
+      "Р1",
+      "Р2",
+      "Р3",
+      "Р4"
+     ]
+    }
+   ],
+   [
+    "Д.ВставитьОбласть(Д.Область(1, 2, 2, 3), Д.Область(4, 4), Г)",
+    {
+     "rows": [
+      "1 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r1c1 2=r1c2 3=r1c3* 4=r1c4 5=r1c5 6=r1c6",
+      "2 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r2c1 2=r2c2 3=r2c3* 4=r2c4 5=r2c5 6=r2c6",
+      "3 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r3c1 2=r3c2 3=r3c3* 4=r3c4 5=r3c5 6=r3c6",
+      "4 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r4c1 2=r4c2 3=r4c3* 4=r1c2 5=r1c3* 6=r4c4 7=r4c5 8=r4c6",
+      "5 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r5c1 2=r5c2 3=r5c3* 4=r2c2 5=r2c3* 6=r5c4 7=r5c5 8=r5c6",
+      "6 56 [0:100 1:50 2:30 3:100 4:50] 1=r6c1 2=r6c2 3=r6c3* 4=r6c4 5=r6c5",
+      "7 40 [0:100 1:50 2:30 3:100 4:50] 1=r7c1 2=r7c2 3=r7c3* 4=r7c4 5=r7c5",
+      "8 56 [0:100 1:50 2:30 3:100 4:50] 1=r8c1 2=r8c2 3=r8c3* 4=r8c4 5=r8c5",
+      "9 40 [0:100 1:50 2:30 3:100 4:50] 1=r9c1 2=r9c2 3=r9c3* 4=r9c4 5=r9c5",
+      "10 56 [0:100 1:50 2:30 3:100 4:50] 1=r10c1 2=r10c2 3=r10c3* 4=r10c4 5=r10c5"
+     ],
+     "merges": [
+      "0,1+0,2",
+      "1,2+1,0",
+      "2,3+0,2",
+      "6,1+0,2",
+      "7,0+1,1",
+      "8,3+1,1"
+     ],
+     "drawn": [
+      "1 0+3..1+5 1+4..1+30",
+      "2 1+3..2+5 2+4..4+10",
+      "3 6+0..6+20 1+2..3+7",
+      "4 8+2..9+4 3+5..4+6",
+      "5 3+3..4+5 3+4..3+30"
+     ],
+     "names": [
+      "Верх1 1-2,0-0",
+      "Клетки 7-9,3-4",
+      "КлеткиВ 2-3,4-5",
+      "КолБ 0-0,2-2",
+      "КолГ 0-0,4-4",
+      "КолОсн 0-0,3-3",
+      "Низ1 6-10,0-0",
+      "Р1",
+      "Р2",
+      "Р3",
+      "Р4"
+     ]
+    }
+   ],
+   [
+    "Д.ВставитьОбласть(Д.Область(1, 2, 2, 3), Д.Область(4, 4), Н)",
+    {
+     "rows": [
+      "1 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r1c1 2=r1c2 3=r1c3* 4=r1c4 5=r1c5 6=r1c6",
+      "2 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r2c1 2=r2c2 3=r2c3* 4=r2c4 5=r2c5 6=r2c6",
+      "3 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r3c1 2=r3c2 3=r3c3* 4=r3c4 5=r3c5 6=r3c6",
+      "4 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r4c1 2=r4c2 3=r4c3* 4=r1c2 5=r1c3* 6=r4c6",
+      "5 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r5c1 2=r5c2 3=r5c3* 4=r2c2 5=r2c3* 6=r5c6",
+      "6 56 [0:100 1:50 2:30 3:100 4:50] 1=r6c1 2=r6c2 3=r6c3* 4=r6c4 5=r6c5",
+      "7 40 [0:100 1:50 2:30 3:100 4:50] 1=r7c1 2=r7c2 3=r7c3* 4=r7c4 5=r7c5",
+      "8 56 [0:100 1:50 2:30 3:100 4:50] 1=r8c1 2=r8c2 3=r8c3* 4=r8c4 5=r8c5",
+      "9 40 [0:100 1:50 2:30 3:100 4:50] 1=r9c1 2=r9c2 3=r9c3* 4=r9c4 5=r9c5",
+      "10 56 [0:100 1:50 2:30 3:100 4:50] 1=r10c1 2=r10c2 3=r10c3* 4=r10c4 5=r10c5"
+     ],
+     "merges": [
+      "0,1+0,2",
+      "1,2+1,0",
+      "2,3+0,2",
+      "6,1+0,2",
+      "7,0+1,1",
+      "8,3+1,1"
+     ],
+     "drawn": [
+      "1 0+3..1+5 1+4..1+30",
+      "2 1+3..2+5 2+4..4+10",
+      "3 6+0..6+20 1+2..3+7",
+      "4 8+2..9+4 3+5..4+6",
+      "5 3+3..4+5 3+4..3+30"
+     ],
+     "names": [
+      "Верх1 1-2,0-0",
+      "Клетки 7-9,3-4",
+      "КлеткиВ 2-3,4-5",
+      "КолБ 0-0,2-2",
+      "КолГ 0-0,4-4",
+      "КолОсн 0-0,3-3",
+      "Низ1 6-10,0-0",
+      "Р1",
+      "Р2",
+      "Р3",
+      "Р4"
+     ]
+    }
+   ],
+   [
+    "Д.ВставитьОбласть(Д.Область(\"C2\"), Д.Область(\"C5\"), Г)",
+    {
+     "rows": [
+      "1 40 [0:40 1:60 2:80 3:40 4:60 5:60 6:80] 1=r1c1 2=r1c2 3=r1c3* 4=r1c4 5=r1c2 6=r1c5 7=r1c6",
+      "2 56 [0:40 1:60 2:80 3:40 4:60 5:60 6:80] 1=r2c1 2=r2c2 3=r2c3* 4=r2c4 5=r2c2 6=r2c5 7=r2c6",
+      "3 40 [0:40 1:60 2:80 3:40 4:60 5:60 6:80] 1=r3c1 2=r3c2 3=r3c3* 4=r3c4 5=r3c2",
+      "4 56 [0:40 1:60 2:80 3:40 4:60 5:60 6:80] 1=r4c1 2=r4c2 3=r4c3* 4=r4c4 5=r4c2 6=r4c5 7=r4c6",
+      "5 40 [0:40 1:60 2:80 3:40 4:60 5:60 6:80] 1=r5c1 2=r5c2 3=r5c3* 4=r5c4 5=r5c2 6=r5c5 7=r5c6",
+      "6 56 [0:100 1:50 2:30 3:100 4:50] 1=r6c1 2=r6c2 3=r6c3* 4=r6c4 5=r6c5",
+      "7 40 [0:100 1:50 2:30 3:100 4:50] 1=r7c1 2=r7c2 3=r7c3* 4=r7c4 5=r7c5",
+      "8 56 [0:100 1:50 2:30 3:100 4:50] 1=r8c1 2=r8c2 3=r8c3* 4=r8c4 5=r8c5",
+      "9 40 [0:100 1:50 2:30 3:100 4:50] 1=r9c1 2=r9c2 3=r9c3* 4=r9c4 5=r9c5",
+      "10 56 [0:100 1:50 2:30 3:100 4:50] 1=r10c1 2=r10c2 3=r10c3* 4=r10c4 5=r10c5"
+     ],
+     "merges": [
+      "0,1+0,2",
+      "1,2+1,0",
+      "6,1+0,2",
+      "7,0+1,1",
+      "8,3+1,1"
+     ],
+     "drawn": [
+      "1 0+3..1+5 1+4..1+30",
+      "2 1+3..2+5 2+4..5+10",
+      "3 6+0..6+20 1+2..3+7",
+      "4 8+2..9+4 3+5..5+6",
+      "5 0+3..1+5 4+4..4+30"
+     ],
+     "names": [
+      "Верх1 1-2,0-0",
+      "Клетки 7-9,3-4",
+      "КлеткиВ 2-3,4-6",
+      "КолБ 0-0,2-2",
+      "КолГ 0-0,4-4",
+      "КолОсн 0-0,3-3",
+      "Низ1 6-10,0-0",
+      "Р1",
+      "Р2",
+      "Р3",
+      "Р4"
+     ]
+    }
+   ],
+   [
+    "Д.ВставитьОбласть(Д.Область(\"R1:R2\"), Д.Область(\"R4\"), В, Ложь)",
+    {
+     "rows": [
+      "1 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r1c1 2=r1c2 3=r1c3* 4=r1c4 5=r1c5 6=r1c6",
+      "2 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r2c1 2=r2c2 3=r2c3* 4=r2c4 5=r2c5 6=r2c6",
+      "3 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r3c1 2=r3c2 3=r3c3* 4=r3c4 5=r3c5 6=r3c6",
+      "4 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r1c1 2=r1c2 3=r1c3* 4=r1c4 5=r1c5 6=r1c6",
+      "5 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r2c1 2=r2c2 3=r2c3* 4=r2c4 5=r2c5 6=r2c6",
+      "6 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r4c1 2=r4c2 3=r4c3* 4=r4c4 5=r4c5 6=r4c6",
+      "7 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r5c1 2=r5c2 3=r5c3* 4=r5c4 5=r5c5 6=r5c6",
+      "8 56 [0:100 1:50 2:30 3:100 4:50] 1=r6c1 2=r6c2 3=r6c3* 4=r6c4 5=r6c5",
+      "9 40 [0:100 1:50 2:30 3:100 4:50] 1=r7c1 2=r7c2 3=r7c3* 4=r7c4 5=r7c5",
+      "10 56 [0:100 1:50 2:30 3:100 4:50] 1=r8c1 2=r8c2 3=r8c3* 4=r8c4 5=r8c5",
+      "11 40 [0:100 1:50 2:30 3:100 4:50] 1=r9c1 2=r9c2 3=r9c3* 4=r9c4 5=r9c5",
+      "12 56 [0:100 1:50 2:30 3:100 4:50] 1=r10c1 2=r10c2 3=r10c3* 4=r10c4 5=r10c5"
+     ],
+     "merges": [
+      "0,1+0,2",
+      "1,2+1,0",
+      "10,3+1,1",
+      "2,3+0,2",
+      "3,1+0,2",
+      "8,1+0,2",
+      "9,0+1,1"
+     ],
+     "drawn": [
+      "1 0+3..1+5 1+4..1+30",
+      "2 1+3..2+5 2+4..4+10",
+      "3 8+0..8+20 1+2..3+7",
+      "4 10+2..11+4 3+5..4+6",
+      "5 3+3..4+5 1+4..1+30"
+     ],
+     "names": [
+      "Верх1 1-2,0-0",
+      "Клетки 9-11,3-4",
+      "КлеткиВ 2-3,4-5",
+      "КолБ 0-0,2-2",
+      "КолГ 0-0,4-4",
+      "КолОсн 0-0,3-3",
+      "Низ1 8-12,0-0",
+      "Р1",
+      "Р2",
+      "Р3",
+      "Р4"
+     ]
+    }
+   ],
+   [
+    "Д.ВставитьОбласть(Д.Область(\"R1:R2\"), Д.Область(\"R4:R5\"), Н)",
+    {
+     "rows": [
+      "1 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r1c1 2=r1c2 3=r1c3* 4=r1c4 5=r1c5 6=r1c6",
+      "2 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r2c1 2=r2c2 3=r2c3* 4=r2c4 5=r2c5 6=r2c6",
+      "3 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r3c1 2=r3c2 3=r3c3* 4=r3c4 5=r3c5 6=r3c6",
+      "4 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r1c1 2=r1c2 3=r1c3* 4=r1c4 5=r1c5 6=r1c6",
+      "5 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r2c1 2=r2c2 3=r2c3* 4=r2c4 5=r2c5 6=r2c6",
+      "6 56 [0:100 1:50 2:30 3:100 4:50] 1=r6c1 2=r6c2 3=r6c3* 4=r6c4 5=r6c5",
+      "7 40 [0:100 1:50 2:30 3:100 4:50] 1=r7c1 2=r7c2 3=r7c3* 4=r7c4 5=r7c5",
+      "8 56 [0:100 1:50 2:30 3:100 4:50] 1=r8c1 2=r8c2 3=r8c3* 4=r8c4 5=r8c5",
+      "9 40 [0:100 1:50 2:30 3:100 4:50] 1=r9c1 2=r9c2 3=r9c3* 4=r9c4 5=r9c5",
+      "10 56 [0:100 1:50 2:30 3:100 4:50] 1=r10c1 2=r10c2 3=r10c3* 4=r10c4 5=r10c5"
+     ],
+     "merges": [
+      "0,1+0,2",
+      "1,2+1,0",
+      "2,3+0,2",
+      "3,1+0,2",
+      "6,1+0,2",
+      "7,0+1,1",
+      "8,3+1,1"
+     ],
+     "drawn": [
+      "1 0+3..1+5 1+4..1+30",
+      "2 1+3..2+5 2+4..4+10",
+      "3 6+0..6+20 1+2..3+7",
+      "4 8+2..9+4 3+5..4+6",
+      "5 3+3..4+5 1+4..1+30"
+     ],
+     "names": [
+      "Верх1 4-5,0-0",
+      "Клетки 7-9,3-4",
+      "КлеткиВ 2-3,4-5",
+      "КолБ 0-0,2-2",
+      "КолГ 0-0,4-4",
+      "КолОсн 0-0,3-3",
+      "Низ1 6-10,0-0",
+      "Р1",
+      "Р2",
+      "Р3",
+      "Р4"
+     ]
+    }
+   ],
+   [
+    "Д.ВставитьОбласть(Д.Область(\"R1:R2\"), Д.Область(\"R4\"))",
+    {
+     "rows": [
+      "1 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r1c1 2=r1c2 3=r1c3* 4=r1c4 5=r1c5 6=r1c6",
+      "2 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r2c1 2=r2c2 3=r2c3* 4=r2c4 5=r2c5 6=r2c6",
+      "3 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r3c1 2=r3c2 3=r3c3* 4=r3c4 5=r3c5 6=r3c6",
+      "4 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r1c1 2=r1c2 3=r1c3* 4=r1c4 5=r1c5 6=r1c6",
+      "5 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r2c1 2=r2c2 3=r2c3* 4=r2c4 5=r2c5 6=r2c6",
+      "6 56 [0:100 1:50 2:30 3:100 4:50] 1=r6c1 2=r6c2 3=r6c3* 4=r6c4 5=r6c5",
+      "7 40 [0:100 1:50 2:30 3:100 4:50] 1=r7c1 2=r7c2 3=r7c3* 4=r7c4 5=r7c5",
+      "8 56 [0:100 1:50 2:30 3:100 4:50] 1=r8c1 2=r8c2 3=r8c3* 4=r8c4 5=r8c5",
+      "9 40 [0:100 1:50 2:30 3:100 4:50] 1=r9c1 2=r9c2 3=r9c3* 4=r9c4 5=r9c5",
+      "10 56 [0:100 1:50 2:30 3:100 4:50] 1=r10c1 2=r10c2 3=r10c3* 4=r10c4 5=r10c5"
+     ],
+     "merges": [
+      "0,1+0,2",
+      "1,2+1,0",
+      "2,3+0,2",
+      "3,1+0,2",
+      "6,1+0,2",
+      "7,0+1,1",
+      "8,3+1,1"
+     ],
+     "drawn": [
+      "1 0+3..1+5 1+4..1+30",
+      "2 1+3..2+5 2+4..4+10",
+      "3 6+0..6+20 1+2..3+7",
+      "4 8+2..9+4 3+5..4+6",
+      "5 3+3..4+5 1+4..1+30"
+     ],
+     "names": [
+      "Верх1 4-5,0-0",
+      "Клетки 7-9,3-4",
+      "КлеткиВ 2-3,4-5",
+      "КолБ 0-0,2-2",
+      "КолГ 0-0,4-4",
+      "КолОсн 0-0,3-3",
+      "Низ1 6-10,0-0",
+      "Р1",
+      "Р2",
+      "Р3",
+      "Р4"
+     ]
+    }
+   ],
+   [
+    "Д.ВставитьОбласть(Д.Область(\"КолБ\"), Д.Область(\"КолГ\"), Г)",
+    {
+     "rows": [
+      "1 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r1c1 2=r1c2 3=r1c3* 4=r1c4 5=r1c5 6=r1c6",
+      "2 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r2c1 2=r2c2 3=r2c3* 4=r2c4 5=r2c5 6=r2c6",
+      "3 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r3c1 2=r3c2 3=r3c3* 4=r3c4 5=r3c5 6=r3c6",
+      "4 56 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r4c1 2=r4c2 3=r4c3* 4=r4c4 5=r4c5 6=r4c6",
+      "5 40 [0:40 1:60 2:80 3:40 4:60 5:80] 1=r5c1 2=r5c2 3=r5c3* 4=r5c4 5=r5c5 6=r5c6",
+      "6 56 [0:100 1:50 2:30 3:50 4:100 5:50] 1=r6c1 2=r6c2 3=r6c3* 4=r6c2 5=r6c4 6=r6c5",
+      "7 40 [0:100 1:50 2:30 3:50 4:100 5:50] 1=r7c1 2=r7c2 4=r7c2 6=r7c5",
+      "8 56 [0:100 1:50 2:30 3:50 4:100 5:50] 1=r8c1 2=r8c2 3=r8c3* 4=r8c2 5=r8c4 6=r8c5",
+      "9 40 [0:100 1:50 2:30 3:50 4:100 5:50] 1=r9c1 2=r9c2 3=r9c3* 4=r9c2 5=r9c4 6=r9c5",
+      "10 56 [0:100 1:50 2:30 3:50 4:100 5:50] 1=r10c1 2=r10c2 3=r10c3* 4=r10c2 5=r10c4 6=r10c5"
+     ],
+     "merges": [
+      "0,1+0,2",
+      "1,2+1,0",
+      "2,3+0,2",
+      "7,0+1,1",
+      "8,4+1,1"
+     ],
+     "drawn": [
+      "1 0+3..1+5 1+4..1+30",
+      "2 1+3..2+5 2+4..5+10",
+      "3 6+0..6+20 1+2..4+7",
+      "4 8+2..9+4 4+5..5+6"
+     ],
+     "names": [
+      "Верх1 1-2,0-0",
+      "Клетки 7-9,3-5",
+      "КлеткиВ 2-3,4-5",
+      "КолБ 0-0,4-4",
+      "КолГ 0-0,5-5",
+      "КолОсн 0-0,3-3",
+      "Низ1 6-10,0-0",
+      "Р1",
+      "Р2",
+      "Р3",
+      "Р4"
+     ]
+    }
+   ]
+  ]
+ },
+ "pictures": {
+  "template": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><document xmlns=\"http://v8.1c.ru/8.2/data/spreadsheet\" xmlns:v8=\"http://v8.1c.ru/8.1/data/core\" xmlns:v8ui=\"http://v8.1c.ru/8.1/data/ui\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"><languageSettings><currentLanguage>ru</currentLanguage><defaultLanguage>ru</defaultLanguage><languageInfo><id>ru</id><code>Русский</code><description>Русский</description></languageInfo></languageSettings><columns><size>6</size><columnsItem><index>0</index><column><formatIndex>1</formatIndex></column></columnsItem><columnsItem><index>1</index><column><formatIndex>1</formatIndex></column></columnsItem><columnsItem><index>2</index><column><formatIndex>1</formatIndex></column></columnsItem><columnsItem><index>3</index><column><formatIndex>1</formatIndex></column></columnsItem><columnsItem><index>4</index><column><formatIndex>1</formatIndex></column></columnsItem><columnsItem><index>5</index><column><formatIndex>1</formatIndex></column></columnsItem></columns><rowsItem><index>0</index><row><formatIndex>2</formatIndex><c><i>0</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r1</v8:content></v8:item></tl></c></c><c><i>5</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>x1</v8:content></v8:item></tl></c></c></row></rowsItem><rowsItem><index>1</index><row><formatIndex>2</formatIndex><c><i>0</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r2</v8:content></v8:item></tl></c></c><c><i>5</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>x2</v8:content></v8:item></tl></c></c></row></rowsItem><rowsItem><index>2</index><row><formatIndex>2</formatIndex><c><i>0</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r3</v8:content></v8:item></tl></c></c><c><i>5</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>x3</v8:content></v8:item></tl></c></c></row></rowsItem><rowsItem><index>3</index><row><formatIndex>2</formatIndex><c><i>0</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r4</v8:content></v8:item></tl></c></c><c><i>5</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>x4</v8:content></v8:item></tl></c></c></row></rowsItem><rowsItem><index>4</index><row><formatIndex>2</formatIndex><c><i>0</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r5</v8:content></v8:item></tl></c></c><c><i>5</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>x5</v8:content></v8:item></tl></c></c></row></rowsItem><rowsItem><index>5</index><row><formatIndex>2</formatIndex><c><i>0</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r6</v8:content></v8:item></tl></c></c><c><i>5</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>x6</v8:content></v8:item></tl></c></c></row></rowsItem><rowsItem><index>6</index><row><formatIndex>2</formatIndex><c><i>0</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r7</v8:content></v8:item></tl></c></c><c><i>5</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>x7</v8:content></v8:item></tl></c></c></row></rowsItem><rowsItem><index>7</index><row><formatIndex>4</formatIndex><c><i>0</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r8</v8:content></v8:item></tl></c></c><c><i>5</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>x8</v8:content></v8:item></tl></c></c></row></rowsItem><rowsItem><index>8</index><row><formatIndex>2</formatIndex><c><i>0</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r9</v8:content></v8:item></tl></c></c><c><i>5</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>x9</v8:content></v8:item></tl></c></c></row></rowsItem><rowsItem><index>9</index><row><formatIndex>2</formatIndex><c><i>0</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r10</v8:content></v8:item></tl></c></c><c><i>5</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>x10</v8:content></v8:item></tl></c></c></row></rowsItem><rowsItem><index>10</index><row><formatIndex>2</formatIndex><c><i>0</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r11</v8:content></v8:item></tl></c></c><c><i>5</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>x11</v8:content></v8:item></tl></c></c></row></rowsItem><rowsItem><index>11</index><row><formatIndex>2</formatIndex><c><i>0</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>r12</v8:content></v8:item></tl></c></c><c><i>5</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>x12</v8:content></v8:item></tl></c></c></row></rowsItem><drawing><drawingType>Picture</drawingType><id>5</id><formatIndex>3</formatIndex><beginRow>1</beginRow><beginRowOffset>6</beginRowOffset><endRow>2</endRow><endRowOffset>20</endRowOffset><beginColumn>1</beginColumn><beginColumnOffset>10</beginColumnOffset><endColumn>2</endColumn><endColumnOffset>30</endColumnOffset><autoSize>false</autoSize><pictureSize>Proportionally</pictureSize><zOrder>1</zOrder><pictureIndex>1</pictureIndex></drawing><drawing><drawingType>Picture</drawingType><id>7</id><formatIndex>3</formatIndex><beginRow>3</beginRow><beginRowOffset>0</beginRowOffset><endRow>5</endRow><endRowOffset>12</endRowOffset><beginColumn>1</beginColumn><beginColumnOffset>0</beginColumnOffset><endColumn>3</endColumn><endColumnOffset>40</endColumnOffset><autoSize>false</autoSize><pictureSize>Proportionally</pictureSize><zOrder>2</zOrder><pictureIndex>1</pictureIndex></drawing><drawing><drawingType>Picture</drawingType><id>9</id><formatIndex>3</formatIndex><beginRow>7</beginRow><beginRowOffset>5</beginRowOffset><endRow>8</endRow><endRowOffset>5</endRowOffset><beginColumn>2</beginColumn><beginColumnOffset>5</beginColumnOffset><endColumn>4</endColumn><endColumnOffset>5</endColumnOffset><autoSize>false</autoSize><pictureSize>Proportionally</pictureSize><zOrder>3</zOrder><pictureIndex>1</pictureIndex></drawing><drawing><drawingType>Picture</drawingType><id>11</id><formatIndex>3</formatIndex><beginRow>9</beginRow><beginRowOffset>0</beginRowOffset><endRow>9</endRow><endRowOffset>30</endRowOffset><beginColumn>0</beginColumn><beginColumnOffset>8</beginColumnOffset><endColumn>0</endColumn><endColumnOffset>50</endColumnOffset><autoSize>false</autoSize><pictureSize>Proportionally</pictureSize><zOrder>4</zOrder><pictureIndex>1</pictureIndex></drawing><templateMode>true</templateMode><defaultFormatIndex>1</defaultFormatIndex><height>12</height><vgRows>12</vgRows><namedItem xsi:type=\"NamedItemDrawing\"><name>Альфа</name><drawingID>5</drawingID></namedItem><namedItem xsi:type=\"NamedItemDrawing\"><name>Бета</name><drawingID>7</drawingID></namedItem><namedItem xsi:type=\"NamedItemDrawing\"><name>Гамма</name><drawingID>9</drawingID></namedItem><namedItem xsi:type=\"NamedItemCells\"><name>Шапка</name><area><type>Rows</type><beginRow>1</beginRow><endRow>3</endRow><beginColumn>-1</beginColumn><endColumn>-1</endColumn></area></namedItem><namedItem xsi:type=\"NamedItemCells\"><name>Тело</name><area><type>Rows</type><beginRow>3</beginRow><endRow>6</endRow><beginColumn>-1</beginColumn><endColumn>-1</endColumn></area></namedItem><format><width>72</width></format><format><height>40</height></format><format/><format><height>60</height></format><picture><index>0</index><picture>iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==</picture></picture></document>",
+  "code": "Д = ПолучитьОбщийМакет(\"М\");\nДок = Новый Структура;\nДок.Вставить(\"шапка\", Д.ПолучитьОбласть(\"Шапка\")); Док.Вставить(\"тело\", Д.ПолучитьОбласть(\"Тело\")); Док.Вставить(\"кол\", Д.ПолучитьОбласть(1, 2, 12, 4)); Док.Вставить(\"кол2\", Д.ПолучитьОбласть(\"C2:C3\"));\nДок.Вставить(\"стр23\", Д.ПолучитьОбласть(\"R2:R3\")); Док.Вставить(\"стр3\", Д.ПолучитьОбласть(\"R3\")); Док.Вставить(\"стр45\", Д.ПолучитьОбласть(\"R4:R5\")); Док.Вставить(\"стр89\", Д.ПолучитьОбласть(\"R8:R9\")); Док.Вставить(\"стр10\", Д.ПолучитьОбласть(\"R10\"));\nВ = Новый ТабличныйДокумент; В.Вывести(Док.шапка); В.Вывести(Док.шапка); В.Вывести(Док.стр89); Док.Вставить(\"вывод\", В);\nВ = Новый ТабличныйДокумент; В.Вывести(Док.стр23); В.Присоединить(Д.ПолучитьОбласть(\"R2:R3\")); В2 = Новый ТабличныйДокумент; В2.Вывести(Д.ПолучитьОбласть(1, 1, 3, 2)); В2.Присоединить(Д.ПолучитьОбласть(1, 2, 3, 4)); Док.Вставить(\"рядом\", В2);\nВ = Д.ПолучитьОбласть(\"R1:R12\"); В.Рисунки.Бета.Высота = 20; В.Рисунки.Бета.Ширина = 30; В.Рисунки.Альфа.Лево = 5; В.Рисунки.Альфа.Верх = 7;  Док.Вставить(\"сдвиг\", В);",
+  "docs": {
+   "шапка": [
+    "1 0+6..1+20 1+10..2+30"
+   ],
+   "тело": [
+    "1 0+0..2+12 1+0..3+40"
+   ],
+   "кол": [
+    "1 1+6..2+20 0+10..1+30",
+    "2 3+0..5+12 0+0..2+40"
+   ],
+   "кол2": [
+    "1 1+6..2+20 0+10..1+30"
+   ],
+   "стр23": [
+    "1 0+6..1+20 1+10..2+30"
+   ],
+   "стр3": [],
+   "стр45": [],
+   "стр89": [
+    "1 0+5..1+5 2+5..4+5"
+   ],
+   "стр10": [
+    "1 0+0..0+30 0+8..0+50"
+   ],
+   "вывод": [
+    "1 0+6..1+20 1+10..2+30",
+    "2 3+6..4+20 1+10..2+30",
+    "3 6+5..7+5 2+5..4+5"
+   ],
+   "рядом": [
+    "1 1+6..2+20 2+10..3+30"
+   ],
+   "сдвиг": [
+    "1 1+39..3+13 0+57..1+77",
+    "2 3+0..8+7 1+0..2+151",
+    "3 7+5..8+5 2+5..4+5",
+    "4 9+0..9+30 0+8..0+50"
+   ]
+  },
+  "names": {
+   "шапка": [
+    "Альфа1"
+   ],
+   "тело": [
+    "Бета1"
+   ],
+   "кол": [
+    "Альфа1",
+    "Бета2"
+   ],
+   "кол2": [
+    "Альфа1"
+   ],
+   "стр23": [
+    "Альфа1"
+   ],
+   "стр3": [],
+   "стр45": [],
+   "стр89": [
+    "Гамма1"
+   ],
+   "стр10": [],
+   "вывод": [
+    "Альфа2",
+    "Гамма3"
+   ],
+   "рядом": [
+    "Альфа1"
+   ],
+   "сдвиг": [
+    "Альфа1",
+    "Бета2",
+    "Гамма3"
+   ]
+  }
+ },
+ "parameters": {
+  "template": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><document xmlns=\"http://v8.1c.ru/8.2/data/spreadsheet\" xmlns:v8=\"http://v8.1c.ru/8.1/data/core\" xmlns:v8ui=\"http://v8.1c.ru/8.1/data/ui\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"><languageSettings><currentLanguage>ru</currentLanguage><defaultLanguage>ru</defaultLanguage><languageInfo><id>ru</id><code>Русский</code><description>Русский</description></languageInfo></languageSettings><columns><size>4</size></columns><rowsItem><index>0</index><row><c><i>0</i><c><f>1</f><parameter>Яблоко</parameter></c></c><c><i>1</i><c><f>1</f><parameter>Арбуз</parameter><detailParameter>РасшА</detailParameter></c></c><c><i>2</i><c><f>2</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>Итого [Вишня] и [Банан] за [Яблоко]</v8:content></v8:item></tl></c></c></row></rowsItem><rowsItem><index>1</index><row><c><i>0</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>просто</v8:content></v8:item></tl></c></c><c><i>1</i><c><f>1</f><parameter>банан</parameter></c></c><c><i>3</i><c><f>1</f><parameter>Груша</parameter></c></c></row></rowsItem><rowsItem><index>2</index><row><c><i>0</i><c><f>0</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>с расш</v8:content></v8:item></tl><detailParameter>Дыня</detailParameter></c></c><c><i>2</i><c><f>1</f><parameter>Арбуз</parameter></c></c><c><i>3</i><c><f>1</f><parameter>Слива</parameter><detailParameter>Яблоко</detailParameter></c></c></row></rowsItem><templateMode>true</templateMode><defaultFormatIndex>3</defaultFormatIndex><height>3</height><vgRows>3</vgRows><namedItem xsi:type=\"NamedItemCells\"><name>Вся</name><area><type>Rows</type><beginRow>0</beginRow><endRow>2</endRow><beginColumn>-1</beginColumn><endColumn>-1</endColumn></area></namedItem><namedItem xsi:type=\"NamedItemCells\"><name>Низ</name><area><type>Rows</type><beginRow>1</beginRow><endRow>2</endRow><beginColumn>-1</beginColumn><endColumn>-1</endColumn></area></namedItem><format><fillType>Parameter</fillType></format><format><fillType>Template</fillType></format><format><width>72</width></format></document>",
+  "code": "Ж = Новый Массив; Д = ПолучитьОбщийМакет(\"М\");\r\nДля Каждого Им Из СтрРазделить(\"Вся,Низ\", \",\") Цикл\r\nО = Д.ПолучитьОбласть(Им); П = О.Параметры; П.Заполнить(Новый Структура(\"Яблоко,Арбуз,РасшА,Вишня,Банан,Груша,Дыня,Слива\", \"яб\", \"ар\", \"ра\", \"ви\", \"ба\", \"гр\", \"ды\", \"сл\"));\r\nТ = Им + \" \" + П.Количество() + \":\"; Для Сч = 0 По П.Количество() - 1 Цикл Т = Т + \" \" + П.Получить(Сч); КонецЦикла; Ж.Добавить(Т);\r\nТ = Им + \" обход:\"; Попытка Для Каждого Эл Из П Цикл Т = Т + \" \" + ТипЗнч(Эл) + \"=\" + Эл; КонецЦикла; Исключение Т = Т + \" ОШ \" + КраткоеПредставлениеОшибки(ИнформацияОбОшибке()); КонецПопытки; Ж.Добавить(Т);\r\nКонецЦикла;\r\nО = Д.ПолучитьОбласть(\"Вся\"); П = О.Параметры;\r\nПопытка Ж.Добавить(\"\" + (\"кол \" + П.Количество())); Исключение Ж.Добавить(\"ОШ \" + КраткоеПредставлениеОшибки(ИнформацияОбОшибке())); КонецПопытки;\r\nПопытка Ж.Добавить(\"\" + (\"0 \" + П.Получить(0))); Исключение Ж.Добавить(\"ОШ \" + КраткоеПредставлениеОшибки(ИнформацияОбОшибке())); КонецПопытки;\r\nПопытка Ж.Добавить(\"\" + (\"имена\")); Исключение Ж.Добавить(\"ОШ \" + КраткоеПредставлениеОшибки(ИнформацияОбОшибке())); КонецПопытки;\r\nПопытка Ж.Добавить(\"\" + (П.Получить(99))); Исключение Ж.Добавить(\"ОШ \" + КраткоеПредставлениеОшибки(ИнформацияОбОшибке())); КонецПопытки;\r\nПопытка Ж.Добавить(\"\" + (П.Получить(-1))); Исключение Ж.Добавить(\"ОШ \" + КраткоеПредставлениеОшибки(ИнформацияОбОшибке())); КонецПопытки;\r\nПопытка Ж.Добавить(\"\" + (П.Получить(\"Яблоко\"))); Исключение Ж.Добавить(\"ОШ \" + КраткоеПредставлениеОшибки(ИнформацияОбОшибке())); КонецПопытки;\r\nПопытка Ж.Добавить(\"\" + (П[0])); Исключение Ж.Добавить(\"ОШ \" + КраткоеПредставлениеОшибки(ИнформацияОбОшибке())); КонецПопытки;\r\nПопытка Ж.Добавить(\"\" + (П[\"Яблоко\"])); Исключение Ж.Добавить(\"ОШ \" + КраткоеПредставлениеОшибки(ИнформацияОбОшибке())); КонецПопытки;\r\nПопытка Ж.Добавить(\"\" + (П.Яблоко)); Исключение Ж.Добавить(\"ОШ \" + КраткоеПредставлениеОшибки(ИнформацияОбОшибке())); КонецПопытки;\r\nПопытка Ж.Добавить(\"\" + (ТипЗнч(П.Получить(0)))); Исключение Ж.Добавить(\"ОШ \" + КраткоеПредставлениеОшибки(ИнформацияОбОшибке())); КонецПопытки;\r\nПопытка П.Установить(0, \"первый\"); Ж.Добавить(\"ок\"); Исключение Ж.Добавить(\"ОШ \" + КраткоеПредставлениеОшибки(ИнформацияОбОшибке())); КонецПопытки;\r\nПопытка П.Установить(\"Яблоко\", 1); Ж.Добавить(\"ок\"); Исключение Ж.Добавить(\"ОШ \" + КраткоеПредставлениеОшибки(ИнформацияОбОшибке())); КонецПопытки;\r\nПопытка П.Установить(99, 1); Ж.Добавить(\"ок\"); Исключение Ж.Добавить(\"ОШ \" + КраткоеПредставлениеОшибки(ИнформацияОбОшибке())); КонецПопытки;\r\nПопытка Ж.Добавить(\"\" + (ТипЗнч(П))); Исключение Ж.Добавить(\"ОШ \" + КраткоеПредставлениеОшибки(ИнформацияОбОшибке())); КонецПопытки;\r\nПопытка Ж.Добавить(\"\" + (Строка(П))); Исключение Ж.Добавить(\"ОШ \" + КраткоеПредставлениеОшибки(ИнформацияОбОшибке())); КонецПопытки;\r\nПопытка Ж.Добавить(\"\" + (П.Нет)); Исключение Ж.Добавить(\"ОШ \" + КраткоеПредставлениеОшибки(ИнформацияОбОшибке())); КонецПопытки;\r\nПопытка Ж.Добавить(\"\" + (П.Найти(\"Яблоко\"))); Исключение Ж.Добавить(\"ОШ \" + КраткоеПредставлениеОшибки(ИнформацияОбОшибке())); КонецПопытки;\r\nТ = \"\"; Для Сч = 0 По П.Количество() - 1 Цикл Т = Т + \"|\" + П.Получить(Сч) + \"/\" + ТипЗнч(П.Получить(Сч)); КонецЦикла; Ж.Добавить(Т);\r\nВозврат СтрСоединить(Ж, Символы.ПС);",
+  "text": "Вся 8: яб ар ра ви ба гр ды сл\nВся обход: Строка=яб Строка=ар Строка=ра Строка=ви Строка=ба Строка=гр Строка=ды Строка=сл\nНиз 6: ба гр ды ар сл яб\nНиз обход: Строка=ба Строка=гр Строка=ды Строка=ар Строка=сл Строка=яб\nкол 8\n0 \nимена\nОШ Значение индекса выходит за границы диапазона\nОШ Значение индекса выходит за границы диапазона\nОШ Несоответствие типов (параметр номер '1')\n\n\n\nНе определено\nок\nОШ Несоответствие типов (параметр номер '1')\nОШ Значение индекса выходит за границы диапазона\nПараметры макета табличного документа\nПараметрыМакетаТабличногоДокумента\nОШ Поле объекта не обнаружено (Нет)\nОШ Метод объекта не обнаружен (Найти)\n|первый/Строка|/Не определено|/Не определено|/Не определено|/Не определено|/Не определено|/Не определено|/Не определено"
+ },
+ "pages": [
+  [
+   "",
+   "++++++-++++++-++"
+  ],
+  [
+   "Т.ОриентацияСтраницы = ОриентацияСтраницы.Ландшафт;",
+   "++++-+++-++++-++"
+  ],
+  [
+   "Т.ПолеСверху = 50; Т.ПолеСнизу = 30;",
+   "+++++-++++-++++-"
+  ],
+  [
+   "Т.РазмерСтраницы = \"A3\";",
+   "+++++++++-++++++"
+  ],
+  [
+   "О.Область(1, 1).ШиринаКолонки = 60; О.Область(1, 2).ШиринаКолонки = 60; О.Область(1, 2).Текст = \"я\"; Т.АвтоМасштаб = Истина;",
+   "+++++++-+++++++-"
+  ]
+ ]
+}

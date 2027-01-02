@@ -21,7 +21,8 @@ function lookTemplate(xml) {
   const num = (n, name, d = 0) => { const x = one(n, name); return x && text(x) !== '' ? Number(text(x)) : d; };
   const attr = (n, name) => { const a = n.attrs.find((x) => x[0] === name); return a ? a[1] : ''; };
   const lines = all(doc, 'line').map((n) => ({ w: Number(attr(n, 'width')) || 1, s: text(one(n, 'style')) || 'Solid' }));
-  const fonts = all(doc, 'font').map((n) => ({ name: attr(n, 'faceName') || 'Arial', size: Number(attr(n, 'height')) || 8, b: attr(n, 'bold') === 'true', i: attr(n, 'italic') === 'true', u: attr(n, 'underline') === 'true', x: attr(n, 'strikeout') === 'true' }));
+  const fonts = all(doc, 'font').map((n) => ({ name: attr(n, 'faceName') || 'Arial', size: Number(attr(n, 'height')) || 8, b: attr(n, 'bold') === 'true', i: attr(n, 'italic') === 'true', u: attr(n, 'underline') === 'true', x: attr(n, 'strikeout') === 'true', ...(attr(n, 'ref') ? { ref: attr(n, 'ref') } : {}) }));
+  const pictures = new Map(all(doc, 'picture').map((n) => { const own = one(n, 'picture'), ref = own ? attr(own, 'ref') : ''; return [num(n, 'index'), ref ? { ref: 'v8ui:' + ref.replace(/^\w+:/, '') } : { data: text(own).replace(/\s+/g, '') }]; }));
   const formats = all(doc, 'format').map((n) => {
     const f = {};
     const line = (v) => lines[Number(v)] || null;
@@ -37,11 +38,16 @@ function lookTemplate(xml) {
         case 'rightBorder': f.r = line(v); break;
         case 'bottomBorder': f.b = line(v); break;
         case 'borderColor': f.border = v; break;
+        case 'drawingBorder': f.edge = line(v); break;
         case 'backColor': f.bg = v; break;
         case 'textColor': f.fg = v; break;
         case 'horizontalAlignment': f.ha = v; break;
         case 'verticalAlignment': f.va = v; break;
         case 'textPlacement': f.wrap = v; break;
+        case 'picIndex': if (pictures.get(Number(v) - 1)) f.pic = { ...pictures.get(Number(v) - 1), ...(f.pic && f.pic.mode ? { mode: f.pic.mode } : {}) }; break;
+        case 'pictureSizeMode': if (f.pic) f.pic = { ...f.pic, mode: v }; break;
+        case 'picHorizontalAlignment': f.picH = v; break;
+        case 'picVerticalAlignment': f.picV = v; break;
         case 'indent': f.indent = Number(v) || 0; break;
         case 'bySelectedColumns': f.joined = v === 'true'; break;
         case 'textOrientation': f.rot = Number(v) || 0; break;
@@ -59,7 +65,7 @@ function lookTemplate(xml) {
   // The sheet, the column, the row, the cell: each over the ones before it.
   const layer = (c, r, own) => {
     const key = c + '|' + r + '|' + own;
-    if (!layered.has(key)) { const f = { va: 'Top', ...sheet, ...at(c), ...at(r), ...at(own) }; delete f.width; delete f.height; delete f.hidden; layered.set(key, f); }
+    if (!layered.has(key)) { const f = { ...sheet, ...at(c), ...at(r), ...at(own) }; delete f.width; delete f.height; delete f.hidden; layered.set(key, f); }
     return layered.get(key);
   };
   const sets = new Map(all(doc, 'columns').map((n) => {
@@ -94,18 +100,26 @@ function lookTemplate(xml) {
     const row = rows[r];
     if (!row || m.c < 1 || (m.id && m.id !== row.id) || under.has(r + ':' + m.c)) return;
     row.cells.set(m.c, { ...row.cells.get(m.c), rs: m.h + 1, cs: m.w + 1 });
-    for (let y = r; y <= r + m.h; y++) for (let x = m.c; x <= m.c + m.w; x++) if (y !== r || x !== m.c) under.add(y + ':' + x);
+    for (let y = r; y <= r + m.h; y++) for (let x = m.c; x <= m.c + m.w; x++) under.add(y + ':' + x);
   };
   for (const m of all(doc, 'merge').map(area)) {
     if (m.r > 0) join(m, m.r);
     else rows.forEach((row, r) => { if ((m.id || !row.id) && !parted.some((u) => u.r === r && m.c <= u.c + u.w && u.c <= m.c + m.w)) join({ ...m, h: 0 }, r); });
   }
+  // The pictures over the cells, with their names.
+  const named = new Map(all(doc, 'namedItem').filter((n) => one(n, 'drawingID')).map((n) => [num(n, 'drawingID'), text(one(n, 'name'))]));
+  rows.drawn = all(doc, 'drawing').map((n) => ({ id: num(n, 'id'), name: named.get(num(n, 'id')) || '', type: text(one(n, 'drawingType')) || 'Picture', r1: num(n, 'beginRow'), o1: num(n, 'beginRowOffset'), r2: num(n, 'endRow'), o2: num(n, 'endRowOffset'),
+    c1: num(n, 'beginColumn'), p1: num(n, 'beginColumnOffset'), c2: num(n, 'endColumn'), p2: num(n, 'endColumnOffset'), auto: text(one(n, 'autoSize')) === 'true', size: text(one(n, 'pictureSize')) || 'Stretch', z: num(n, 'zOrder'), pic: pictures.get(num(n, 'pictureIndex') - 1) || null, f: at(num(n, 'formatIndex')) || {} }))
+    .sort((x, y) => x.z - y.z);
   if (lookKept.size > 30) lookKept.clear();
   lookKept.set(xml, rows);
   return rows;
 }
 export function lookOfTemplate(h, doc, xml) {
-  if (lookOn(h)) lookTemplate(xml).forEach((row, r) => doc.state.set('lr:' + r, hostRaw(row)));
+  if (!lookOn(h) && !/<(?:\w+:)?drawing>/.test(xml)) return;
+  const rows = lookTemplate(xml);
+  if (lookOn(h)) rows.forEach((row, r) => doc.state.set('lr:' + r, hostRaw(row)));
+  if (rows.drawn.length) doc.state.set('dr', hostRaw(rows.drawn));
 }
 
 // ---------- the rows ----------
@@ -129,13 +143,14 @@ function lookValue(key, v) {
   if (v.k !== 'rec' || !v.props) return undefined;
   const p = (name) => { const x = v.props.get(name); return x && (x.k === 'num' || x.k === 'str' || x.k === 'bool') ? x.v : undefined; };
   if (v.type === 'Цвет') { const c = ['красный', 'зеленый', 'синий'].map(p); return c.some((x) => x === undefined) ? undefined : c[0] < 0 ? '' : '#' + c.map((x) => Math.min(255, x).toString(16).padStart(2, '0')).join(''); }
-  if (v.type === 'Шрифт') return v.fontOf ? { name: p('имя') || 'Arial', size: p('размер') || 8, b: !!p('жирный'), i: !!p('наклонный'), u: !!p('подчеркивание'), x: !!p('зачеркивание') } : undefined;
+  if (v.type === 'Шрифт') return v.fontOf ? { name: p('имя') || 'Arial', size: p('размер') > 0 ? p('размер') : 8, b: !!p('жирный'), i: !!p('наклонный'), u: !!p('подчеркивание'), x: !!p('зачеркивание') } : undefined;
   if (v.type === 'Линия') { const t = v.props.get('типлинии'); return t ? (/НетЛинии$/.test(t.text) ? null : { w: p('толщина') || 1, s: t.text.replace(/^.*\./, '') }) : undefined; }
   return undefined;
 }
 /** A colour, a font or a line of the code as an appearance of a report writes it; undefined — not known. */
 export function lookPart(name, v) {
   if (/^Цвет/.test(name)) { const c = lookValue('bg', v); return c === undefined || typeof c === 'number' ? undefined : /^ru:(WebЦвета|WebColors)\./i.test(c) && lookWebName(c) ? 'web:' + lookWebName(c) : c; }
+  if (name === 'Картинка') { const l = v.k === 'enum' && /^(БиблиотекаКартинок|PictureLib)\.(.+)$/i.exec(v.text || ''), names = ((globalThis.BslFormItemNames || {}).enums || {})['библиотекакартинок'] || {}; return !l ? undefined : /^(ПустаяКартинка|EmptyPicture)$/i.test(l[2]) ? null : { picture: true, ref: 'v8ui:' + (names[l[2].toLowerCase()] || l[2]), data: '' }; }
   if (name === 'Шрифт') { if (v.k === 'enum') return { font: true, ref: 'style:' + String(v.text).replace(/^.*\./, ''), size: 0 }; const f = lookValue('font', v); return f && typeof f === 'object' ? { font: true, ...f } : undefined; }
   if (/^СтильГраницы|ЛинииШкал$/.test(name)) { const l = lookValue('l', v); return l === null ? { line: 'None', w: 0 } : l && typeof l === 'object' ? { line: LOOK_LINES[l.s.toLowerCase()] || l.s, w: l.w } : undefined; }
   return undefined;
@@ -154,7 +169,9 @@ export function lookSet(h, doc, prop, a, value) {
   if (size === 'w') {
     const put = (was) => { const cols = was.slice(); for (let c = a.c1 || 1; c <= (a.c1 ? a.c2 : 50); c++) cols[c] = v * 7; return cols; };
     const wide = lookWide(doc);
-    for (let r = 1; r <= rows; r++) { const own = hRaw(doc, 'lr:' + r); if (own) lookSetRow(h, doc, r, { ...own, cols: put(own.cols) }); }
+    // The columns of a named area are of its own set.
+    for (let r = 1; r <= rows; r++) { const own = hRaw(doc, 'lr:' + r); if (own && (!a.set || own.id === a.set)) lookSetRow(h, doc, r, { ...own, cols: put(own.cols) }); }
+    if (a.set) return;
     hSet(h, doc, 'lw', hostRaw({ ...wide, cols: put(wide.cols) }));
     return;
   }
@@ -177,6 +194,24 @@ export function lookSet(h, doc, prop, a, value) {
   const wide = lookWide(doc), base = wide.base.slice();
   if (a.c1) for (let c = a.c1; c <= a.c2; c++) base[c] = { ...base[c], [key]: v }; else base.forEach((f, c) => { base[c] = { ...f, [key]: v }; });
   hSet(h, doc, 'lw', hostRaw({ ...wide, base, all: a.c1 ? wide.all : { ...wide.all, [key]: v } }));
+}
+/** ШиринаКолонки (in characters) and ВысотаСтроки (in points) of an area as its template gives them: 0 — its own in
+ *  its parts, or a height by the text; undefined — not known. */
+export function lookSize(h, doc, dim, a) {
+  if (!lookOn(h)) return undefined;
+  const rows = hKnown(doc, 'h') || 0, near = (x) => Number(x.toFixed(3));
+  if (dim === 'r') {
+    if (!a.r1) return 0;
+    const all = []; for (let r = a.r1; r <= Math.min(a.r2, a.r1 + 5000); r++) all.push(lookRow(doc, r).h || 0);
+    return all.every((x) => x === all[0]) ? near(all[0] * 0.75) : 0;
+  }
+  let at = a.r1;
+  for (let r = 1; !at && r <= rows; r++) { const own = hRaw(doc, 'lr:' + r); if (own && (own.id || '') === (a.set || '')) at = r; }
+  if (!a.c1) return 0;
+  if (!at) return undefined;
+  const cols = lookRow(doc, at).cols, all = [];
+  for (let c = a.c1; c <= Math.min(a.c2, a.c1 + 1000); c++) all.push(cols[c] ?? 63);
+  return all.every((x) => x === all[0]) ? near(all[0] / 7) : 0;
 }
 export function lookMerge(h, doc, a, on) {
   if (!lookOn(h) || !a.r1 || !a.c1) return;
@@ -213,13 +248,6 @@ export function lookPut(h, doc, src, row, col, rows) {
     lookSetRow(h, doc, row + r - 1, { ...to, cells, cols, h: to.h == null ? from.h : from.h == null ? to.h : Math.max(to.h, from.h) });
   }
 }
-export function lookDrop(h, doc, a) {
-  if (!lookOn(h)) return;
-  const rows = hKnown(doc, 'h') || 0, n = a.r2 - a.r1 + 1, all = [];
-  for (let r = a.r2 + 1; r <= rows; r++) all.push([r - n, hRaw(doc, 'lr:' + r)]);
-  for (let r = a.r1; r <= rows; r++) h.jdelete(doc.state, 'lr:' + r);
-  for (const [r, own] of all) if (own) lookSetRow(h, doc, r, own);
-}
 
 // ---------- the document as Template.xml, for the viewer of templates ----------
 const LOOK_WEB = { 'красный': 'Red', 'синий': 'Blue', 'зеленый': 'Green', 'белый': 'White', 'черный': 'Black', 'желтый': 'Yellow', 'серый': 'Gray', 'светлосерый': 'LightGray', 'темносерый': 'DarkGray' };
@@ -235,14 +263,16 @@ export function lookXml(doc) {
   if (h === undefined || hRaw(doc, 'lost')) return null;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const list = () => { const at = new Map(); return { at, of: (x) => { if (!at.has(x)) at.set(x, at.size); return at.get(x); } }; };
-  const lines = list(), fonts = list(), formats = list(), sets = list();
+  const lines = list(), fonts = list(), formats = list(), sets = list(), pictures = list();
   const line = (l) => lines.of(`<line width="${l ? l.w : 0}" gap="false"><v8ui:style xsi:type="v8ui:SpreadsheetDocumentCellLineType">${esc(l ? LOOK_LINES[l.s.toLowerCase()] || l.s : 'None')}</v8ui:style></line>`);
-  const font = (f) => fonts.of(`<font faceName="${esc(f.name)}" height="${f.size}" bold="${!!f.b}" italic="${!!f.i}" underline="${!!f.u}" strikeout="${!!f.x}"/>`);
+  // A font of a style item is written by it as long as the code left it alone.
+  const font = (f) => fonts.of(f.ref ? `<font ref="${esc(f.ref)}" kind="StyleItem"/>` : `<font faceName="${esc(f.name)}" height="${f.size}" bold="${!!f.b}" italic="${!!f.i}" underline="${!!f.u}" strikeout="${!!f.x}"/>`);
   const tag = (name, v) => (v === undefined || v === '' || v === null ? '' : `<${name}>${esc(v)}</${name}>`);
   const format = (f, param) => {
     const xml = tag('font', f.font && font(f.font)) + ['l', 't', 'r', 'b'].map((s, i) => tag(['leftBorder', 'topBorder', 'rightBorder', 'bottomBorder'][i], f[s] === undefined ? undefined : line(f[s]))).join('')
       + tag('borderColor', lookColor(f.border)) + tag('backColor', lookColor(f.bg)) + tag('textColor', lookColor(f.fg)) + tag('horizontalAlignment', f.ha) + tag('verticalAlignment', f.va)
-      + tag('textPlacement', f.wrap) + tag('indent', f.indent || undefined) + tag('textOrientation', f.rot || undefined) + (f.joined ? '<bySelectedColumns>true</bySelectedColumns>' : '') + (param ? '<fillType>Parameter</fillType>' : '');
+      + tag('textPlacement', f.wrap) + tag('indent', f.indent || undefined) + tag('textOrientation', f.rot || undefined) + (f.joined ? '<bySelectedColumns>true</bySelectedColumns>' : '') + tag('drawingBorder', f.edge === undefined ? undefined : line(f.edge)) + (param ? '<fillType>Parameter</fillType>' : '')
+      + (f.pic ? `<picIndex>${pictures.of(f.pic.ref ? `<picture ref="${esc(f.pic.ref)}"/>` : `<picture>${esc(f.pic.data)}</picture>`) + 1}</picIndex>` + tag('pictureSizeMode', f.pic.mode) : '') + tag('picHorizontalAlignment', f.picH) + tag('picVerticalAlignment', f.picV);
     return xml ? formats.of(xml) + 1 : 0;
   };
   const texts = new Map();
@@ -269,7 +299,9 @@ export function lookXml(doc) {
     rows += `<rowsItem><index>${r - 1}</index><row>${set ? `<columnsID>s${set}</columnsID>` : ''}${size ? `<formatIndex>${formats.of(size) + 1}</formatIndex>` : ''}${cells}</row></rowsItem>`;
   }
   if (!sets.at.size) setOf([], Math.max(1, w));
+  // A picture not known is an empty one.
+  const drawn = (hRaw(doc, 'dr') || []).map((x, i) => `<drawing><drawingType>${esc(x.type)}</drawingType><id>${x.id}</id><formatIndex>${format(x.f || {}, false)}</formatIndex><beginRow>${x.r1}</beginRow><beginRowOffset>${x.o1}</beginRowOffset><endRow>${x.r2}</endRow><endRowOffset>${x.o2}</endRowOffset><beginColumn>${x.c1}</beginColumn><beginColumnOffset>${x.p1}</beginColumnOffset><endColumn>${x.c2}</endColumn><endColumnOffset>${x.p2}</endColumnOffset><autoSize>${!!x.auto}</autoSize><pictureSize>${esc(x.size)}</pictureSize><zOrder>${i + 1}</zOrder>${x.type === 'Picture' ? `<pictureIndex>${pictures.of(!x.pic ? '<picture t="false"/>' : x.pic.ref ? `<picture ref="${esc(x.pic.ref)}"/>` : `<picture>${esc(x.pic.data)}</picture>`) + 1}</pictureIndex>` : ''}</drawing>`).join('');
   const columns = [...sets.at].map(([key, id]) => { const all = key.split(' '); return `<columns>${id ? `<id>s${id}</id>` : ''}<size>${all.length}</size>` + all.map((x, i) => `<columnsItem><index>${i}</index><column><formatIndex>${formats.of(x === '0' ? '<hidden>true</hidden>' : `<width>${x}</width>`) + 1}</formatIndex></column></columnsItem>`).join('') + '</columns>'; }).join('');
   return '<?xml version="1.0" encoding="UTF-8"?><document xmlns="http://v8.1c.ru/8.2/data/spreadsheet" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:web="http://v8.1c.ru/8.1/data/ui/colors/web" xmlns:style="http://v8.1c.ru/8.1/data/ui/style" xmlns:win="http://v8.1c.ru/8.1/data/ui/colors/windows" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
-    + columns + rows + `<templateMode>false</templateMode><height>${h}</height><vgRows>${h}</vgRows>` + folds.rows.map((q) => fold('vg', '', q)).join('') + across + merges + [...lines.at.keys()].join('') + [...fonts.at.keys()].join('') + [...formats.at.keys()].map((x) => `<format>${x}</format>`).join('') + '</document>';
+    + columns + rows + drawn + `<templateMode>false</templateMode><height>${h}</height><vgRows>${h}</vgRows>` + folds.rows.map((q) => fold('vg', '', q)).join('') + across + merges + [...lines.at.keys()].join('') + [...fonts.at.keys()].join('') + [...formats.at.keys()].map((x) => `<format>${x}</format>`).join('') + [...pictures.at.keys()].map((x, i) => `<picture><index>${i}</index>${x}</picture>`).join('') + '</document>';
 }

@@ -59,15 +59,16 @@ export function dcqPrune(core, text, wanted, optional, fail) {
   const ast = parse(text), marks = new Map();
   // Which joins are the optional ones: found by what they are.
   const owners = ast.queries.flatMap((q) => dqEvery(q)).flatMap(dqJoins), sames = new Map();
-  optional.forEach((t, id) => {
-    const own = parse('ВЫБРАТЬ 1 ИЗ Т__ КАК Т__ ' + t).queries[0].from[0].joins || fail('необязательное соединение {…} в запросе'), key = JSON.stringify(own);
+  const blocks = optional.map((t) => parse('ВЫБРАТЬ 1 ИЗ Т__ КАК Т__ ' + t).queries[0].from[0].joins || fail('необязательное соединение {…} в запросе')), keys = blocks.map((x) => JSON.stringify(x));
+  blocks.forEach((own, id) => {
+    const key = keys[id];
     const at = [];
     for (const o of owners) for (let i = 0; i + own.length <= o.joins.length; i++) if (JSON.stringify(o.joins.slice(i, i + own.length)) === key) at.push(o.joins.slice(i, i + own.length));
     const n = sames.get(key) || 0;
     sames.set(key, n + 1);
     if (!at[n]) fail('необязательное соединение {…} в запросе');
     at[n].forEach((j) => marks.set(j, id));
-    if (at.length !== optional.filter((x) => x === t).length) fail('необязательное соединение {…} в запросе');
+    if (at.length !== keys.filter((x) => x === key).length) fail('необязательное соединение {…} в запросе');
   });
   const joinsOf = (s) => {
     const lists = dqJoins(s), blocks = new Map();

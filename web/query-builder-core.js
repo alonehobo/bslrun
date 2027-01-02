@@ -32,6 +32,7 @@ var BslQueryBuilderCore = (() => {
     extractParametersFromRawString: () => extractParametersFromRawString,
     findBslLiterals: () => findBslLiterals,
     formatExpression: () => formatExpression,
+    formatSchemaExpression: () => formatSchemaExpression,
     formatSdbl: () => formatSdbl,
     formatToBslLiteral: () => formatToBslLiteral,
     generateBslQueryWithProcessing: () => generateBslQueryWithProcessing,
@@ -2902,9 +2903,26 @@ var BslQueryBuilderCore = (() => {
   function formatSdbl(pkg, options) {
     const indent = options?.indent ?? DEFAULT_INDENT;
     const newline = options?.newline ?? DEFAULT_NEWLINE;
+    if (options?.schema && !schemaLayout) return inSchemaLayout(() => formatSdbl(pkg, options));
     const statements = pkg.queries.map((query) => formatStatement(query, indent, newline));
     return withSeparators(restoreComments(statements.join(`${newline};${newline}${newline}`), pkg, statements), newline);
   }
+  var schemaLayout = false;
+  function inSchemaLayout(make) {
+    schemaLayout = true;
+    try {
+      return make();
+    } finally {
+      schemaLayout = false;
+    }
+  }
+  var schemaAt = (level) => ({ line: level, base: level, chain: level + 1 });
+  var single = (node) => node._one === true;
+  function formatSchemaExpression(expr, filter = false) {
+    if (typeof expr === "string") return expr;
+    return inSchemaLayout(() => layExpression(expr, schemaAt(0), DEFAULT_INDENT, DEFAULT_NEWLINE, filter && !isAndNode(expr) ? 31 : 0));
+  }
+  var isAndNode = (node) => node.type === "BinaryOp" && isAndOp(node.operator);
   var SEPARATOR = "/".repeat(80);
   function withSeparators(text, newline) {
     const lines = text.split(newline);
@@ -3005,7 +3023,7 @@ var BslQueryBuilderCore = (() => {
     if (stmt.fields && stmt.fields.length > 0) {
       for (let i = 0; i < stmt.fields.length; i++) {
         const field = stmt.fields[i];
-        const exprStr = typeof field.expression === "string" ? field.expression : layExpression(field.expression, { line: 1, base: 1, anchor: 1 }, indent, newline);
+        const exprStr = typeof field.expression === "string" ? field.expression : layExpression(field.expression, schemaLayout ? schemaAt(1) : { line: 1, base: 1, anchor: 1 }, indent, newline);
         const aliasStr = field.alias ? ` \u041A\u0410\u041A ${field.alias}` : "";
         const comma = i < stmt.fields.length - 1 ? "," : "";
         lines.push(`${indent}${exprStr}${aliasStr}${comma}`);
@@ -3084,7 +3102,7 @@ var BslQueryBuilderCore = (() => {
     extras("afterWhere");
     const sets = stmt.groupingSets?.every((set) => set.every((i) => stmt.groupBy?.[i])) ? stmt.groupingSets : void 0;
     if (sets) {
-      const text = (i) => layExpression(stmt.groupBy[i], { line: 1, base: 1, anchor: 1 }, indent, newline);
+      const text = (i) => layExpression(stmt.groupBy[i], schemaLayout ? schemaAt(1) : { line: 1, base: 1, anchor: 1 }, indent, newline);
       lines.push("", "\u0421\u0413\u0420\u0423\u041F\u041F\u0418\u0420\u041E\u0412\u0410\u0422\u042C \u041F\u041E", `${indent}\u0413\u0420\u0423\u041F\u041F\u0418\u0420\u0423\u042E\u0429\u0418\u041C \u041D\u0410\u0411\u041E\u0420\u0410\u041C`, `${indent}(`);
       sets.forEach((set, i) => lines.push(`${indent}${indent}(${set.map(text).join(", ")})${i < sets.length - 1 ? "," : ""}`));
       lines.push(`${indent})`);
@@ -3093,7 +3111,7 @@ var BslQueryBuilderCore = (() => {
       for (let i = 0; i < stmt.groupBy.length; i++) {
         const comma = i < stmt.groupBy.length - 1 ? "," : "";
         lines.push(
-          `${indent}${layExpression(stmt.groupBy[i], { line: 1, base: 1, anchor: 1 }, indent, newline)}${comma}`
+          `${indent}${layExpression(stmt.groupBy[i], schemaLayout ? schemaAt(1) : { line: 1, base: 1, anchor: 1 }, indent, newline)}${comma}`
         );
       }
     }
@@ -3138,7 +3156,7 @@ var BslQueryBuilderCore = (() => {
       lines.push("", "\u0423\u041F\u041E\u0420\u042F\u0414\u041E\u0427\u0418\u0422\u042C \u041F\u041E");
       for (let i = 0; i < stmt.orderBy.length; i++) {
         const orderItem = stmt.orderBy[i];
-        let itemStr = layExpression(orderItem.expression, { line: 1, base: 1, anchor: 1 }, indent, newline);
+        let itemStr = layExpression(orderItem.expression, schemaLayout ? schemaAt(1) : { line: 1, base: 1, anchor: 1 }, indent, newline);
         if (orderItem.hierarchy) {
           itemStr += " \u0418\u0415\u0420\u0410\u0420\u0425\u0418\u042F";
         }
@@ -3328,6 +3346,9 @@ var BslQueryBuilderCore = (() => {
     return trimmed;
   }
   function flattenConditions(node, parentOp) {
+    if (schemaLayout) {
+      return isAndNode(node) && !single(node) && node.type === "BinaryOp" ? [...flattenConditions(node.left), ...flattenConditions(node.right)].map((c, i) => i ? { op: "\u0418", expr: c.expr } : c) : [{ expr: node }];
+    }
     if (node.type === "BinaryOp" && (isAndOp(node.operator) || isOrOp(node.operator)) && !bracketed(node)) {
       if (parentOp && isAndOp(parentOp) && isOrOp(node.operator)) {
         return [{ expr: node }];
@@ -3475,6 +3496,10 @@ var BslQueryBuilderCore = (() => {
           const level = at.anchor !== void 0 ? at.anchor + 2 - (chainDepth(expr) - 1) : at.chain ?? at.line + 2;
           const word2 = and ? "\u0418" : "\u0418\u041B\u0418";
           const precedence2 = and ? 31 : 21;
+          if (schemaLayout) {
+            const lay = (item, line) => layExpression(item, { line, base: level, chain: level + 1 }, indent, newline, precedence2);
+            return items.map((item, i) => i ? `${newline}${pad(level)}${word2} ${lay(item, level)}` : lay(item, at.line)).join("");
+          }
           const inner = at.anchor !== void 0 ? { base: level, anchor: at.anchor } : { base: level, chain: level + 1 };
           let text = layExpression(items[0], { line: at.line, ...inner }, indent, newline, precedence2, true);
           for (const item of items.slice(1)) {
@@ -3495,6 +3520,10 @@ var BslQueryBuilderCore = (() => {
       case "UnaryOp": {
         const not = expr.operator.toUpperCase() === "NOT";
         const start = not ? "\u041D\u0415 " : expr.operator;
+        if (not && schemaLayout) {
+          const text = layExpression(expr.operand, after(start, false), indent, newline, 40);
+          return (getOperatorPrecedence(expr.operand) < 40 ? "\u041D\u0415" : start) + text;
+        }
         return start + layExpression(expr.operand, after(start, false), indent, newline, not ? 40 : 80);
       }
       case "FunctionCall": {
@@ -3527,6 +3556,7 @@ var BslQueryBuilderCore = (() => {
       const left = layExpression(expr.expression, { line: 1, base: 2, anchor: 1 }, indent, newline, 50);
       return `${left} ${expr.not ? "\u041D\u0415 " : ""}${expr.inHierarchy ? "\u0412 \u0418\u0415\u0420\u0410\u0420\u0425\u0418\u0418" : "\u0412"}(&${expr.values[0].name})`;
     }
+    if (schemaLayout) return layExpression(expr, schemaAt(2), indent, newline, isAndNode(expr) ? 0 : 31);
     return layExpression(expr, { line: 1, base: 2, anchor: 1 }, indent, newline, inAndChain ? 31 : 0, true);
   }
   function layJoinConditions(conditions, level, indent, newline, tables) {
@@ -3534,14 +3564,14 @@ var BslQueryBuilderCore = (() => {
     const link = (node) => node.type === "BinaryOp" && node.operator === "=" && of(node.left, tables[0]) && of(node.right, tables[1]);
     const items = [];
     const collect = (node) => {
-      if (typeof node === "object" && node && node.type === "BinaryOp" && isAndOp(node.operator) && !bracketed(node)) {
+      if (typeof node === "object" && node && node.type === "BinaryOp" && isAndOp(node.operator) && !(schemaLayout ? single(node) : bracketed(node))) {
         collect(node.left);
         collect(node.right);
       } else items.push(node);
     };
     conditions.forEach(collect);
-    const at = { line: level + 1, base: level + 1 };
-    return "\u041F\u041E " + items.map((item, i) => (i ? `${newline}${indent.repeat(level + 1)}\u0418 ` : "") + (typeof item === "string" ? wrapConditionIfOr({ str: item }) : link(item) && !bracketed(item) ? layExpression(item, i ? at : { line: level, base: level + 1 }, indent, newline) : "(" + layExpression(item, i ? at : { line: level, base: level + 1 }, indent, newline) + ")")).join("");
+    const at = schemaLayout ? schemaAt(level + 1) : { line: level + 1, base: level + 1 };
+    return "\u041F\u041E " + items.map((item, i) => (i ? `${newline}${indent.repeat(level + 1)}\u0418 ` : "") + (typeof item === "string" ? wrapConditionIfOr({ str: item }) : link(item) && !bracketed(item) ? layExpression(item, i || schemaLayout ? at : { line: level, base: level + 1 }, indent, newline) : "(" + layExpression(item, i || schemaLayout ? at : { line: level, base: level + 1 }, indent, newline) + ")")).join("");
   }
   function formatExpression(expr, indent = DEFAULT_INDENT, newline = DEFAULT_NEWLINE) {
     if (typeof expr === "string") {
@@ -4714,7 +4744,7 @@ ${indentedLiteral};`);
       const ast = core.parseSdbl(t);
       return { model: { queries: ast.queries } };
     } catch (err) {
-      return { error: String(err && err.message || err) };
+      return { error: String(err && err.message || err), refused: err };
     }
   }
   function emptyQuery() {

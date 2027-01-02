@@ -217,11 +217,14 @@ export const BINARY_FUNCTIONS = (() => {
   def('получитьстрокуизбуферадвоичныхданных getstringfrombinarydatabuffer', toText(buf));
   def('получитьhexстрокуиздвоичныхданных gethexstringfrombinarydata', of(data, (b) => (binOwnZip(b) ? null : S(binHex(b)))));
   def('получитьhexстрокуизбуферадвоичныхданных gethexstringfrombinarydatabuffer', of(buf, (b) => S(binHex(b))));
-  def('получитьbase64строкуиздвоичныхданных getbase64stringfrombinarydata base64строка base64string', of(data, (b) => (binOwnZip(b) ? null : S(binBase64(b, true)))));
+  def('получитьbase64строкуиздвоичныхданных getbase64stringfrombinarydata', of(data, (b) => (binOwnZip(b) ? null : S(binBase64(b, true)))));
   def('получитьbase64строкуизбуферадвоичныхданных getbase64stringfrombinarydatabuffer', of(buf, (b) => S(binBase64(b, true))));
   def('получитьдвоичныеданныеизhexстроки getbinarydatafromhexstring', hexText(binData));
   def('получитьбуфердвоичныхданныхизhexстроки getbinarydatabufferfromhexstring', hexText((b) => binBuffer(b)));
-  def('base64значение base64value', base64Text(binData, UNDEF));
+  // The two old functions give Неопределено of a plain value they do not take.
+  const plainOr = (fn, own) => (a, ...rest) => (a[0] && ['num', 'str', 'date', 'bool', 'undef', 'null'].includes(a[0].k) && a[0].k !== own ? UNDEF : fn(a, ...rest));
+  def('base64строка base64string', plainOr(fns['получитьbase64строкуиздвоичныхданных'], 'data'));
+  def('base64значение base64value', plainOr(base64Text(binData, UNDEF), 'str'));
   def('получитьдвоичныеданныеизbase64строки getbinarydatafrombase64string', base64Text(binData, binData(new Uint8Array(0))));
   def('получитьбуфердвоичныхданныхизbase64строки getbinarydatabufferfrombase64string', base64Text((b) => binBuffer(b), binBuffer(new Uint8Array(0))));
   def('получитьбуфердвоичныхданныхиздвоичныхданных getbinarydatabufferfrombinarydata', of(data, (b) => binBuffer(b.slice())));
@@ -278,7 +281,8 @@ export function bufferMethod(rec, l, args) {
   const UNDEF = { k: 'undef' };
   const RANGE = { k: 'error', text: 'Значение индекса выходит за границы диапазона' };
   const given = (i) => args[i] && !args[i].omitted;
-  const int = (i, def) => (!given(i) ? def : args[i].k === 'num' && Number.isInteger(args[i].v) ? args[i].v : null);
+  const OVER = { k: 'error', text: 'Переполнение при работе с буфером' }, BAD_NUMBER = { k: 'error', text: 'Недопустимое значение числа' };
+  const int = (i, def) => (!given(i) ? def : args[i].k === 'num' ? Math.trunc(args[i].v) : null);
   const other = (i) => (args[i] && args[i].k === 'rec' && args[i].buffer ? args[i].bytes : null);
   const big = (i) => (given(i) ? (args[i].k === 'enum' ? /\.BigEndian$/i.test(args[i].text) : null) : rec.bigEndian);
   const writable = () => !rec.readOnly;
@@ -294,13 +298,13 @@ export function bufferMethod(rec, l, args) {
     case 'прочитать': case 'read': {
       const p = int(0), n = int(1, null);
       if (p == null || n == null || n < 0) return null;
-      return p >= 0 && p + n <= b.length ? binBuffer(b.slice(p, p + n), rec.bigEndian) : RANGE;
+      return p >= 0 && p + n <= b.length ? binBuffer(b.slice(p, p + n), rec.bigEndian) : p > b.length ? OVER : RANGE;
     }
     // A slice shares the bytes of the buffer.
     case 'получитьсрез': case 'getslice': {
       const p = int(0), n = int(1, b.length - (int(0) || 0));
       if (p == null || n == null || n < 0) return null;
-      return p >= 0 && p + n <= b.length ? binBuffer(b.subarray(p, p + n), rec.bigEndian) : RANGE;
+      return p >= 0 && p + n <= b.length ? binBuffer(b.subarray(p, p + n), rec.bigEndian) : p > b.length ? OVER : RANGE;
     }
     case 'скопировать': case 'copy': return binBuffer(b.slice(), rec.bigEndian);
     case 'перевернуть': case 'reverse': return binBuffer(b.slice().reverse(), rec.bigEndian);
@@ -320,7 +324,7 @@ export function bufferMethod(rec, l, args) {
       const p = int(0), o = other(1);
       const n = o ? int(2, o.length) : null;
       if (p == null || !o || n == null || n < 0 || n > o.length || !writable()) return null;
-      if (p < 0 || p + n > b.length) return RANGE;
+      if (p < 0 || p + n > b.length) return p > b.length ? OVER : RANGE;
       b.set(o.subarray(0, n), p);
       return UNDEF;
     }
@@ -328,7 +332,7 @@ export function bufferMethod(rec, l, args) {
       const p = int(0, 0);
       const n = p == null ? null : int(1, b.length - p);
       if (p == null || n == null || n < 0 || !writable()) return null;
-      if (p < 0 || p + n > b.length) return RANGE;
+      if (p < 0 || p + n > b.length) return p > b.length ? OVER : RANGE;
       for (let i = p; i < p + n; i++) b[i] = ~b[i] & 255;
       return UNDEF;
     }
@@ -337,7 +341,7 @@ export function bufferMethod(rec, l, args) {
       const p = int(0), o = other(1);
       const n = o ? int(2, Math.min(o.length, b.length - (p || 0))) : null;
       if (p == null || !o || n == null || n < 0 || n > o.length || !writable()) return null;
-      if (p < 0 || p + n > b.length) return RANGE;
+      if (p < 0 || p + n > b.length) return p > b.length ? OVER : RANGE;
       const op = { записатьпобитовоеи: 'and', writebitwiseand: 'and', записатьпобитовоеили: 'or', writebitwiseor: 'or', записатьпобитовоеине: 'andnot', writebitwiseandnot: 'andnot' }[l] || 'xor';
       for (let i = 0; i < n; i++) {
         const x = b[p + i], y = o[i];
@@ -357,10 +361,11 @@ export function bufferMethod(rec, l, args) {
     case 'записатьцелое16': case 'writeint16': case 'записатьцелое32': case 'writeint32': case 'записатьцелое64': case 'writeint64': {
       const size = /16$/.test(l) ? 2 : /32$/.test(l) ? 4 : 8;
       const p = int(0), v = int(1), be = big(2);
-      if (p == null || v == null || be == null || v < 0 || !writable()) return null;
+      if (p == null || v == null || be == null || !writable()) return null;
       if (p < 0 || p + size > b.length) return RANGE;
+      if (v < 0 || !Number.isInteger(args[1].v)) return BAD_NUMBER;
       let x = BigInt(v);
-      if (x >= 1n << BigInt(size * 8)) return null;
+      if (x >= 1n << BigInt(size * 8)) return BAD_NUMBER;
       for (let i = 0; i < size; i++) { b[be ? p + size - 1 - i : p + i] = Number(x & 255n); x >>= 8n; }
       return UNDEF;
     }

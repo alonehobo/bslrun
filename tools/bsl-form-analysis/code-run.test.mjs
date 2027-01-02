@@ -50,6 +50,7 @@ const FILES = {
   [REL]: MODULE,
 };
 const source = () => ({ extensions: [], read: (owner, rel) => (owner ? null : FILES[rel] ?? null), commonModules: () => ['Расчёт', 'Справка'] });
+const runCode = (code, job) => runMethod(new ConfigIndex({ ...source(), read: (owner, rel) => (owner ? null : rel === REL ? code : FILES[rel] ?? null) }), { rel: REL, ...job });
 const run = (job) => runMethod(new ConfigIndex(source()), { rel: REL, ...job });
 
 test('a function with its arguments: the value, by name or by a line inside it', () => {
@@ -169,4 +170,46 @@ test('cases: one call, shared and own values, a verdict each, branches covered',
   const one = run({ method: 'Проверить', args: { Количество: 3 }, coverage: true });
   assert.deepEqual(one.coverage.branches.map((b) => [b.line, b.missing]), [[16, ['true']]]);
   assert.throws(() => run({ method: 'Сумма', cases: [] }), /непустой массив/);
+});
+
+test('a call under a condition not known is cut by its own limit, the run goes on', () => {
+  const code = [
+    'Процедура Разобрать(Строки, Уровень)',
+    '\tДля Каждого Строка Из Строки Цикл',
+    ...Array.from({ length: 14 }, (_, i) => '\t\tЕсли Справка.Вид' + i + '(Строка) Тогда Разобрать(Строка.Строки, Уровень + 1); КонецЕсли;'),
+    '\tКонецЦикла;',
+    '\tПараметрыСеанса.Разбор = Новый Структура("Итог", 1);',
+    'КонецПроцедуры',
+    'Функция Главная() Экспорт',
+    '\tПараметрыСеанса.Разбор = Неопределено;',
+    '\tПараметрыСеанса.Другой = 7;',
+    '\tЕсли Справка.Нужен() Тогда Разобрать(Справка.Строки(), 0); КонецЕсли;',
+    '\tИтог = ПараметрыСеанса.Разбор.Итог;',   // no false «не является значением объектного типа»
+    '\tВозврат ПараметрыСеанса.Другой;',
+    'КонецФункции',
+  ].join('\n');
+  const from = Date.now();
+  const r = runCode(code, { method: 'Главная', limits: { steps: 100_000_000, depth: 5000, seconds: 25 } });
+  assert.equal(r.error, undefined);
+  assert.equal(r.value && r.value.display, '7');
+  assert.ok(r.questions.some((q) => JSON.stringify(q).includes('Справка.Нужен()')));
+  assert.ok(Date.now() - from < 30000);
+});
+
+test('«Пока Истина» left by a condition assumed on the path does not run without an end', () => {
+  const code = [
+    'Функция Главная() Экспорт',
+    '\tЕсли Справка.Дальше() Тогда',
+    '\t\tПока Истина Цикл',
+    '\t\t\tЕсли Не Справка.Дальше() Тогда Прервать; КонецЕсли;',
+    '\t\t\tДля Сч = 1 По 300 Цикл Сумма = Сч * 2 + 1; КонецЦикла;',
+    '\t\tКонецЦикла;',
+    '\tКонецЕсли;',
+    '\tВозврат 1;',
+    'КонецФункции',
+  ].join('\n');
+  const from = Date.now();
+  const r = runCode(code, { method: 'Главная', limits: { steps: 100_000_000, depth: 5000, seconds: 25 } });
+  assert.equal(r.value && r.value.display, '1');
+  assert.ok(Date.now() - from < 10000);
 });

@@ -247,7 +247,7 @@ export const dcNests = (e) => { let yes = false; const go = (x) => { if (yes || 
 
 // ---------- types ----------
 const DF_TYPES = { 'число': 'Число', number: 'Число', 'строка': 'Строка', string: 'Строка', 'дата': 'Дата', date: 'Дата', 'булево': 'Булево', boolean: 'Булево' };
-const DF_KIND = { num: 'Число', str: 'Строка', date: 'Дата', bool: 'Булево', null: 'Null' };
+const DF_KIND = { num: 'Число', str: 'Строка', date: 'Дата', bool: 'Булево', null: 'Null', undef: 'Не определено' };
 const dfTypeOf = (v) => { const name = DF_KIND[v.k] || dfKind(String(v.k === 'mdenum' ? v.text.split('.').slice(0, 2).join('.') : v.k === 'rec' ? v.type : '').toLowerCase()); return name ? { k: 'dctype', name } : dcUnknown('тип значения'); };
 /** A type as the output writes it: that of a reference goes by the synonym of its object. */
 export const dcTypeText = (h, v) => (Object.values(DF_KIND).includes(v.name) ? h.str(v.name) : dcUnknown('представление типа'));
@@ -298,6 +298,9 @@ export function dcMoreCalls(h, e, ctx) {
   const whole = (v) => (v.k === 'num' && Number.isInteger(v.v) ? v.v : dcUnknown());
   switch (name) {
     case 'массив': case 'array': case 'таблицазначений': case 'valuetable': {
+      // Массив(ВычислитьВыражениеСГруппировкой…(…)): the list is counted once over the records, a table gives its first column.
+      const of = /^(массив|array)$/.test(name) && e.args.length === 1 && !e.distinct ? e.args[0] : null;
+      if (of && of.type === 'FunctionCall' && (DF_TABLE.test(of.name.toLowerCase()) || DF_ARRAY.test(of.name.toLowerCase()))) { const v = dcEval(h, of, ctx); return v.k === 'dcrows' ? h.array(v.rows.map((r) => r[0])) : v; }
       const rows = (ctx.group || dcUnknown(`функция «${e.name}» вне итогов`)).map((r) => e.args.map((x) => dcEval(h, x, { ...dfPlain(ctx), row: r, group: null }))), one = /^(массив|array)$/.test(name);
       if (one && e.args.length !== 1) dcUnknown();
       return dfBack(h, one ? {} : { k: 'dcrows' }, e.distinct ? dfOnce(rows) : rows);
@@ -367,13 +370,16 @@ function dfCast(h, e, v, type) {
 const DF_ONE = Object.fromEntries(['справочник справочники catalog catalogs', 'документ документы document documents', 'перечисление перечисления enum enums', 'плансчетов планысчетов chartofaccounts chartsofaccounts', 'планвидовхарактеристик планывидовхарактеристик chartofcharacteristictypes chartsofcharacteristictypes', 'планвидоврасчета планывидоврасчета chartofcalculationtypes chartsofcalculationtypes', 'планобмена планыобмена exchangeplan exchangeplans', 'бизнеспроцесс бизнеспроцессы businessprocess businessprocesses', 'задача задачи task tasks'].flatMap((g) => g.split(' ').map((w) => [w, g.split(' ')[0]])));
 const dfKind = (t) => { const [a, b] = t.replace(/ссылка(?=\.)|ref(?=\.)/i, '').split('.'); return DF_ONE[a] && b ? DF_ONE[a] + '.' + b : null; };
 
-// A function of a common module: only when the processor was allowed to call them.
+// Константы.Валюта.Получить(), Справочники.ВидыЦен.ДоступныеВидыЦен().
+const DF_MANAGERS = /^(константы|constants|справочники|catalogs|документы|documents|перечисления|enums|планы\p{L}+|chartsof\p{L}+|exchangeplans|регистры\p{L}+|\p{L}+registers|отчеты|reports|обработки|dataprocessors|бизнеспроцессы|businessprocesses|задачи|tasks)$/iu;
+// A function of a common module or of a manager: only when the processor was allowed to call them.
 function dfOutside(h, e, ctx) {
   if (h.dcOutside === false) dcFail(h, `Синтаксическая ошибка "${e.name}"`);
-  if (!h.callModule || !h.dcOutside || e.name.split('.').length !== 2) dcUnknown(`функция «${e.name}» в выражении`);
+  const parts = e.name.split('.'), manager = parts.length === 3 && DF_MANAGERS.test(parts[0]);
+  if (!h.callModule || !h.dcOutside || (parts.length !== 2 && !manager)) dcUnknown(`функция «${e.name}» в выражении`);
   const args = e.args.map((x) => dcEval(h, x, ctx));
   if (args.some((v) => v.k === 'dcrows')) dcUnknown(`таблица значений в вызове «${e.name}»`);
-  const [module, name] = e.name.split('.'), r = h.callModule(module, name, args);
+  const [module, name] = parts, r = manager ? h.callManager(e.name, args) : h.callModule(module, name, args);
   if (r === null) dcFail(h, `Функция не найдена "${e.name}"`);
   if (!r || r.k === 'unknown' || r.k === 'lazy') dcUnknown(`функция «${e.name}» в выражении`);
   return r;

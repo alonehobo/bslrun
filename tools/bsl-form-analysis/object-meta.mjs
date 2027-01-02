@@ -63,7 +63,7 @@ export function registerFieldsOf(text) {
   for (const m of String(text || '').matchAll(/<(Dimension|Resource|Attribute) uuid="[^"]*">([\s\S]*?)<\/\1>/g)) {
     const name = nameOf(m[2]);
     const quals = qualifiersOf(m[2]);
-    if (name) out.push({ name, types: typesOf(m[2]), ...(quals ? { quals } : {}), resource: m[1] === 'Resource', dimension: m[1] === 'Dimension' });
+    if (name) out.push({ name, types: typesOf(m[2]), ...(quals ? { quals } : {}), resource: m[1] === 'Resource', dimension: m[1] === 'Dimension', ...(/<Balance>\s*false/.test(m[2]) ? { sides: true } : {}) });
   }
   return out;
 }
@@ -166,7 +166,7 @@ export function parseCommonAttribute(text) {
   if (!text) return null;
   const content = new Map();
   for (const m of text.matchAll(/<xr:Item>\s*<xr:Metadata>([^<]+)<\/xr:Metadata>\s*<xr:Use>([^<]+)<\/xr:Use>/g)) content.set(m[1].trim(), m[2].trim());
-  return { name: nameOf(text), synonym: synonymOf(text), types: typesOf(text), autoUse: propOf(text, 'AutoUse'), separation: propOf(text, 'DataSeparation'), content };
+  return { name: nameOf(text), synonym: synonymOf(text), types: typesOf(text), autoUse: propOf(text, 'AutoUse'), separation: propOf(text, 'DataSeparation'), together: propOf(text, 'SeparatedDataUse') === 'IndependentlyAndSimultaneously', content };
 }
 
 export const MD_SINGULAR = {
@@ -183,8 +183,9 @@ export function metadataRuntimeTypeName(type) {
   return m && kinds[m[1]] ? kinds[m[1]] + '.' + m[2] : null;
 }
 
-function commonApplies(c, md) {
-  if (!c || !c.name || c.separation === 'Separate') return false;
+/** Whether the data of the object have the common attribute; a separator: only for the tables of a register (records = true) and only one used along with the data of all areas. */
+export function commonApplies(c, md, records = false) {
+  if (!c || !c.name || (c.separation === 'Separate' && !(records && c.together))) return false;
   const use = c.content.get(md) || 'Auto';
   return use === 'Use' || (use === 'Auto' && c.autoUse === 'Use');
 }

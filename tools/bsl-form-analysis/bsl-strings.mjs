@@ -26,7 +26,7 @@ export const BSL_STRING_OPS = Object.freeze({
   length: text => text.length,
   left: (text, count) => text.slice(0, Math.max(0, count)),
   right: (text, count) => count > 0 ? text.slice(-count) : '',
-  mid: (text, start, count) => count === undefined ? text.slice(Math.max(1, start) - 1) : text.substr(Math.max(1, start) - 1, Math.max(0, count)),
+  mid: (text, start, count) => count === undefined || count < 0 ? text.slice(Math.max(1, start) - 1) : text.substr(Math.max(1, start) - 1, Math.max(0, count)),
   starts: (text, prefix) => text.startsWith(prefix),
   ends: (text, suffix) => text.endsWith(suffix),
 });
@@ -65,11 +65,11 @@ const BSL_STRING_UNARY_ENTRIES = [
 export const BSL_STRING_UNARY = new Map(BSL_STRING_UNARY_ENTRIES.flatMap(([names, op]) => names.split(' ').map(name => [name, op])));
 const BSL_STRING_ENTRIES = [
   ...BSL_STRING_UNARY_ENTRIES.map(([names, op]) => [names, bslStringUnary(op)]),
-  ['стрначинаетсяс strstartswith', bslStringBinary(BSL_STRING_OPS.starts)],
-  ['стрзаканчиваетсяна strendswith', bslStringBinary(BSL_STRING_OPS.ends)],
+  ['стрначинаетсяс strstartswith', args => (args[1] === '' ? BSL_STRING_MISS : bslStringBinary(BSL_STRING_OPS.starts)(args))],
+  ['стрзаканчиваетсяна strendswith', args => (args[1] === '' ? BSL_STRING_MISS : bslStringBinary(BSL_STRING_OPS.ends)(args))],
   ['лев left', bslStringCount(BSL_STRING_OPS.left)],
   ['прав right', bslStringCount(BSL_STRING_OPS.right)],
-  ['сред mid', args => typeof args[0] === 'string' && typeof args[1] === 'number' && (args[2] === undefined || typeof args[2] === 'number') ? BSL_STRING_OPS.mid(args[0], args[1], args[2]) : BSL_STRING_MISS],
+  ['сред mid', args => typeof args[0] === 'string' && typeof args[1] === 'number' && (args.length < 3 || typeof args[2] === 'number') ? BSL_STRING_OPS.mid(args[0], args[1], args[2]) : BSL_STRING_MISS],
   ['стрзаменить strreplace', args => typeof args[0] === 'string' && typeof args[1] === 'string' && typeof args[2] === 'string' ? BSL_STRING_OPS.replace(args[0], args[1], args[2]) : BSL_STRING_MISS],
   ['стрразделить strsplit', args => {
     if (typeof args[0] !== 'string' || typeof args[1] !== 'string' || !(args[2] === undefined || typeof args[2] === 'boolean')) return BSL_STRING_MISS;

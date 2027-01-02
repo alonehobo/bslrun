@@ -50,6 +50,12 @@ for (const [what, set] of [['documents', R], ['tables with groups across', TABLE
   }
 });
 
+// Hierarchy put into a value table or a tree: the numbers and levels of its records, orders, limits, records loose in a folder.
+test('the collections of a hierarchy have the records 1C gives', () => {
+  const made = recorded('./bsl-dcs-hierarchy.1c.json'), set = { ...SETTINGS, parts: made.parts };
+  for (const [name, c] of Object.entries(made.cases)) assert.equal(plain(put(c.code, {}, set).text.v), c.want, name);
+});
+
 test('what is not put out is named, and the document is not given for a full one', () => {
   assert.ok(Object.keys(TABLES.refused).length);
   for (const [name, c] of Object.entries(TABLES.refused)) {

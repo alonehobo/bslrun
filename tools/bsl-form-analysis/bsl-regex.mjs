@@ -608,6 +608,8 @@ export const REGEX_FUNCTIONS = (() => {
   // СтрНайтиПоРегулярномуВыражению(Строка, РегулярноеВыражение, НаправлениеПоиска,
   // НачальнаяПозиция, НомерВхождения, ИгнорироватьРегистр, МногострочныйПоиск).
   def('стрнайтипорегулярномувыражению strfindregularexpression', (a) => {
+    // A place and a number of the match given as Булево are 1 and 0.
+    a = a.map((x, i) => ((i === 3 || i === 4) && x && x.k === 'bool' ? { k: 'num', v: x.v ? 1 : 0 } : x));
     // The parameters are checked in their order: the flags (6, 7) after the others.
     const x = prepare(a, []);
     if (!x || x.k === 'error') return x;

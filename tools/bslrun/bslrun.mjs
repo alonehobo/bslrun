@@ -3,14 +3,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { layerMocks } from '../bsl-form-analysis/mock-layers.mjs';
+import { fillArgs, fillNeeds } from '../bsl-form-analysis/mock-fill.mjs';
+import { cutTables, mockFile, mockFolders, mockNames, questionsFile } from './mock-files.mjs';
 import { Worker, isMainThread, workerData } from 'node:worker_threads';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 const USAGE = `bslrun ${VERSION} — запуск и проверка кода 1С по XML-выгрузке, без платформы
 
   bslrun run <модуль.bsl> [Метод] [параметры]   выполнить метод (или операторы файла без методов)
   bslrun eval "<выражение>" [параметры]         вычислить выражение
   bslrun check <каталог или модуль>... [параметры]   найти ошибки; для CI
+  bslrun mocks [каталог]                        моки из папки mocks каталога базы
 
 run:
   --arg Имя=значение   параметр метода; значение — JSON или строка (повторяется)
@@ -22,6 +26,9 @@ run:
 
 run, eval:
   --mocks файл.json    ответы на вопросы: conditions, values, tables, ...
+                       (повторяется: следующий файл ложится поверх предыдущих);
+                       имя без пути ищется в папке mocks рядом с выгрузкой и выше
+  --questions файл     записать, каких данных не хватило: файл читает обработка СборМока
   --base каталог       выгрузка конфигурации для кода вне выгрузки
   --ext каталог        выгрузка расширения (повторяется; по умолчанию src/cfe рядом)
   --steps N, --depth N предел шагов (100 млн) и вложенности вызовов (5000)
@@ -50,11 +57,22 @@ check:
 class UsageError extends Error {}
 
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '')); } catch (e) { throw new UsageError(f + ': ' + e.message); } };
+/** The mocks of the files, each over those before it; a name is looked for in the folders mocks above the places. */
+function readMocks(names, places) {
+  let mocks;
+  for (const name of names) {
+    let file;
+    try { file = mockFile(name, places); } catch (e) { throw new UsageError('--mocks: ' + e.message); }
+    const over = readJson(file);
+    try { mocks = layerMocks([mocks, over]); } catch (e) { throw new UsageError(file + ': ' + e.message); }
+  }
+  return mocks;
+}
 
 async function check(argv, out, err) {
   const { checkPaths, LEVELS } = await import('./check.mjs');
   const { FORMATS, text } = await import('./reports.mjs');
-  const o = { paths: [], extensions: [], methods: [] };
+  const o = { paths: [], extensions: [], methods: [], mockFiles: [] };
   const reports = [];
   let failOn = 'error', baseline = '', writeBaseline = '', quiet = false, only = '';
   for (let i = 0; i < argv.length; i++) {
@@ -77,7 +95,7 @@ async function check(argv, out, err) {
     else if (a === '--timeout') o.timeout = number();
     else if (a === '--base') o.base = next();
     else if (a === '--ext') o.extensions.push(next());
-    else if (a === '--mocks') o.mocks = readJson(next());
+    else if (a === '--mocks') o.mockFiles.push(next());
     else if (a === '--quiet') quiet = true;
     else if (a.startsWith('--')) throw new UsageError('неизвестный параметр ' + a);
     else o.paths.push(a);
@@ -93,7 +111,9 @@ async function check(argv, out, err) {
   // CI logs: a line now and then shows that a long check goes on.
   let told = Date.now();
   o.onProgress = (p) => { if (Date.now() - told > 30_000) { told = Date.now(); err('проверено ' + p.done + ' из ' + p.total); } };
-  const r = await checkPaths(o);
+  const { mockFiles, ...options } = o;
+  if (mockFiles.length) options.mocks = readMocks(mockFiles, [...o.paths, ...(o.base ? [o.base] : [])]);
+  const r = await checkPaths(options);
   if (writeBaseline) {
     if (r.failures.length) { for (const f of r.failures) err(f.path + ': не проверен: ' + f.message); return 2; }
     fs.writeFileSync(writeBaseline, JSON.stringify({ version: 1, issues: r.issues.map((e) => ({ fingerprint: e.fingerprint, path: e.path, method: e.method, rule: e.rule, message: e.message })) }, null, 1) + '\n');
@@ -107,10 +127,11 @@ async function check(argv, out, err) {
   return failOn !== 'never' && r.issues.some((e) => LEVELS.indexOf(e.level) <= LEVELS.indexOf(failOn)) ? 1 : 0;
 }
 
+const QUESTION_SECONDS = 60;
 const RUN_ONLY = new Set(['--arg', '--args', '--cases', '--line', '--var', '--expr']);
 
 function parse(command, argv) {
-  const o = { rest: [], args: {}, extensions: [], limits: isMainThread ? {} : { depth: 5000 } };
+  const o = { rest: [], args: {}, extensions: [], mockFiles: [], limits: isMainThread ? {} : { depth: 5000 } };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const next = () => { if (++i >= argv.length) throw new UsageError('нет значения у ' + a); return argv[i]; };
@@ -122,7 +143,7 @@ function parse(command, argv) {
       try { value = JSON.parse(m[2]); } catch { /* a string as typed */ }
       o.args[m[1].trim()] = value;
     } else if (a === '--args') Object.assign(o.args, readJson(next()));
-    else if (a === '--mocks') o.mocks = readJson(next());
+    else if (a === '--mocks') o.mockFiles.push(next());
     else if (a === '--cases') o.cases = readJson(next());
     else if (a === '--line') { o.line = Number(next()); if (!Number.isSafeInteger(o.line) || o.line < 1) throw new UsageError('--line: номер строки с 1'); }
     else if (a === '--var') o.variable = next();
@@ -131,6 +152,7 @@ function parse(command, argv) {
     else if (a === '--ext') o.extensions.push(next());
     else if (a === '--steps' || a === '--depth' || a === '--seconds') { const n = Number(next()); if (!Number.isSafeInteger(n) || n < 1) throw new UsageError(a + ': целое число с 1'); o.limits[a.slice(2)] = n; }
     else if (a === '--html') o.html = next();
+    else if (a === '--questions') o.questions = next();
     else if (a === '--json') o.json = true;
     else if (a.startsWith('--')) throw new UsageError('неизвестный параметр ' + a);
     else o.rest.push(a);
@@ -160,6 +182,7 @@ function print(r, out) {
   else if (r.status === 'not-reached') out('Строка не достигнута');
   else if (r.value && (r.kind === 'function' || r.target !== 'result')) out('= ' + shown(r.value));
   for (const t of r.not_supported || []) out('Не поддерживается: ' + t);
+  if (r.truncated) out('Из базы прочитаны не все строки, результат может быть неточным: ' + r.truncated.join(', '));
   if (r.questions.length) out('Нужны ответы:');
   for (const q of r.questions) out('  ' + q.question + ' -> ' + q.answer_in);
 }
@@ -172,12 +195,27 @@ function exitCode(r) {
   return r.status === 'done' ? 0 : r.status === 'raised' || r.status === 'failed' ? 1 : 3;
 }
 
+function listMocks(argv, out) {
+  if (argv.length > 1) throw new UsageError('лишний параметр ' + argv.at(-1));
+  const folders = mockFolders([argv[0] || '.']);
+  if (!folders.length) out('Папки mocks нет');
+  for (const folder of folders) {
+    out(folder);
+    for (const name of mockNames(folder)) {
+      const stat = fs.statSync(path.join(folder, name));
+      out('  ' + name.replace(/\.json$/i, '') + '  ' + Math.ceil(stat.size / 1024) + ' КБ, ' + stat.mtime.toISOString().slice(0, 10));
+    }
+  }
+  return 0;
+}
+
 export async function main(argv, out = console.log, err = console.error) {
   const [command, ...rest] = argv;
   if (!command || command === 'help' || command === '--help' || command === '-h') { out(USAGE); return command ? 0 : 2; }
   if (command === '--version') { out(VERSION); return 0; }
   try {
     if (command === 'check') return await check(rest, out, err);
+    if (command === 'mocks') return listMocks(rest, out);
     if (command !== 'run' && command !== 'eval') throw new UsageError('неизвестная команда ' + command);
     const o = parse(command, rest);
     const { openModule, evaluate, run } = await import('./api.mjs');
@@ -185,9 +223,21 @@ export async function main(argv, out = console.log, err = console.error) {
     if (!o.rest.length) throw new UsageError(command === 'eval' ? 'нет выражения' : 'нет модуля');
     if (o.rest.length > (command === 'eval' ? 1 : 2)) throw new UsageError('лишний параметр ' + o.rest.at(-1));
     if (o.html && o.cases) throw new UsageError('--html показывает один запуск, не случаи');
-    const { html, ...r } = command === 'eval' ? evaluate(o.rest[0], { ...place, mocks: o.mocks, limits: o.limits, html: !!o.html })
-      : run(openModule(o.rest[0], place), { method: o.rest[1], args: o.args, mocks: o.mocks, cases: o.cases, line: o.line, variable: o.variable, expression: o.expression, limits: o.limits, html: !!o.html });
+    const mocks = readMocks(o.mockFiles, [...(command === 'run' ? [path.dirname(o.rest[0])] : []), ...(o.base ? [o.base] : []), '.']);
+    o.args = fillArgs(o.args);
+    // While data are missing the code may go round every way there is: what is asked by then is enough for the next pass.
+    if (o.questions && !o.limits.seconds) o.limits.seconds = QUESTION_SECONDS;
+    const module = command === 'eval' ? null : openModule(o.rest[0], place);
+    const go = (given, needs = null) => (command === 'eval' ? evaluate(o.rest[0], { ...place, mocks: given, limits: o.limits, html: !!o.html, needs })
+      : run(module, { method: o.rest[1], args: o.args, mocks: given, cases: o.cases, line: o.line, variable: o.variable, expression: o.expression, limits: o.limits, html: !!o.html, ...(needs ? { needs } : {}) }));
+    let whole = null;
+    const lacked = o.questions ? fillNeeds(mocks, o.args, (given, needs) => (whole = go(mocks, needs))) : null;
+    const { html, ...r } = whole || go(mocks);
+    const cut = cutTables(mocks);
+    if (cut.length) r.truncated = cut;
+    if (o.questions && lacked.needs.length && /^превышено время/.test(r.error || '')) r.error += '. Данные, которые код успел запросить, записаны в ' + o.questions + ': соберите их и повторите запуск. Время меняет --seconds';
     if (o.html) { fs.mkdirSync(path.dirname(path.resolve(o.html)), { recursive: true }); fs.writeFileSync(o.html, html); }
+    if (o.questions) fs.writeFileSync(o.questions, questionsFile(r, lacked, o.mockFiles));
     if (o.json) out(JSON.stringify(r, null, 2)); else print(r, out);
     return exitCode(r);
   } catch (e) {

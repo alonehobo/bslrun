@@ -14,10 +14,10 @@ import { objectSetColumns } from './dcs-object-sets.mjs';
 import { queryFieldsAt, valueShapeAt } from './value-shape.mjs';
 import { runDynamic } from './dynamic-debug.mjs';
 import { staticCheck } from './static-check.mjs';
-import { hostRun, HOST_LIMITS } from './code-run.mjs';
+import { hostRun, HOST_LIMITS, evaluateFilled } from './code-run.mjs';
 import { substituteTestContexts } from './test-substitute.mjs';
 import { checkObject, OBJECT_FOLDERS, configurationPlan, cachedConfigurationPlan, checkConfigurationBatch, configurationCursor } from './object-check.mjs';
-import { externalLocation, externalKind, externalRel, mountExternal, mountLoose, wrapFragment, pickLines, LOOSE_REL } from './external-module.mjs';
+import { externalLocation, externalKind, externalRel, mountExternal, mountLoose, wrapFragment, wrapInPlace, pickLines, LOOSE_REL } from './external-module.mjs';
 export { externalLocation };
 
 const KIND_DIRS = {};
@@ -210,9 +210,13 @@ async function configurationOf({ io, root, sep, decode, base: givenBase }) {
 // Resolves evaluateAt's result, or with variants an array of them.
 // base: the dump an external data processor or report (<Name>.xml beside <Name>/) runs against, as
 // checkModuleStatic takes it — a path, or a function resolving one (asked only for an external object).
-export async function evaluateInModule({ io, modulePath, line, variable, expression, range, decode, scriptUrl, fileUrl, batchUrl, mocks, variants, debugStop, dynamic, base }) {
-  const job = await moduleJob({ io, modulePath, decode, base });
-  return runInWorker(scriptUrl, { ...job, line, variable: variable || '', expression: expression || '', range: range || null, mocks: mocks || null, variants: variants || null, debugStop: debugStop || null, dynamic: dynamic || null },
+// text: of a module of no export (a new one, a .bsl file of its own): the code runs as a common module of
+// base, or of no configuration — what it asks of one is asked of the user. A module of an export is read by its path.
+export async function evaluateInModule({ io, modulePath, text, line, variable, expression, range, decode, scriptUrl, fileUrl, batchUrl, mocks, variants, debugStop, dynamic, base, filled, fill }) {
+  const job = text == null ? await moduleJob({ io, modulePath, decode, base }) : await looseJob({ io, text, decode, base });
+  return runInWorker(scriptUrl, { ...job, line, variable: variable || '', expression: expression || '', range: range || null, mocks: mocks || null, variants: variants || null, debugStop: debugStop || null, dynamic: dynamic || null,
+      // filled: the mocks read from a base; fill: { fill, fill_state, fill_answer }, one step of reading them (code-run.mjs evaluateFilled).
+      mocks_base: filled || null, ...(fill || {}) },
     fileUrl, batchUrl, { type: 'evaluate' });
 }
 
@@ -261,6 +265,14 @@ async function moduleJob({ io, modulePath, decode, base }) {
   const job = await configurationOf({ io, root: loc.root.replace(/\//g, sep), sep, decode });
   if (!job) throw new Error('Не найден Configuration.xml выгрузки модуля');
   return { ...job, rel: loc.rel, owner: job.openedExtension };
+}
+
+// The worker's job for code of no export (loose: the worker mounts it, mountLoose).
+async function looseJob({ io, text, decode, base }) {
+  const root = typeof base === 'function' ? await Promise.resolve(base()).catch(() => null) : base;
+  const conf = root ? await configurationOf({ io, root: String(root).replace(/[\\/]/g, '\\'), sep: '\\', decode }).catch(() => null) : null;
+  return { ...(conf || { roots: {}, extensions: [], commonModules: [], sep: '\\', openedExtension: '' }), rel: LOOSE_REL, owner: '',
+    loose: { context: 'server' }, openGlobals: !conf, text: wrapInPlace(text) };
 }
 
 // The static check of a module (static-check.mjs), in the worker: names,
@@ -348,7 +360,7 @@ export async function substituteTestModule({ io, modulePath, base, replace, cont
 // Resolves { root, external, base, catalog, files: [{ path (absolute), kind ('descriptor'|'module'|'form'|
 // 'schema'|'template'), errors, parseErrors, structure }] } — only the files with something to report.
 // platform: what that platform does not load is reported (else the platform of each file's format; platform-compat.js).
-export async function checkObjectStatic({ io, objectPath, decode, scriptUrl, fileUrl, batchUrl, base, validateForm, validateTemplate, maxObjects, batchCursor, platform = '', fresh = false }) {
+export async function checkObjectStatic({ io, objectPath, decode, scriptUrl, fileUrl, batchUrl, base, validateForm, adviseForm, validateTemplate, maxObjects, batchCursor, platform = '', fresh = false }) {
   const path = String(objectPath || '').replace(/[\\/]+$/, '');
   if (!path) throw new Error('Не указан путь объекта');
   const sep = /\\/.test(path) ? '\\' : '/';
@@ -382,7 +394,7 @@ export async function checkObjectStatic({ io, objectPath, decode, scriptUrl, fil
     const r = await run({ ...job, roots: { ...job.roots, '#ext': dir }, owner: '', external: { name, kind }, openGlobals: !conf }, { dir: folder, name });
     // DataProcessors/<Name>/… of the mounted object is <dir>/<Name>/…
     const abs = (rel) => dir + sep + rel.slice(folder.length + 1).replace(/\//g, sep);
-    return finishObjectCheck(r, { io, decode, abs, validateForm, validateTemplate, root: dir, external: true, base: conf ? conf.roots[''] : null, format: { context: 'external', version: rootVersion(xmls[at]) } });
+    return finishObjectCheck(r, { io, decode, abs, validateForm, validateTemplate, adviseForm, descriptor: stems[at] + '.xml', configurationXml: conf ? conf.roots[''] + sep + 'Configuration.xml' : '', root: dir, external: true, base: conf ? conf.roots[''] : null, format: { context: 'external', version: rootVersion(xmls[at]) } });
   }
   // An object of a dump: the rightmost folder of a kind whose parent has Configuration.xml.
   for (let i = segs.length - 2; i >= 1; i--) {
@@ -394,7 +406,7 @@ export async function checkObjectStatic({ io, objectPath, decode, scriptUrl, fil
     const r = await run({ ...job, owner: job.openedExtension }, { dir: segs[i], name });
     const [conf] = await readTexts(io, [root + sep + 'Configuration.xml'], decode);
     const abs = (rel) => root + sep + rel.replace(/\//g, sep);
-    const checked = await finishObjectCheck(r, { io, decode, abs, validateForm, validateTemplate, root, external: false, base: job.openedExtension ? job.roots[''] : null, format: { context: 'config', version: rootVersion(conf) } });
+    const checked = await finishObjectCheck(r, { io, decode, abs, validateForm, validateTemplate, adviseForm, descriptor: root + sep + segs[i] + sep + name + '.xml', configurationXml: job.roots[''] + sep + 'Configuration.xml', root, external: false, base: job.openedExtension ? job.roots[''] : null, format: { context: 'config', version: rootVersion(conf) } });
     return job.baseMissing ? { ...checked, warning: job.baseMissing } : checked;
   }
   throw new Error('Путь не указывает на объект выгрузки конфигурации или внешнюю обработку: ' + path);
@@ -407,7 +419,7 @@ const rootVersion = (xml) => (/<MetaDataObject\b[^>]*\sversion="(\d+\.\d+)"/.exe
 // structure (validate_form: validateForm(xml, { context, formatVersion }) -> { errors: [{ message, element }] };
 // validate_template: validateTemplate(xml) -> { errors: [message] }); their warnings are for files being
 // written, not reported here.
-async function finishObjectCheck(r, { io, decode, abs, validateForm, validateTemplate, root, external, base, format }) {
+async function finishObjectCheck(r, { io, decode, abs, validateForm, validateTemplate, adviseForm, descriptor, configurationXml, root, external, base, format }) {
   const files = new Map();
   const entry = (path, kind) => files.get(path) || files.set(path, { path, kind, errors: [], parseErrors: [], structure: [] }).get(path);
   for (const f of r.files) {
@@ -418,11 +430,17 @@ async function finishObjectCheck(r, { io, decode, abs, validateForm, validateTem
   for (const m of r.misencoded || []) entry(m.path, 'file').structure.push({ message: m.message, element: '' });
   if (validateForm && r.forms.length) {
     const paths = r.forms.map(abs);
+    // The layout advice of one object's forms; a batch of a configuration gives none (no descriptor here).
+    const [object, configuration] = adviseForm && descriptor ? await readTexts(io, [descriptor, configurationXml || descriptor], decode) : [];
     (await readTexts(io, paths, decode)).forEach((xml, i) => {
       if (xml == null) return;
       let v;
       try { v = validateForm(xml, { context: format.context, formatVersion: format.version }); } catch (err) { v = { errors: [{ message: String((err && err.message) || err) }] }; }
       if (v.errors && v.errors.length) entry(paths[i], 'form').structure = v.errors.map((x) => ({ message: x.message, element: x.element || '', ...(x.line ? { line: x.line } : {}) }));
+      if (!adviseForm || !descriptor) return;
+      let advice = [];
+      try { advice = adviseForm(xml, { object: object || '', configuration: configurationXml ? configuration || '' : '' }) || []; } catch { /* no advice on a form that does not read */ }
+      if (advice.length) entry(paths[i], 'form').layout = advice;
     });
   }
   if (validateTemplate && r.spreadsheets && r.spreadsheets.length) {
@@ -968,9 +986,11 @@ export function workerMain(scope) {
         if (validateShared(shared, stat, activeRoots(msg.job))) { opening = null; live = null; }
         const source = readerSource(msg.job, reader, shared);
         // An external object (moduleJob) is mounted where the configuration's would be.
-        const index = new ConfigIndex(msg.job.external ? mountExternal(source, msg.job.external) : source);
+        const index = new ConfigIndex(msg.job.external ? mountExternal(source, msg.job.external)
+          : msg.job.loose ? editedSource(mountLoose(source, msg.job.loose), msg.job) : source);
         const result = msg.job.dynamic ? runDynamic(index, { ...msg.job, ...msg.job.dynamic })
-          : (msg.job.variants ? evaluateVariants : evaluateFully)(index, msg.job);
+          : msg.job.variants ? evaluateVariants(index, msg.job)
+            : msg.job.fill || msg.job.mocks_base ? evaluateFilled(index, msg.job) : evaluateFully(index, msg.job);
         if (!stampFresh(shared, stat, [...source.files])) { opening = null; live = null; }
         scope.postMessage({ type: 'result', id: msg.id, result });
       } catch (err) {

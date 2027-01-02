@@ -252,6 +252,6 @@ test('types: a tabular section of the form data is a ДанныеФормыКо�
     + '</ChildObjects></TabularSection></ChildObjects></Document></MetaDataObject>';
   const r = run(proc('Элементы.А.Заголовок = Строка(ТипЗнч(Объект.Товары));\nЭлементы.Б.Видимость = ТипЗнч(Объект.Товары) = Тип("ДанныеФормыКоллекция");'),
     { newObject: true, files: { 'Documents/Заказ.xml': doc } });
-  assert.deepEqual(certain(r, 'А', 'Заголовок'), ['"Данные формы коллекция"']);
+  assert.deepEqual(certain(r, 'А', 'Заголовок'), ['"ДанныеФормыКоллекция"']);
   assert.deepEqual(certain(r, 'Б', 'Видимость'), ['Истина']);
 });

@@ -11,6 +11,9 @@
 // holds the same ones: Т.Контрагент.Наименование finds its row.
 import { canonRef } from './mocks.mjs';
 
+// Numbers of more digits than a double holds are BigInt.
+const hintText = (x) => JSON.stringify(x, (k, v) => (typeof v === 'bigint' ? v + 'n' : v));
+
 const GEN_REF_KIND = { catalogref: 'Справочник', documentref: 'Документ', enumref: 'Перечисление', chartofcharacteristictypesref: 'ПланВидовХарактеристик',
   chartofaccountsref: 'ПланСчетов', chartofcalculationtypesref: 'ПланВидовРасчета', exchangeplanref: 'ПланОбмена', businessprocessref: 'БизнесПроцесс', taskref: 'Задача' };
 
@@ -88,7 +91,7 @@ export class TableGenerator {
         if (!f) return;
         const key = canonRef(f[0]) + '|' + f[1].toLowerCase();
         const h = this.hints.get(key) || { values: [], kind: null };
-        for (const v of values) if (v && !h.values.some((x) => JSON.stringify(x) === JSON.stringify(v))) h.values.push(v);
+        for (const v of values) if (v && !h.values.some((x) => hintText(x) === hintText(v))) h.values.push(v);
         if (kind && !h.kind) h.kind = kind;
         this.hints.set(key, h);
       };
@@ -169,6 +172,9 @@ export class TableGenerator {
     const hint = this.hints.get(canonRef(tableName) + '|' + lf) || { values: [], kind: null };
     const declared = (this.meta(tableName) || []).find((a) => a.name.toLowerCase() === lf);
     let kind = declared ? genKindOf(declared.types) : null;
+    if (/^(типзначения|valuetype)$/i.test(field) && /^(планвидовхарактеристик|chartofcharacteristictypes)\./i.test(tableName)) return () => ({ k: 'unknown', text: tableName + '.' + field });
+    // A storage, a description of types, binary data: there is a value, and nothing of it is made up.
+    if (!kind && declared && (declared.types || []).some((t) => /(?:^|:)(?:ValueStorage|TypeDescription|base64Binary|UUID|Type)$/i.test(String(t)))) return () => ({ k: 'unknown', text: tableName + '.' + field });
     if (!kind && hint.values.length) {
       const v = hint.values[0];
       kind = v.k === 'mdenum' ? { kind: 'ref', type: v.text.split('.').slice(0, 2).join('.') } : { kind: v.k };
@@ -177,7 +183,7 @@ export class TableGenerator {
     if (!kind && /^(родитель|parent)$/i.test(field)) kind = { kind: 'ref', type: tableName };
     if (!kind) kind = /^(дата|период|date|period)$/i.test(field) || /дата/i.test(field) ? { kind: 'date' }
       : /^(сумма|количество|цена|остаток|оборот|ставка|процент)/i.test(field) || /(сумма|количество|остаток)$/i.test(field) ? { kind: 'num' }
-      : /^(проведен|пометкаудаления|posted|deletionmark|активность|предопределенный|этогруппа|isfolder)$/i.test(field) ? { kind: 'bool' }
+      : /^(проведен|пометкаудаления|posted|deletionmark|активность|предопределенный|этогруппа|isfolder)$/i.test(field) || /^(Это|Не|Is)(?=\p{Lu})/u.test(field) ? { kind: 'bool' }
       : { kind: 'str' };
     // The value the query compares the field with: the filter finds the row.
     const hit = hint.values.find((v) => (kind.kind === 'ref' ? v.k === 'mdenum' : v.k === kind.kind));
@@ -187,6 +193,7 @@ export class TableGenerator {
       case 'date': return () => hit || this.today;
       // Made-up objects stand at the top of their hierarchy.
       case 'ref': {
+        // The parent asked for is at the top itself.
         if (!hit && /^(родитель|parent)$/i.test(field)) return () => ({ k: 'mdenum', text: tableName + '.ПустаяСсылка' });
         if (hit) return () => hit;
         const pool = this.pool(kind.type);

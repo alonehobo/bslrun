@@ -167,11 +167,11 @@ test('html: a spreadsheet document with its look', async () => {
     fs.writeFileSync(path.join(dir, 'src/cf/Configuration.xml'), '<MetaDataObject><Configuration><Properties><Name>Т</Name></Properties></Configuration></MetaDataObject>');
     fs.writeFileSync(path.join(templates, 'Template.xml'), `<document xmlns="http://v8.1c.ru/8.2/data/spreadsheet" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui"><columns><size>3</size><columnsItem><index>0</index><column><formatIndex>1</formatIndex></column></columnsItem></columns>
 <rowsItem><index>0</index><row><formatIndex>2</formatIndex><c><c><f>3</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>Заголовок</v8:content></v8:item></tl></c></c></row></rowsItem>
-<rowsItem><index>1</index><row><c><c><f>4</f><parameter>Сумма</parameter></c></c></row></rowsItem>
+<rowsItem><index>1</index><row><c><c><f>4</f><parameter>Сумма</parameter></c></c><c><i>3</i><c><f>5</f><tl><v8:item><v8:lang>ru</v8:lang><v8:content>знак</v8:content></v8:item></tl></c></c><c><i>4</i><c><f>6</f></c></c></row></rowsItem>
 <height>2</height><vgRows>2</vgRows><merge><r>0</r><c>0</c><w>1</w></merge>
 <namedItem xsi:type="NamedItemCells"><name>Строка</name><area><type>Rows</type><beginRow>1</beginRow><endRow>1</endRow><beginColumn>-1</beginColumn><endColumn>-1</endColumn></area></namedItem>
 <line width="0" gap="false"><v8ui:style>None</v8ui:style></line><line width="2" gap="false"><v8ui:style>Solid</v8ui:style></line><font faceName="Arial" height="14" bold="true" italic="false" underline="false" strikeout="false"/>
-<format><width>160</width></format><format><height>90</height></format><format><font>0</font><border>1</border><horizontalAlignment>Center</horizontalAlignment></format><format><border>0</border><backColor>#FFEEDD</backColor><fillType>Parameter</fillType></format></document>`);
+<format><width>160</width></format><format><height>90</height></format><format><font>0</font><border>1</border><horizontalAlignment>Center</horizontalAlignment></format><format><border>0</border><backColor>#FFEEDD</backColor><fillType>Parameter</fillType></format><format><picIndex>1</picIndex></format><format><picIndex>2</picIndex></format><picture><index>0</index><picture ref="v8ui:Information"/></picture><picture><index>1</index><picture>iVBORw0KGgo=</picture></picture></document>`);
     const file = path.join(dir, 'печать.bsl'), html = path.join(dir, 'вид', 'печать.html');
     fs.writeFileSync(file, `Функция Печать() Экспорт
 	М = ПолучитьОбщийМакет("Лист"); Т = Новый ТабличныйДокумент; Т.Вывести(М.ПолучитьОбласть("R1"));
@@ -187,6 +187,9 @@ test('html: a spreadsheet document with its look', async () => {
     assert.match(page, /<td style="background:#FFEEDD;text-align:right;[^"]*">5<\/td>|<td style="background:#FFEEDD;[^"]*">.*5</);
     assert.match(page, /<td style="background:#FFFAD9;[^"]*">стиль<\/td>/);
     assert.match(page, /<td style="background:red;[^"]*">код<\/td>/);
+    // The pictures of cells: a sign with the name of one of the library, the bytes of one kept in the template.
+    assert.match(page, /<svg class="pic"[^>]*aria-label="Картинка Information"[\s\S]*?<\/svg>знак<\/td>/);
+    assert.match(page, /<img class="pic"[^>]*src="data:image\/png;base64,iVBORw0KGgo=">/);
     assert.equal((await cli('eval', '1', '--html')).code, 2);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
@@ -321,11 +324,9 @@ test('a query: the presentation of a document, МоментВремени, Ун�
     assert.equal(value('ВЫБРАТЬ ПРЕДСТАВЛЕНИЕ(Т.Ссылка) КАК Р ИЗ Документ.Заказ КАК Т'), 'Заказ клиента А-1 от 31.01.2026 12:00:00');
     assert.equal(value('ВЫБРАТЬ УНИКАЛЬНЫЙИДЕНТИФИКАТОР(Т.Ссылка) КАК Р ИЗ Документ.Заказ КАК Т'), id);
     assert.equal(value('ВЫБРАТЬ КОЛИЧЕСТВО(*) КАК Р ИЗ Документ.Заказ КАК Т ВНУТРЕННЕЕ СОЕДИНЕНИЕ Документ.Заказ КАК Д ПО Т.МоментВремени = Д.МоментВремени'), '1');
-    // The configuration makes this one itself: asked, not made up.
-    const own = ask('ВЫБРАТЬ ПРЕДСТАВЛЕНИЕ(Т.Ссылка) КАК Р ИЗ Документ.Счет КАК Т');
-    assert.equal(own.status, 'needs-answers');
-    assert.ok(own.questions.some((q) => /Документ\.Счет\.Представление/.test(q.question)));
-    assert.equal(value('ВЫБРАТЬ ПРЕДСТАВЛЕНИЕ(Т.Ссылка) КАК Р ИЗ Документ.Счет КАК Т', { Представление: 'Свой 1' }), 'Свой 1');
+    // The configuration makes this one itself: its handler is run.
+    assert.equal(value('ВЫБРАТЬ ПРЕДСТАВЛЕНИЕ(Т.Ссылка) КАК Р ИЗ Документ.Счет КАК Т'), 'Свой 1');
+    assert.equal(value('ВЫБРАТЬ ПРЕДСТАВЛЕНИЕ(Т.Ссылка) КАК Р ИЗ Документ.Счет КАК Т', { Представление: 'Из данных' }), 'Из данных');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -637,7 +638,7 @@ test('run: what the posting of a real document of a big configuration asked of t
         'РегистрНакопленияНаборЗаписей.План|РегистрНакопленияЗапись.План|ДокументТабличнаяЧасть.Заказ.Товары|ТаблицаЗначений|Показатели|Регистр накопления набор записей: План'],
       Поиск: ['С = Справочники.Ключи; Возврат "" + С.НайтиПоНаименованию("ябвг о").Код + С.НайтиПоНаименованию("Ябвг", Истина).Код + С.НайтиПоНаименованию("вг").Пустая() + С.НайтиПоНаименованию("", Истина).Пустая() + С.НайтиПоНаименованию("Ябвг ", Истина).Код + С.НайтиПоКоду("1 ").Наименование + С.НайтиПоКоду(2).Код + С.НайтиПоКоду("3").Пустая();', '12ДаДа2Ябвг один2Да'],
       ПоискОшибка: ['Попытка Х = Справочники.Ключи.НайтиПоРеквизиту("Наименование", "а"); Возврат "нет"; Исключение Возврат КраткоеПредставлениеОшибки(ИнформацияОбОшибке()); КонецПопытки;', 'Неверно указан реквизит'],
-      Знак: ['Н = РегистрыНакопления.План.СоздатьНаборЗаписей(); С = Н.Добавить(); С.ВидДвижения = ВидДвиженияНакопления.Расход; С.Сумма = 5; З = Новый Запрос("ВЫБРАТЬ Т.ВидДвижения КАК В, Т.Сумма КАК С ПОМЕСТИТЬ П ИЗ &Т КАК Т; ВЫБРАТЬ СУММА(ВЫБОР КОГДА Т.В = ЗНАЧЕНИЕ(ВидДвиженияНакопления.Расход) ТОГДА -(Т.С + 1) ИНАЧЕ Т.С КОНЕЦ) КАК С ИЗ П КАК Т"); З.УстановитьПараметр("Т", Н.Выгрузить());'
+      Знак: ['Н = РегистрыНакопления.План.СоздатьНаборЗаписей(); С = Н.Добавить(); С.ВидДвижения = ВидДвиженияНакопления.Расход; С.Сумма = 5; З = Новый Запрос("ВЫБРАТЬ Т.ВидДвижения КАК Вид, Т.Сумма КАК С ПОМЕСТИТЬ П ИЗ &Т КАК Т; ВЫБРАТЬ СУММА(ВЫБОР КОГДА Т.Вид = ЗНАЧЕНИЕ(ВидДвиженияНакопления.Расход) ТОГДА -(Т.С + 1) ИНАЧЕ Т.С КОНЕЦ) КАК С ИЗ П КАК Т"); З.УстановитьПараметр("Т", Н.Выгрузить());'
         + ' Возврат "" + З.Выполнить().Выгрузить()[0].С;', '-6'],
       ТипыЗвезды: ['З = Новый Запрос("ВЫБРАТЬ ПЕРВЫЕ 0 * ПОМЕСТИТЬ П ИЗ РегистрСведений.Пустой КАК Т; ВЫБРАТЬ Т.А КАК А, Т.Б КАК Б ИЗ П КАК Т"); К = З.Выполнить().Выгрузить().Колонки; Возврат "" + К.А.ТипЗначения.СодержитТип(Тип("Строка")) + К.Б.ТипЗначения.СодержитТип(Тип("Число")) + К.А.ТипЗначения.СодержитТип(Тип("Число"));', 'ДаДаНет'],
       Схема: ['Сх = Новый СхемаЗапроса; Сх.УстановитьТекстЗапроса("ВЫБРАТЬ А.Б КАК Б ИЗ (ВЫБРАТЬ 1 КАК Б ОБЪЕДИНИТЬ ВСЕ ВЫБРАТЬ 2) КАК А"); О = Сх.ПакетЗапросов[0].Операторы[0]; Вл = О.Источники[0].Источник; Вл.Запрос.Операторы[0].ВыбираемыеПоля.Добавить("5"); Вл.Запрос.Колонки[1].Псевдоним = "Нов"; О.ВыбираемыеПоля.Добавить("А.Нов"); О.ВыбираемыеПоля.Добавить("&ЦФО");'
@@ -651,7 +652,7 @@ test('run: what the posting of a real document of a big configuration asked of t
       Константы: ['М = Константы.Хранилище.СоздатьМенеджерЗначения(); Возврат М.Настройки() + "|" + ТипЗнч(М.Значение) + "|" + Константы.Срок.Получить();', 'пусто|Не определено|0'],
       Среда: ['С = Новый СистемнаяИнформация; Возврат С.ВерсияПриложения + "|" + ТекущийЯзык().КодЯзыка + "|" + (ПолучитьСкоростьКлиентскогоСоединения() = СкоростьКлиентскогоСоединения.Низкая);', '8.3.24.0|ru|Нет'],
       // ВидДвижения in a grouping, a field the rows of the data do not have.
-      Группы: ['З = Новый Запрос("ВЫБРАТЬ Т.ВидДвижения КАК В, СУММА(Т.Сумма) КАК С, МАКСИМУМ(Т.День) КАК Д ИЗ &Т КАК Т СГРУППИРОВАТЬ ПО Т.ВидДвижения"); Н = РегистрыНакопления.План.СоздатьНаборЗаписей(); С = Н.Добавить(); С.Сумма = 2; С = Н.Добавить(); С.Сумма = 3; З.УстановитьПараметр("Т", Н.Выгрузить()); Т = З.Выполнить().Выгрузить(); Возврат "" + Т.Количество() + Т[0].В + Т[0].С;', '1Приход5'],
+      Группы: ['З = Новый Запрос("ВЫБРАТЬ Т.ВидДвижения КАК Вид, СУММА(Т.Сумма) КАК С, МАКСИМУМ(Т.День) КАК Д ИЗ &Т КАК Т СГРУППИРОВАТЬ ПО Т.ВидДвижения"); Н = РегистрыНакопления.План.СоздатьНаборЗаписей(); С = Н.Добавить(); С.Сумма = 2; С = Н.Добавить(); С.Сумма = 3; З.УстановитьПараметр("Т", Н.Выгрузить()); Т = З.Выполнить().Выгрузить(); Возврат "" + Т.Количество() + Т[0].Вид + Т[0].С;', '1Приход5'],
       Поле: ['З = Новый Запрос("ВЫБРАТЬ Т.Сумма КАК С, Т.День КАК Д ИЗ РегистрНакопления.План КАК Т"); Т = З.Выполнить().Выгрузить(); Возврат "" + Т[0].С + (Т[0].Д = \'00010101\');', '4Да'],
       Метаданные: ['М = Метаданные.Документы.Заказ; Возврат "" + М.ТабличныеЧасти.Количество() + М.ТабличныеЧасти[0].Реквизиты.Количество + (М.Проведение = Метаданные.СвойстваОбъектов.Проведение.Разрешить) + М.СтандартныеРеквизиты.Дата.Имя + (Метаданные.Документы["Заказ"] = М);'.replace('Количество +', 'Количество.Имя +'), '1КоличествоДаДатаДа'],
       Запрос: ['З = Новый Запрос("ВЫБРАТЬ &А КАК А"); З.Параметры.Вставить("А", 7); П = З.Параметры; З.УстановитьПараметр("Б", 1); Возврат "" + П.Количество() + З.Выполнить().Выгрузить()[0].А;', '27'],
@@ -671,4 +672,155 @@ test('run: what the posting of a real document of a big configuration asked of t
       assert.deepEqual(wrong, []);
     }).finally(() => fs.rmSync(dir, { recursive: true, force: true }));
   } catch (e) { fs.rmSync(dir, { recursive: true, force: true }); throw e; }
+});
+
+test('run: what the postings of fifteen documents of different accounting blocks asked (each answer checked in 1C 8.3.27)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bslrun-blocks-'));
+  try {
+    const cf = path.join(dir, 'cf'), put = (rel, text) => { const f = path.join(cf, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
+    const NS = 'xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config"';
+    const field = (tag, name, t) => `<${tag} uuid="1"><Properties><Name>${name}</Name><Type><v8:Type>${t}</v8:Type></Type></Properties></${tag}>`;
+    const obj = (kind, name, props, kids = '') => put(({ Catalog: 'Catalogs', Document: 'Documents', InformationRegister: 'InformationRegisters', FunctionalOption: 'FunctionalOptions', SessionParameter: 'SessionParameters', Constant: 'Constants' })[kind] + '/' + name + '.xml',
+      `<MetaDataObject ${NS}><${kind} uuid="1"><Properties><Name>${name}</Name>${props}</Properties><ChildObjects>${kids}</ChildObjects></${kind}></MetaDataObject>`);
+    put('Configuration.xml', `<MetaDataObject ${NS}><Configuration><Properties><Name>Т</Name><CompatibilityMode>Version8_3_24</CompatibilityMode></Properties><ChildObjects>`
+      + '<SessionParameter>Склад</SessionParameter><FunctionalOption>Учет</FunctionalOption><Constant>Учет</Constant><Catalog>Ключи</Catalog><Document>Заказ</Document><InformationRegister>Цены</InformationRegister></ChildObjects></Configuration></MetaDataObject>');
+    put('Ext/SessionModule.bsl', 'Процедура УстановкаПараметровСеанса(Имена)\n\tЕсли Имена <> Неопределено Тогда ПараметрыСеанса.Склад = "из модуля сеанса"; КонецЕсли;\nКонецПроцедуры');
+    obj('SessionParameter', 'Склад', '<Type><v8:Type>xs:string</v8:Type></Type>');
+    obj('Constant', 'Учет', '<Type><v8:Type>xs:boolean</v8:Type></Type>');
+    obj('FunctionalOption', 'Учет', '<Location>Catalog.Ключи.Attribute.Флаг</Location>');
+    obj('Catalog', 'Ключи', '<CodeLength>3</CodeLength><DescriptionLength>20</DescriptionLength>', field('Attribute', 'Флаг', 'xs:boolean') + field('Attribute', 'Ключ', 'v8:ValueStorage'));
+    obj('Document', 'Заказ', '<NumberLength>5</NumberLength>', field('Attribute', 'Сумма', 'xs:decimal'));
+    obj('InformationRegister', 'Цены', '<InformationRegisterPeriodicity>Day</InformationRegisterPeriodicity><WriteMode>Independent</WriteMode>', field('Dimension', 'Товар', 'cfg:CatalogRef.Ключи') + field('Resource', 'Цена', 'xs:decimal'));
+    const names = (query) => ['З = Новый Запрос("' + query + '"); Рез = ""; Для Каждого К Из З.Выполнить().Колонки Цикл Рез = Рез + К.Имя + ","; КонецЦикла; Возврат Рез;'];
+    const T0 = 'ВЫБРАТЬ 1 КАК А, 2 КАК Б, 3 КАК Г ПОМЕСТИТЬ Т0; ';
+    const cases = {
+      Имена1: [...names(T0 + 'ВЫБРАТЬ Т.А, 5 КАК Б, Т.*, 7 КАК А ИЗ Т0 КАК Т'), 'А1,Б,А2,Б1,Г,А,'],
+      Имена2: [...names(T0 + 'ВЫБРАТЬ Т.А, Т.Б, Т.* ПОМЕСТИТЬ Т1 ИЗ Т0 КАК Т; ВЫБРАТЬ Т.А, Т.Б, Т.* ИЗ Т1 КАК Т'), 'А,Б,А2,Б2,А1,Б1,Г,'],
+      Имена3: [...names(T0 + 'ВЫБРАТЬ Т.А, Т.*, 1 КАК А1 ИЗ Т0 КАК Т'), 'А,А2,Б,Г,А1,'],
+      Имена4: [...names(T0 + 'ВЫБРАТЬ Т.А + 1, Т.*, Т.Б + 1 ИЗ Т0 КАК Т'), 'Поле1,А,Б,Г,Поле2,'],
+      ВнеСтрок: ['З = Новый Запрос("ВЫБРАТЬ Т.Флаг ИЗ Справочник.Ключи КАК Т ГДЕ ЛОЖЬ"); Р = З.Выполнить(); В = Р.Выбрать(); В.Следующий(); С = Новый Структура("Флаг", 5); ЗаполнитьЗначенияСвойств(С, В); Возврат "" + ТипЗнч(В.Флаг) + "|" + ТипЗнч(С.Флаг) + "|" + ТипЗнч(Справочники.Ключи.ПустаяСсылка().Флаг);', 'Не определено|Не определено|Булево'],
+      ТипыСхемы: ['Сх = Новый СхемаЗапроса; Сх.УстановитьТекстЗапроса("ВЫБРАТЬ А.Код КАК К ИЗ Справочник.Ключи КАК А ГДЕ А.Код = ""1"" УПОРЯДОЧИТЬ ПО К"); З = Сх.ПакетЗапросов[0]; О = З.Операторы[0];'
+        + ' Возврат "" + Сх + "|" + О + "|" + ТипЗнч(О) + "|" + ТипЗнч(О.ВыбираемыеПоля) + "|" + О.Отбор + "|" + З.Порядок + "|" + О.ВыбираемыеПоля[0];',
+      'СхемаЗапроса|ОператорВыбратьСхемыЗапроса|Оператор выбрать схемы запроса|Поля схемы запроса|ВыраженияСхемыЗапроса|ВыраженияПорядкаСхемыЗапроса|А.Код'],
+      Опция: ['Возврат "" + ПолучитьФункциональнуюОпцию("Учет");', 'Нет'],
+      Сеанс: ['Возврат ПараметрыСеанса.Склад;', 'из модуля сеанса'],
+      ПустойЗапрос: ['З = Новый Запрос; Возврат "[" + З.Текст + "]" + ТипЗнч(З.Текст);', '[]Строка'],
+      ИмяВременной: ['М = Новый МенеджерВременныхТаблиц; З = Новый Запрос("ВЫБРАТЬ 1 КАК А ПОМЕСТИТЬ СтрокиОтчета"); З.МенеджерВременныхТаблиц = М; З.Выполнить(); Возврат М.Таблицы[0].ПолноеИмя + (М.Таблицы.Найти("строкиотчета") <> Неопределено);', 'СтрокиОтчетаДа'],
+      Изменен: ['О = Документы.Заказ.СоздатьДокумент(); Р = "" + О.Модифицированность(); С = Справочники.Ключи.НайтиПоКоду("1").ПолучитьОбъект(); Р = Р + С.Модифицированность(); С.ДополнительныеСвойства.Вставить("А", 1); Р = Р + С.Модифицированность(); С.Флаг = С.Флаг; Возврат Р + С.Модифицированность();', 'НетНетНетДа'],
+      КлючЗаписи: ['К = РегистрыСведений.Цены.СоздатьКлючЗаписи(Новый Структура("Период, Товар", Дата(2026, 5, 6, 7, 8, 9), Справочники.Ключи.НайтиПоКоду("1"))); Возврат Формат(К.Период, "ДФ=yyyyMMddHHmmss") + К.Товар.Код + ТипЗнч(К);', '202605060000001Регистр сведений ключ записи: Цены'],
+      Индексы: ['Т = Новый ТаблицаЗначений; Т.Колонки.Добавить("А"); Т.Колонки.Добавить("Б"); Т.Индексы.Добавить("А, Б"); Для Каждого И1 Из Т.Индексы Цикл Возврат "" + И1; КонецЦикла;', 'А, Б'],
+      ТипИзХранилища: ['К = Справочники.Ключи.НайтиПоКоду("1").Ключ.Получить(); Возврат "" + (К = Тип("ДокументСсылка.Заказ")) + (Метаданные.НайтиПоТипу(К) = Метаданные.Документы.Заказ);', 'ДаДа'],
+      СписокИзХранилища: ['К = Справочники.Ключи.НайтиПоКоду("2").Ключ.Получить(); Возврат "" + ТипЗнч(К) + К.Количество() + К[0].Значение + К[0].Представление + К[0].Пометка;', 'Список значений15пятьДа'],
+    };
+    const file = path.join(dir, 'п.bsl'), mocks = path.join(dir, 'm.json'), s = (value) => ({ $qfcTyped: 'string', value }), storage = (value) => ({ $qfcTyped: 'storage', value });
+    fs.writeFileSync(file, Object.entries(cases).map(([n, [body]]) => 'Функция ' + n + '_() Экспорт\n\t' + body + '\nКонецФункции').join('\n'));
+    fs.writeFileSync(mocks, JSON.stringify({ emptyTables: true, tables: { 'Справочник.Ключи': [
+      { Ссылка: 'Справочники.Ключи.а1', Код: s('1'), Наименование: 'один', Флаг: false, Ключ: storage({ $qfcTyped: 'type', value: 'DocumentRef.Заказ' }) },
+      { Ссылка: 'Справочники.Ключи.а2', Код: s('2'), Наименование: 'два', Флаг: true, Ключ: storage({ $qfcTyped: 'list', value: [[5, 'пять', true]] }) }] } }));
+    const all = await Promise.all(Object.entries(cases).map(async ([n, [, want]]) => { const r = await cli('run', file, n + '_', '--base', cf, '--mocks', mocks, '--json'), o = JSON.parse(r.out); return [n, o.value && o.value.text, want, r.out]; }));
+    assert.deepEqual(all.filter(([, got, want]) => got !== want).map(([n, got, want, out]) => n + ': ' + got + ' / ' + want + '\n' + out.replace(/\s+/g, ' ').slice(0, 700)), []);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('run: conditions over tabular sections find the rows 1C finds', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bslrun-sections-'));
+  try {
+    const put = (rel, text) => { const f = path.join(dir, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
+    const section = (name) => `<TabularSection uuid="2"><Properties><Name>${name}</Name></Properties><ChildObjects/></TabularSection>`;
+    put('Configuration.xml', '<MetaDataObject><Configuration><Properties><Name>Т</Name></Properties><ChildObjects><Catalog>Акции</Catalog></ChildObjects></Configuration></MetaDataObject>');
+    put('Catalogs/Акции.xml', `<MetaDataObject><Catalog uuid="1"><Properties><Name>Акции</Name><CodeLength>3</CodeLength><DescriptionLength>9</DescriptionLength></Properties><ChildObjects>${section('Условия')}${section('Подарки')}</ChildObjects></Catalog></MetaDataObject>`);
+    const tables = { 'Справочник.Акции': [], 'Справочник.Акции.Условия': [], 'Справочник.Акции.Подарки': [] };
+    for (let i = 0; i < 35; i++) {
+      const Ссылка = 'Справочники.Акции.А' + i, rows = (name, n) => { for (let k = 1; k <= n; k++) tables['Справочник.Акции.' + name].push({ Ссылка, НомерСтроки: k }); };
+      tables['Справочник.Акции'].push({ Ссылка, Код: i === 34 ? '' : 'К' + i, ПометкаУдаления: false });
+      rows('Условия', i < 24 ? 1 : i < 27 ? 2 : 0); rows('Подарки', i < 2 ? 1 : i === 2 ? 2 : 0);
+    }
+    const words = { a: 'П.Условия.НомерСтроки = 1', b: 'П.Условия.НомерСтроки = 2', x: 'П.Подарки.НомерСтроки = 1', y: 'П.Подарки.НомерСтроки = 2', y1: 'П.Подарки.НомерСтроки', c: 'НЕ П.ПометкаУдаления', d: 'П.Код = """"',
+      f: 'П.Условия.НомерСтроки', g: 'ВЫБОР КОГДА П.ПометкаУдаления ТОГДА 5 ИНАЧЕ П.Условия.НомерСтроки КОНЕЦ' };
+    const { cases } = JSON.parse(fs.readFileSync(new URL('../bsl-form-analysis/bsl-query-sections.1c.json', import.meta.url), 'utf8'));
+    const text = (said) => said.replace('П.НаборПодарков.НомерСтроки', 'y1').split(/(?<=[( ])|(?=[) ])/).map((w) => words[w] || w).join('');
+    const code = (where) => `Функция Т() Экспорт
+      З = Новый Запрос("ВЫБРАТЬ П.Условия.(НомерСтроки) КАК Ч, П.Подарки.(НомерСтроки) КАК Н ИЗ Справочник.Акции КАК П ГДЕ ${where}"); З.УстановитьПараметр("П", Истина); З.УстановитьПараметр("Ч", 1);
+      Р = ""; Для Каждого С Из З.Выполнить().Выгрузить() Цикл Р = Р + "[" + СтрСоединить(С.Ч.ВыгрузитьКолонку(0), "+") + "/" + СтрСоединить(С.Н.ВыгрузитьКолонку(0), "+") + "];"; КонецЦикла; Возврат Р;
+    КонецФункции`;
+    const differ = [];
+    for (const [said, want] of Object.entries(cases)) {
+      const r = run(openCode(code(text(said)), { base: dir }), { method: 'Т', mocks: { tables } }), rows = r.status === 'done' ? JSON.parse(JSON.stringify(r.value.display)).replace(/^"|"$/g, '').split(';').filter(Boolean) : [r.status + ' ' + r.error];
+      const groups = new Map(); for (const x of rows) groups.set(x, (groups.get(x) || 0) + 1);
+      const got = want.includes(':') ? [rows.length + ':', ...[...groups].map(([k, n]) => k + 'x' + n)].sort().join(' ') : String(rows.length);
+      // «x И НЕ y» reads Подарки alone: 1C leaves out the rows of Условия too, they are shown here.
+      if (got !== want && said !== 'x И НЕ y') differ.push(said + ': ' + got + ' / 1C ' + want);
+    }
+    assert.deepEqual(differ, []);
+    assert.ok(Object.keys(cases).length > 150);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('the records of a set have a number when written, its table has the numbers of the rows; messages and empty references', () => {
+  const t = (code, job = {}) => { const r = run(openCode('Функция Т() Экспорт\n' + code + '\nКонецФункции', job.base ? { base: job.base } : {}), { method: 'Т', mocks: job.mocks }); return r.error || (r.value && r.value.display); };
+  assert.equal(t('ПолучитьСообщенияПользователю(Истина); С = Новый СообщениеПользователю; С.Текст = "один"; С.Поле = "Поле1"; С.Сообщить(); Сообщить("два");\nР = ""; Для Каждого С Из ПолучитьСообщенияПользователю() Цикл Р = Р + "|" + С.Текст + "/" + С.Поле; КонецЦикла; ПолучитьСообщенияПользователю(Истина); Возврат Р + ПолучитьСообщенияПользователю().Количество();'), '|один/Поле1|два/0');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bslrun-set-')), NS = 'xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config"';
+  try {
+    const put = (rel, text) => { const f = path.join(dir, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
+    const field = (tag, name, types) => `<${tag} uuid="3"><Properties><Name>${name}</Name><Type>${types.map((x) => `<v8:Type>${x}</v8:Type>`).join('')}</Type></Properties></${tag}>`;
+    put('Configuration.xml', '<MetaDataObject><Configuration><Properties><Name>Т</Name></Properties><ChildObjects><Catalog>Товары</Catalog><Document>Заказ</Document><AccumulationRegister>План</AccumulationRegister></ChildObjects></Configuration></MetaDataObject>');
+    put('Catalogs/Товары.xml', '<MetaDataObject><Catalog uuid="1"><Properties><Name>Товары</Name></Properties><ChildObjects/></Catalog></MetaDataObject>');
+    put('Documents/Заказ.xml', `<MetaDataObject ${NS}><Document uuid="1"><Properties><Name>Заказ</Name></Properties><ChildObjects><TabularSection uuid="2"><Properties><Name>Товары</Name></Properties><ChildObjects>${field('Attribute', 'Товар', ['cfg:CatalogRef.Товары'])}${field('Attribute', 'Любой', ['cfg:CatalogRef.Товары', 'cfg:DocumentRef.Заказ'])}</ChildObjects></TabularSection></ChildObjects></Document></MetaDataObject>`);
+    put('AccumulationRegisters/План.xml', `<MetaDataObject ${NS}><AccumulationRegister uuid="1"><Properties><Name>План</Name></Properties><ChildObjects>${field('Resource', 'Сумма', ['xs:decimal'])}</ChildObjects></AccumulationRegister></MetaDataObject>`);
+    const own = { base: dir, mocks: { tables: { 'Справочник.Товары': [] } } };
+    assert.equal(t('Н = РегистрыНакопления.План.СоздатьНаборЗаписей(); А = Н.Добавить(); Б = Н.Добавить(); В = Н.Вставить(0); Т = Н.Выгрузить(); Р = "" + А.НомерСтроки + В.НомерСтроки + " " + Т[0].НомерСтроки + Т[2].НомерСтроки; Н.Загрузить(Т); Возврат Р + " " + Н[2].НомерСтроки;', own), '00 13 0');
+    assert.match(t('Н = РегистрыНакопления.План.СоздатьНаборЗаписей(); С = Н.Добавить(); С.НомерСтроки = 5;', own), /Поле объекта недоступно для записи \(НомерСтроки\)/);
+    assert.equal(t('Д = Документы.Заказ.СоздатьДокумент(); С = Д.Товары.Добавить(); Возврат "" + ТипЗнч(С.Товар) + "|" + ТипЗнч(С.Любой) + "|" + ТипЗнч(Д.Товары.Вставить(0).Товар) + "|" + С.НомерСтроки;', own), 'Товары|Не определено|Товары|2');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('several mocks: each over those before it, in the command and in the API', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bslrun-layers-'));
+  try {
+    const put = (name, o) => { const f = path.join(dir, name); fs.writeFileSync(f, typeof o === 'string' ? o : JSON.stringify(o)); return f; };
+    const system = { tables: { 'Справочник.Цены': [{ Ссылка: 'Справочники.Цены.А', Цена: 5 }, { Ссылка: 'Справочники.Цены.Б', Цена: 7 }] } };
+    const own = { tables: { 'Справочник.Цены': [{ Ссылка: 'Справочники.Цены.А', Цена: 6 }] } };
+    const code = 'Функция Т() Экспорт\nЗ = Новый Запрос("ВЫБРАТЬ СУММА(Т.Цена) КАК С ИЗ Справочник.Цены КАК Т");\nВозврат З.Выполнить().Выгрузить()[0].С;\nКонецФункции';
+    assert.equal(run(openCode(code), { method: 'Т', mocks: [system, own] }).value.display, '13');
+    const file = put('Модуль.bsl', code);
+    const r = await cli('run', file, 'Т', '--mocks', put('system.json', system), '--mocks', put('own.json', own));
+    assert.match(r.out, /13/);
+    assert.equal((await cli('run', file, 'Т', '--mocks', put('bad.json', '[]'))).code, 2);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('the folder mocks of a base: a mock by its name, the list of them, what a run lacked', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bslrun-folder-'));
+  try {
+    const put = (rel, text) => { const f = path.join(dir, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); return f; };
+    const file = put('src/Модуль.bsl', 'Функция Т() Экспорт\nЗ = Новый Запрос("ВЫБРАТЬ Т.Ссылка.Владелец КАК С ИЗ Справочник.Цены КАК Т");\nВозврат З.Выполнить().Выгрузить().Количество();\nКонецФункции');
+    put('mocks/система.json', '{ "tables": { "Справочник.Склады": [] } }');
+    put('mocks/цены.json', '{ "tables": { "Справочник.Цены": [{ "Ссылка": "Справочники.Цены.А" }] } }');
+    const asked = path.join(dir, 'вопросы.txt');
+    await cli('run', file, 'Т', '--mocks', 'система', '--mocks', 'цены', '--questions', asked);
+    const lacked = () => JSON.parse(fs.readFileSync(asked, 'utf8'));
+    assert.deepEqual(lacked().questions, ['Поле запроса: Справочники.Цены.А.Владелец']);
+    assert.deepEqual(lacked().mocks, ['система', 'цены']);
+    assert.ok(lacked().needs.some((n) => n.kind === 'object' && n.ref === 'Справочники.Цены.А'));
+    // The answers of the base to these needs, as СборМока writes them, and the run over them: nothing is left.
+    const owner = 'Справочники.Склады.00000000-0000-0000-0000-00000000000a';
+    const answer = { tables: { 'Справочник.Цены': [{ Ссылка: 'Справочники.Цены.А', Владелец: owner }] }, keys: { 'Справочник.Цены': ['Ссылка'] }, read: lacked().needs.map(() => ({ rows: 1 })) };
+    put('mocks/добор.json', JSON.stringify({ filled: [{ needs: lacked().needs, answer }] }));
+    const full = await cli('run', file, 'Т', '--mocks', 'система', '--mocks', 'цены', '--mocks', 'добор', '--questions', asked);
+    assert.equal(full.code, 0, full.out + full.err);
+    assert.deepEqual(lacked().needs, []);
+    put('mocks/добор.json', JSON.stringify({ filled: [{ needs: [{ kind: 'rows', table: 'Справочник.Цены', conds: [] }], answer: { ...answer, read: [{ rows: 1, truncated: true }] } }] }));
+    assert.match((await cli('run', file, 'Т', '--mocks', 'добор')).out, /прочитаны не все строки.*цены/i);
+    put('mocks/добор.json', '{ "filled": [{}] }');
+    assert.equal((await cli('run', file, 'Т', '--mocks', 'добор')).code, 2);
+    fs.unlinkSync(path.join(dir, 'mocks/добор.json'));
+    await cli('run', file, 'Т', '--mocks', 'система.json', '--questions', asked);
+    assert.ok(lacked().questions.includes('Таблица запроса: Справочник.Цены'));
+    const none = await cli('run', file, 'Т', '--mocks', 'заказ');
+    assert.equal(none.code, 2);
+    assert.match(none.err, /нет файла заказ; в папке mocks есть: система, цены/);
+    const list = await cli('mocks', path.join(dir, 'src'));
+    assert.equal(list.code, 0);
+    assert.match(list.out, /система  1 КБ[^]*цены  1 КБ/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

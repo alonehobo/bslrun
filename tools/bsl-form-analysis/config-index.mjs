@@ -21,6 +21,7 @@ export const COLLECTIONS = table({
   'регистрыбухгалтерии': 'AccountingRegisters', 'accountingregisters': 'AccountingRegisters',
   'регистрырасчета': 'CalculationRegisters', 'calculationregisters': 'CalculationRegisters',
   'перечисления': 'Enums', 'enums': 'Enums',
+  'хранилищанастроек': 'SettingsStorages', 'settingsstorages': 'SettingsStorages',
   'обработки': 'DataProcessors', 'dataprocessors': 'DataProcessors',
   'отчеты': 'Reports', 'reports': 'Reports',
   'планывидовхарактеристик': 'ChartsOfCharacteristicTypes', 'chartsofcharacteristictypes': 'ChartsOfCharacteristicTypes',
@@ -180,7 +181,11 @@ export class ConfigIndex {
       return same;
     }
     const mod = text == null ? null : parseModule(text, (owner ? owner + ':' : '') + rel, { context: ctx });
-    if (mod) mod.owner = owner;
+    if (mod) {
+      mod.owner = owner;
+      // No branch of the preprocessor: one text for the server, the client and the external connection.
+      mod.oneCompilation = !/#[^\S\n]*(?:Если|If)/iu.test(text);
+    }
     this.cache.set(key, mod);
     if (shared) this.source.parseCache.set(shared, mod);
     return mod;
@@ -313,6 +318,8 @@ export class ConfigIndex {
   objectModuleOf(dir, name) { return this.merged('obj:' + dir + '/' + name.toLowerCase(), 'object', dir + '.' + name + '.МодульОбъекта', dir + '/' + name + '/Ext/ObjectModule.bsl'); }
   recordSetModule(dir, name) { return this.merged('set:' + dir + '/' + name.toLowerCase(), 'recordset', dir + '.' + name + '.МодульНабораЗаписей', dir + '/' + name + '/Ext/RecordSetModule.bsl'); }
 
+  sessionModule() { return this.merged('session', 'session', 'МодульСеанса', 'Ext/SessionModule.bsl'); }
+
   managerModule(collection, name) {
     const dir = COLLECTIONS[collection.toLowerCase()];
     if (!dir) return null;
@@ -342,11 +349,13 @@ export class ConfigIndex {
   objectMeta(dir, name) {
     const key = 'meta:' + dir + '/' + String(name).toLowerCase();
     if (this.cache.has(key)) return this.cache.get(key);
-    const rel = dir + '/' + name + '.xml';
+    const rel = dir + '/' + name + '.xml', none = 'meta:' + rel;
+    if (this.cache.has(none)) return null;
     // Defined types of the configuration, else of an extension that has its own.
     const readType = (r) => { for (const owner of ['', ...this.source.extensions]) { const t = this.source.read(owner, r); if (t) return t; } return null; };
     const meta = mergeObjectMeta(['', ...this.source.extensions].map((owner) => this.source.read(owner, rel)), dir, readType, this.commonAttributes());
-    this.cache.set(key, meta);
+    // A name in letters of another case may be the one a source does not find.
+    this.cache.set(meta ? key : none, meta);
     return meta;
   }
 

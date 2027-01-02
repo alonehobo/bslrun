@@ -25,6 +25,7 @@
 // call is then interpreted as ordinary code.
 
 import { mdByFullName } from './metadata.mjs';
+import { binData } from './bsl-binary.mjs';
 import { dbOn, dbReference } from './bsl-db-objects.mjs';
 
 export function isBspFormModule(name) {
@@ -51,6 +52,19 @@ function itemsXmlTable(text) {
   if (!columns.length) return null;
   const rows = [...String(text).slice(head.index).matchAll(/<Item\b([^>]*?)\/?>/g)].map((m) => attrs(m[1]));
   return { name: top.Description || '', columns, rows };
+}
+
+// Bars or squares by the characters of a code: it looks like one, a scanner does not read it.
+function barcodeStandIn(w, h, square, code) {
+  let seed = 7, d = '';
+  const next = () => { seed = (seed * 31 + 11 + (code.charCodeAt(seed % (code.length || 1)) || 0)) % 65521; return seed; };
+  const n = 25, rect = (x, y, a, b) => { d += `M${x} ${y}h${a}v${b}h-${a}z`; };
+  if (square) {
+    const eye = (x, y) => { rect(x, y, 7, 1); rect(x, y + 6, 7, 1); rect(x, y + 1, 1, 5); rect(x + 6, y + 1, 1, 5); rect(x + 2, y + 2, 3, 3); };
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (!((x < 8 && (y < 8 || y > n - 9)) || (x > n - 9 && y < 8)) && next() % 2) rect(x, y, 1, 1);
+    eye(0, 0); eye(n - 7, 0); eye(0, n - 7);
+  } else for (let x = 0; x < 100; x += 1 + (next() % 3)) { const a = Math.min(1 + (next() % 3), 100 - x); rect(x, 0, a, 10); x += a; }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${square ? `${n} ${n}` : '100 10'}" preserveAspectRatio="${square ? 'xMidYMid' : 'none'}"><path d="${d}" fill="#000"/></svg>`;
 }
 
 export function bspIntrinsic(an, moduleName, lname, args, node) {
@@ -123,14 +137,21 @@ export function bspIntrinsic(an, moduleName, lname, args, node) {
       if (names.k === 'struct' && [...names.map.values()].some((f) => { const v = an.force(f.value); return v.k !== 'undef' && !(v.k === 'str' && (!v.v || v.v.toLowerCase() === f.name.toLowerCase())); })) return undefined;
       if (!list || list.some((x) => x == null)) return undefined;
       const one = lname === 'значениереквизитаобъекта';
+      // The library refuses what is no reference.
+      if (ref.k === 'undef' && an.strict) return undefined;
       if (ref.k === 'undef') {
         if (one) return { k: 'undef' };
         const map = new Map(list.map((n) => [n.toLowerCase(), { name: n, value: { k: 'undef' } }]));
         return { k: 'struct', map };
       }
       if (ref.k !== 'mdenum') return undefined;
+      // The library reads by a query: an empty reference has no row, Неопределено of every attribute.
+      if (dbOn(an) && /\.(ПустаяСсылка|EmptyRef)$/i.test(ref.text) && list.every((n) => /^[\p{L}_][\p{L}\d_]*$/u.test(n))) {
+        return one ? { k: 'undef' } : { k: 'struct', map: new Map(list.map((n) => [n.toLowerCase(), { name: n, value: { k: 'undef' } }])) };
+      }
       const values = list.map((n) => an.objectAttribute(ref.text, n) || (dbOn(an) && /^[\p{L}_][\p{L}\d_]*$/u.test(n) && dbReference(an, ref, n.toLowerCase())) || null);
-      if (values.some((v) => !v)) return undefined;
+      // A tabular section comes of the query as its result: the code of the library runs.
+      if (values.some((v) => !v || v.part)) return undefined;
       if (one) return values[0];
       return { k: 'struct', map: new Map(list.map((n, i) => [n.toLowerCase(), { name: n, value: values[i] }])) };
     }
@@ -162,6 +183,12 @@ export function bspIntrinsic(an, moduleName, lname, args, node) {
     const user = bspIntrinsic(an, 'Пользователи', 'авторизованныйпользователь', [], node);
     return user.k === 'mdenum' ? { k: 'bool', v: /^Справочники\.ВнешниеПользователи\./i.test(user.text) } : undefined;
   }
+  // The checksum goes over the internal string of types, which has the identifiers of the base: here a text of its own,
+  // the same for the same value.
+  if (m === 'управлениедоступомслужебный' && lname === 'хешсуммаданных' && dbOn(an)) {
+    const v = args[0] && args[0].value && an.force(args[0].value), t = v ? stableText(an, v) : null;
+    return { k: 'str', v: md5(t == null ? 'данные' : t) };
+  }
   const form0 = args[0] && args[0].value && an.force(args[0].value);
   if (form0 && form0.k === 'form') {
     if (m === 'управлениесвойствами' && lname === 'присозданиинасервере') return properties(an, args[1] && args[1].value, node);
@@ -174,6 +201,21 @@ export function bspIntrinsic(an, moduleName, lname, args, node) {
     an.note('assumption', 'фоновое задание не выполняется: ДлительныеОперации.' + lname);
     return { k: 'unknown', text: 'ДлительныеОперации.' + lname + '(...)' };
   }
+  // Barcodes are drawn by an add-in the server loads: a picture of the asked size stands in for its own.
+  if (m === 'генерацияштрихкода' && lname === 'изображениештрихкода' && dbOn(an)) {
+    const given = args[0] && args[0].value && an.force(args[0].value), part = (n) => { const f = given && given.k === 'struct' && given.map.get(n); return f ? an.force(f.value) : null; };
+    const size = (n) => { const v = part(n); return v && v.k === 'num' && v.v >= 1 ? Math.min(4000, Math.round(v.v)) : 1; }, type = part('типкода'), code = part('штрихкод');
+    if (!given || given.k !== 'struct') return undefined;
+    an.action('assumed', 'Штрихкод рисует внешняя компонента: в документе условная картинка того же размера', node);
+    const data = binData(new TextEncoder().encode(barcodeStandIn(size('ширина'), size('высота'), !!type && type.k === 'num' && [16, 17].includes(type.v), code && code.k !== 'unknown' ? String(code.v ?? '') : '')));
+    const picture = an.newRec('Картинка');
+    picture.exactType = true;
+    picture.bytes = data.bytes;
+    const map = new Map([['Результат', { k: 'bool', v: true }], ['ДвоичныеДанные', data], ['Картинка', picture]].map(([name, value]) => [name.toLowerCase(), { name, value }]));
+    return { k: 'struct', map };
+  }
+  // Over the data of a base the code of the library itself runs: the stand-ins are for a preview without data.
+  if (dbOn(an)) return undefined;
   if (m === 'подключаемыекоманды' && lname === 'присозданиинасервере') {
     const form = args[0] && args[0].value;
     if (!form || form.k !== 'form') return undefined;
@@ -201,7 +243,7 @@ function updateCommands(an, node) {
 
 // The text of a value known in full (primitive values, references, types and
 // structures, arrays of them), null otherwise.
-function stableText(an, v, depth = 0) {
+export function stableText(an, v, depth = 0) {
   v = an.force(v);
   if (!v || depth > 6) return null;
   switch (v.k) {

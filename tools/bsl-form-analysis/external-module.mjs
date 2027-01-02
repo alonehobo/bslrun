@@ -75,6 +75,17 @@ export function wrapFragment(code) {
   return { text: 'Процедура ПроверкаФрагмента()\n' + text + '\nКонецПроцедуры\n', shift: 1 };
 }
 
+// The same for a value computed at a line: statements run in a procedure opened on the line of the first
+// one, so every line keeps its number.
+export function wrapInPlace(code) {
+  const { text, shift } = wrapFragment(code);
+  if (!shift) return text;
+  const lines = String(code || '').split('\n');
+  const first = Math.max(0, lines.findIndex((l) => l.trim() && !/^\s*#/.test(l)));
+  lines[first] = 'Процедура ФрагментКода() ' + lines[first];
+  return lines.join('\n') + '\nКонецПроцедуры\n';
+}
+
 // The errors of a check result within lines [from, to] (1-based, inclusive), shifted back by shift.
 export function pickLines(result, { lines, shift = 0 } = {}) {
   const [from, to] = Array.isArray(lines) && lines.length ? [+lines[0] || 1, +(lines[1] ?? lines[0]) || Infinity] : [1, Infinity];

@@ -19,9 +19,11 @@ export class TableRow {
   get srcEffect() { return this.#src; }
 }
 import { utcSeconds, dateSeconds, secondsDate, literalDate } from './mocks.mjs';
+import { mapFields } from './bsl-map-order.mjs';
 import { REGEX_FUNCTIONS } from './bsl-regex.mjs';
 import { BINARY_FUNCTIONS } from './bsl-binary.mjs';
 import { PLATFORM_FUNCTIONS } from './bsl-platform.mjs';
+import { TITLE_FUNCTIONS } from './bsl-titles.mjs';
 
 export const GLOBAL_FUNCTIONS = (() => {
   const S = (v) => ({ k: 'str', v: String(v) });
@@ -56,8 +58,17 @@ export const GLOBAL_FUNCTIONS = (() => {
 
   // Strings.
   // A word starts after a space or a hyphen («O'neil Мак-Дональд», «Где_жз», «Привет.мир»).
-  def('трег title', (a) => (isS(a[0]) ? S(a[0].v.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, p, c) => p + c.toUpperCase())) : null));
-  def('символ char', (a) => (isN(a[0]) ? S(String.fromCharCode(a[0].v)) : null));
+  // Words as Unicode divides a text: «д'артаньян» and «a.b» are one word, «а-б» two, and the first letter of «1а» is a capital.
+  const capital = (w) => w.replace(/\p{L}/u, (c) => c.toUpperCase());
+  let segments = null;
+  def('трег title', (a) => {
+    if (!isS(a[0])) return null;
+    const t = a[0].v.toLowerCase();
+    if (/^[\p{L}\s-]*$/u.test(t) || typeof Intl.Segmenter !== 'function') return S(t.replace(/[\p{L}\p{N}]+/gu, capital));
+    segments ||= new Intl.Segmenter('ru', { granularity: 'word' });
+    return S([...segments.segment(t)].map((x) => capital(x.segment)).join(''));
+  });
+  def('символ char', (a) => (isN(a[0]) ? S(a[0].v >= 0 && a[0].v < 65536 ? String.fromCharCode(a[0].v) : '') : null));
   def('кодсимвола charcode', (a) => {
     if (!isS(a[0])) return null;
     const pos = isN(a[1]) ? a[1].v : 1;
@@ -70,7 +81,7 @@ export const GLOBAL_FUNCTIONS = (() => {
     const l = lines(a[0].v);
     return S(a[1].v >= 1 && a[1].v <= l.length ? l[a[1].v - 1] : '');
   });
-  def('стрчисловхождений stroccurrencecount', (a) => (isS(a[0]) && isS(a[1]) && a[1].v ? N(a[0].v.split(a[1].v).length - 1) : null));
+  def('стрчисловхождений stroccurrencecount', (a) => (isS(a[0]) && isS(a[1]) ? N(a[1].v ? a[0].v.split(a[1].v).length - 1 : 0) : null));
   // Case ignored, in the order of the strings' comparison (Latin before Cyrillic).
   def('стрсравнить strcompare', (a) => {
     if (!isS(a[0]) || !isS(a[1])) return null;
@@ -86,17 +97,26 @@ export const GLOBAL_FUNCTIONS = (() => {
   def('окр round', (a) => {
     if (!isN(a[0]) || !(none(a[1]) || isN(a[1]))) return null;
     const mode = a[2] && a[2].k === 'enum' ? a[2].text : '';
-    return decRound(a[0], none(a[1]) ? 0 : Math.trunc(a[1].v), /15(как|As)10$/i.test(mode) ? 'down' : 'up');
+    return decRound(a[0], none(a[1]) ? 0 : Math.trunc(a[1].v), /15(как|As)10$/i.test(mode) || (isN(a[2]) && a[2].v === 0) ? 'down' : 'up');
   });
-  const math = (names, f) => def(names, (a) => (a.every(isN) && a.length ? N(f(...a.map((x) => x.v))) : null));
+  const MATH_NAMES = { sqrt: 'Sqrt', exp: 'Exp', log: 'Log', log10: 'Log10', sin: 'Sin', cos: 'Cos', tan: 'Tan', asin: 'ASin', acos: 'ACos', atan: 'ATan' };
+  const WRONG = (text) => ({ k: 'error', text });
+  const math = (names, f) => def(names, (a) => {
+    if (!a.every(isN) || !a.length) return null;
+    const v = f(...a.map((x) => x.v));
+    return Number.isFinite(v) ? decDoubled(v) : WRONG('Неправильное значение аргумента встроенной функции (' + MATH_NAMES[names] + ')');
+  });
   // Pow of integers is exact (1C numbers are decimal): 16^30 keeps its digits.
   def('pow', (a) => {
     if (!(isN(a[0]) && isN(a[1]))) return null;
-    if (Number.isInteger(a[0].v) && Number.isInteger(a[1].v) && a[1].v >= 0 && a[1].v <= 200) {
-      const d = BigInt(a[0].v) ** BigInt(a[1].v);
-      return { k: 'num', v: Number(d), d, s: 0 };
+    const n = a[1].v, [d, s] = decOf(a[0]);
+    if (d === 0n && n < 0) return WRONG('Деление на 0 значения типа Numeric');
+    if (d < 0n && !Number.isInteger(n)) return WRONG('Возведение отрицательного числа в дробную степень');
+    if (Number.isInteger(n) && Math.abs(n) * String(d).length <= 20000) {
+      const whole = decNum(d ** BigInt(Math.abs(n)), s * Math.abs(n));
+      return n < 0 ? decOp('/', N(1), whole) : whole;
     }
-    return N(Math.pow(a[0].v, a[1].v));
+    return decDoubled(Math.pow(a[0].v, n));
   }); math('sqrt', Math.sqrt); math('exp', Math.exp); math('log', Math.log); math('log10', Math.log10);
   math('sin', Math.sin); math('cos', Math.cos); math('tan', Math.tan); math('asin', Math.asin); math('acos', Math.acos); math('atan', Math.atan);
   // The prefix 0x / 0b is required (the syntax help); else the call fails.
@@ -104,17 +124,23 @@ export const GLOBAL_FUNCTIONS = (() => {
   def('числоиздвоичнойстроки numberfrombinarystring', (a) => (!isS(a[0]) ? null : /^0b[01]+$/i.test(a[0].v) ? N(parseInt(a[0].v.slice(2), 2)) : FAIL('двоичной')));
   // Bits of 32-bit unsigned numbers.
   const u = (x) => x >>> 0;
-  const bits = (names, f) => def(names, (a) => (a.length && a.every(isN) ? N(u(f(...a.map((x) => u(x.v))))) : null));
+  // What is no whole number of 0..4294967295 is refused, a bit out of 0..31 too.
+  const wrongBits = (a, place) => {
+    const at = a.findIndex((x) => isN(x) && !(Number.isInteger(x.v) && x.v >= 0 && x.v <= 0xFFFFFFFF && !(x.s > 0)));
+    if (at >= 0 && !(place && at === 1 && a[1].v < 0)) return { k: 'error', text: 'Недопустимое значение числа' };
+    return place && (at === 1 || a[1].v > 31) ? { k: 'error', text: "Недопустимое значение параметра (параметр номер '2')" } : null;
+  };
+  const bits = (names, f, place) => def(names, (a) => (a.length && a.every(isN) ? wrongBits(a, place) || N(u(f(...a.map((x) => u(x.v))))) : null));
   bits('побитовоеи bitand', (x, y) => x & y);
   bits('побитовоеили bitor', (x, y) => x | y);
   bits('побитовоеисключительноеили bitxor', (x, y) => x ^ y);
   bits('побитовоеине bitandnot', (x, y) => x & ~y);
   bits('побитовоене bitnot', (x) => ~x);
-  bits('побитовыйсдвигвлево bitshiftleft', (x, n) => x << n);
-  bits('побитовыйсдвигвправо bitshiftright', (x, n) => x >>> n);
-  def('проверитьбит checkbit', (a) => (isN(a[0]) && isN(a[1]) ? B((u(a[0].v) >>> a[1].v) & 1) : null));
-  def('установитьбит setbit', (a) => (isN(a[0]) && isN(a[1]) && a[2] && a[2].k === 'bool' ? N(u(a[2].v ? a[0].v | (1 << a[1].v) : a[0].v & ~(1 << a[1].v))) : null));
-  def('проверитьпобитовоймаске checkbybitmask', (a) => (isN(a[0]) && isN(a[1]) ? B((u(a[0].v) & u(a[1].v)) !== 0) : null));
+  bits('побитовыйсдвигвлево bitshiftleft', (x, n) => x << n, true);
+  bits('побитовыйсдвигвправо bitshiftright', (x, n) => x >>> n, true);
+  def('проверитьбит checkbit', (a) => (isN(a[0]) && isN(a[1]) ? wrongBits(a.slice(0, 2), true) || B((u(a[0].v) >>> a[1].v) & 1) : null));
+  def('установитьбит setbit', (a) => (isN(a[0]) && isN(a[1]) && a[2] && a[2].k === 'bool' ? wrongBits(a.slice(0, 2), true) || N(u(a[2].v ? a[0].v | (1 << a[1].v) : a[0].v & ~(1 << a[1].v))) : null));
+  def('проверитьпобитовоймаске checkbybitmask', (a) => (isN(a[0]) && isN(a[1]) ? wrongBits(a.slice(0, 2)) || B((u(a[0].v) & u(a[1].v)) !== 0) : null));
 
   // Dates.
   def('час hour', (a) => (isD(a[0]) ? N(parts(a[0].v).h) : null));
@@ -149,7 +175,7 @@ export const GLOBAL_FUNCTIONS = (() => {
     const x = a[0];
     if (!x) return null;
     if (x.k === 'str') return x;
-    if (x.k === 'num') return S(String(x.v));
+    if (x.k === 'num') return S(numberOut(x));
     if (x.k === 'bool') return S(x.v ? 'true' : 'false');
     if (x.k === 'undef' || x.k === 'null') return S('');
     if (x.k === 'rec' && x.uuid) return S(x.uuid);
@@ -164,23 +190,38 @@ export const GLOBAL_FUNCTIONS = (() => {
     if (x.k === 'date') { const d = literalDate(x.v); return S(d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6, 8) + 'T' + d.slice(8, 10) + ':' + d.slice(10, 12) + ':' + d.slice(12, 14)); }
     return null;
   });
+  const WRONG_XML = { k: 'error', text: 'Ошибка преобразования данных XML' };
   def('xmlзначение xmlvalue', (a) => {
     if (a[0] && ['str', 'num', 'bool', 'date', 'undef'].includes(a[0].k)) return { k: 'error', text: "Несоответствие типов (параметр номер '1')" };
     if (!a[0] || a[0].k !== 'type' || !isS(a[1])) return null;
     const t = a[0].name.toLowerCase(), v = a[1].v.trim();
     if (t === 'строка' || t === 'string') return S(a[1].v);
-    if (t === 'число' || t === 'number') return /^-?\d+(\.\d+)?$/.test(v) ? N(Number(v)) : null;
-    if (t === 'булево' || t === 'boolean') return /^(true|1)$/i.test(v) ? B(true) : /^(false|0)$/i.test(v) ? B(false) : null;
+    if (t === 'число' || t === 'number') { const m = /^[-+]?(?:\d+\.?\d*|\.\d+)/.exec(v); return m ? numberIn(m[0]) : WRONG_XML; }
+    if (t === 'булево' || t === 'boolean') return /^(true|1)$/i.test(v) ? B(true) : /^(false|0)$/i.test(v) ? B(false) : WRONG_XML;
+    if (t === 'неопределено' || t === 'undefined') return { k: 'undef' };
     if (t === 'дата' || t === 'date') {
       const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}):(\d{2}))?/.exec(v);
-      return m ? D(m[1] + m[2] + m[3] + (m[4] || '00') + (m[5] || '00') + (m[6] || '00')) : null;
+      if (!m) return WRONG_XML;
+      const d = m[1] + m[2] + m[3] + (m[4] || '00') + (m[5] || '00') + (m[6] || '00');
+      if (secondsDate(dateSeconds(d)) !== d) return WRONG_XML;
+      // Half a second and more of the fraction is a second.
+      return D(/^T?[^.]*\.[5-9]/.test(v.slice(10)) ? secondsDate(dateSeconds(d) + 1) : d);
     }
     return null;
   });
 
   def('формат format', (a) => formatValue(a[0], a[1]));
   def('числопрописью numberinwords', (a) => (isN(a[0]) ? S(bi_numberInWords(a[0].v, isS(a[1]) ? a[1].v : '', isS(a[2]) ? a[2].v : '')) : null));
-  def('представлениепериода periodpresentation', (a) => (isD(a[0]) && isD(a[1]) ? S(bi_periodPresentation(a[0].v, a[1].v)) : null));
+  def('представлениепериода periodpresentation', (a) => {
+    if (!isD(a[0]) || !isD(a[1])) return null;
+    const spec = a[2] && a[2].k === 'str' ? a[2].v : '', from = literalDate(a[0].v), to = literalDate(a[1].v);
+    if (bi_periodOptions(spec).error) return { k: 'error', text: 'Ошибка в форматной строке' };
+    if (to < from && to !== '00010101000000') {
+      const at = (d) => d.slice(6, 8) + '.' + d.slice(4, 6) + '.' + d.slice(0, 4) + ' ' + Number(d.slice(8, 10)) + ':' + d.slice(10, 12) + ':' + d.slice(12, 14);
+      return { k: 'error', text: "Недопустимое значение параметра (параметр номер '2') (" + at(to) + ' < ' + at(from) + ')' };
+    }
+    return S(bi_periodPresentation(a[0].v, a[1].v, spec));
+  });
   return fns;
 })();
 
@@ -205,14 +246,20 @@ export function formatValue(value, spec) {
   const opts = new Map();
   for (const part of bi_splitFormat(spec && spec.k === 'str' ? spec.v : '')) {
     const eq = part.indexOf('=');
-    const key = (eq < 0 ? part : part.slice(0, eq)).trim().toUpperCase();
+    const written = (eq < 0 ? part : part.slice(0, eq)).trim(), key = written.toUpperCase();
+    // The names of a number's options are told by their case, those of a date are not.
+    if (written !== key && /^(Ч|N)/.test(key)) continue;
     let val = eq < 0 ? '' : part.slice(eq + 1).trim();
     if (/^'.*'$/.test(val) || /^".*"$/.test(val)) val = val.slice(1, -1);
-    if (key) opts.set(BI_ALIAS[key] || key, val);
+    // ЧН without a value is not given.
+    if (key && !(eq < 0 && /^(ЧН|NZ)$/.test(key))) opts.set(BI_ALIAS[key] || key, val);
   }
   const s = (v) => ({ k: 'str', v });
   if (value.k === 'num') return bi_formatNumber(value, opts);
   if (value.k === 'date') return bi_formatDate(value.v, opts);
+  const said = bi_language(opts.get('Л'));
+  if (!said) return null;
+  if (value.k === 'bool' && said !== 'ru') return said === 'de' ? null : s(value.v ? opts.get('БИ') ?? 'Yes' : opts.get('БЛ') ?? 'No');
   if (value.k === 'bool') return s(value.v ? (opts.has('БИ') ? opts.get('БИ') : 'Да') : (opts.has('БЛ') ? opts.get('БЛ') : 'Нет'));
   if (value.k === 'str') return value;
   if (value.k === 'undef' || value.k === 'null') return s('');
@@ -221,6 +268,14 @@ export function formatValue(value, spec) {
 
 const BI_ALIAS = { ND: 'ЧЦ', NFD: 'ЧДЦ', NS: 'ЧС', NDS: 'ЧРД', NGS: 'ЧРГ', NZ: 'ЧН', NLZ: 'ЧВН', NG: 'ЧГ', NN: 'ЧО', NF: 'ЧФ',
   DF: 'ДФ', DLF: 'ДЛФ', DE: 'ДП', BF: 'БЛ', BT: 'БИ', L: 'Л' };
+
+// Л: Russian, English of the States and of Britain, the numbers of German; one that is no language is the session's;
+// null — a language not known here.
+function bi_language(l) {
+  const [lang, land] = String(l || 'ru').toLowerCase().split('_');
+  if (lang === 'ru' || !/^[a-z]{2}$/.test(lang)) return 'ru';
+  return lang === 'en' ? (!land || land === 'us' ? 'en' : land === 'gb' ? 'en_gb' : null) : lang === 'de' && (!land || land === 'de') ? 'de' : null;
+}
 
 // The parts of a format string: ';' outside quotes.
 function bi_splitFormat(text) {
@@ -255,12 +310,15 @@ function bi_group(whole, spec, sep) {
 // digits and three zeros.
 function bi_formatNumber(value, opts) {
   const s = (v) => ({ k: 'str', v });
-  for (const k of opts.keys()) if (!['ЧЦ', 'ЧДЦ', 'ЧС', 'ЧРД', 'ЧРГ', 'ЧН', 'ЧВН', 'ЧГ', 'ЧО', 'ЧФ', 'Л'].includes(k)) return null;
+  const lang = bi_language(opts.get('Л'));
+  if (!lang) return null;
   let [d, sc] = decOf(value);
-  // Zero (the value itself, not one rounded to it) is an empty text or ЧН.
-  if (d === 0n) return s(opts.has('ЧН') ? opts.get('ЧН') : '');
-  if (opts.has('ЧС')) sc += Math.max(0, Number(opts.get('ЧС')) || 0);
-  const fd = opts.has('ЧДЦ') ? Math.max(0, Number(opts.get('ЧДЦ')) || 0) : null;
+  // ЧС: moved that many digits to the right, or to the left when negative.
+  if (opts.has('ЧС')) { const by = Math.trunc(Number(opts.get('ЧС')) || 0); if (by < 0) d *= biPow(-by); else sc += by; }
+  // ЧЦ without ЧДЦ is of a whole number.
+  const fd = opts.has('ЧДЦ') ? Math.max(0, Number(opts.get('ЧДЦ')) || 0) : opts.has('ЧЦ') ? 0 : null;
+  // Zero, or what is rounded to a whole one, is an empty text or ЧН; ЧН given empty shows the zero.
+  if ((d === 0n || (fd === 0 && decOf(decRound(decNum(d, sc), 0, 'up'))[0] === 0n)) && !(opts.has('ЧН') && !opts.get('ЧН'))) return s(opts.get('ЧН') || '');
   let x = decNum(d, sc);
   if (fd != null) x = decRound(x, fd, 'up');
   const n = x.d !== undefined ? (x.d < 0n ? -1 : x.d > 0n ? 1 : 0) : Math.sign(x.v);
@@ -268,13 +326,13 @@ function bi_formatNumber(value, opts) {
   let [whole, frac = ''] = decText(xd < 0n ? -xd : xd, xs, '.', '').split('.');
   if (fd != null) frac = frac.padEnd(fd, '0').slice(0, fd);
   // ЧЦ: the total digits; a number that does not fit is a row of 9.
-  if (opts.has('ЧЦ')) {
+  if (opts.has('ЧЦ') && Number(opts.get('ЧЦ')) > 0) {
     const room = Number(opts.get('ЧЦ')) - (fd || 0);
     if (whole.length > room && room >= 0) { whole = '9'.repeat(room); frac = '9'.repeat(fd || 0); }
     if (opts.has('ЧВН')) whole = whole.padStart(room, '0');
   }
-  whole = bi_group(whole, opts.has('ЧГ') ? opts.get('ЧГ') : '3,0', opts.has('ЧРГ') ? opts.get('ЧРГ') : BI_NBSP);
-  let text = whole + (frac ? (opts.has('ЧРД') ? opts.get('ЧРД') : ',') + frac : '');
+  whole = bi_group(whole, opts.has('ЧГ') ? opts.get('ЧГ') : '3,0', opts.get('ЧРГ') || (lang === 'ru' ? BI_NBSP : lang === 'de' ? '.' : ','));
+  let text = whole + (frac ? (opts.get('ЧРД') || (/^en/.test(lang) ? '.' : ',')) + frac : '');
   // A negative number rounded to zero has no sign.
   if (n < 0) {
     const mode = opts.get('ЧО') || '1';
@@ -286,15 +344,16 @@ function bi_formatNumber(value, opts) {
 
 function bi_formatDate(dv, opts) {
   const s = (v) => ({ k: 'str', v });
-  for (const k of opts.keys()) if (!['ДФ', 'ДЛФ', 'ДП', 'Л'].includes(k)) return null;
+  const lang = bi_language(opts.get('Л'));
+  if (!lang || lang === 'de') return null;
   const d = literalDate(dv);
   if (/^0+$/.test(d) || d === '00010101000000') return s(opts.get('ДП') ?? '');
   const p = { y: +d.slice(0, 4), mo: +d.slice(4, 6), d: +d.slice(6, 8), h: +d.slice(8, 10), mi: +d.slice(10, 12), s: +d.slice(12, 14) };
   const two = (x) => String(x).padStart(2, '0');
-  const dmy = two(p.d) + '.' + two(p.mo) + '.' + String(p.y).padStart(4, '0');
-  const hms = p.h + ':' + two(p.mi) + ':' + two(p.s);
-  const long = p.d + ' ' + BI_MONTHS_OF[p.mo - 1] + ' ' + p.y + ' г.';
-  if (opts.has('ДФ')) return s(bi_dateByPattern(opts.get('ДФ'), p));
+  const dmy = lang === 'en' ? p.mo + '/' + p.d + '/' + p.y : [two(p.d), two(p.mo), String(p.y).padStart(4, '0')].join(lang === 'ru' ? '.' : '/');
+  const hms = lang === 'en' ? (p.h % 12 || 12) + ':' + two(p.mi) + ':' + two(p.s) + (p.h < 12 ? ' AM' : ' PM') : (lang === 'ru' ? p.h : two(p.h)) + ':' + two(p.mi) + ':' + two(p.s);
+  const long = lang === 'en' ? BI_MONTHS_EN[p.mo - 1] + ' ' + p.d + ', ' + p.y : lang === 'en_gb' ? p.d + ' ' + BI_MONTHS_EN[p.mo - 1] + ' ' + p.y : p.d + ' ' + BI_MONTHS_OF[p.mo - 1] + ' ' + p.y + ' г.';
+  if (opts.has('ДФ')) return s(bi_dateByPattern(opts.get('ДФ'), p, lang !== 'ru'));
   switch ((opts.get('ДЛФ') || '').toUpperCase()) {
     case 'Д': case 'D': return s(dmy);
     case 'ДД': case 'DD': return s(long);
@@ -302,14 +361,16 @@ function bi_formatDate(dv, opts) {
     case 'ДВ': case 'DT': return s(dmy + ' ' + hms);
     case 'ДДВ': case 'DDT': return s(long + ' ' + hms);
     case '': return s(dmy + ' ' + hms);
-    default: return null;
+    default: return s(dmy + ' ' + hms);
   }
 }
 
 // ДФ: Latin and Russian letters (д d, М M, г y, Ч H, ч h, м m, с s, к q),
 // quoted text as is.
 const BI_DATE_LETTERS = { д: 'd', М: 'M', г: 'y', Ч: 'H', ч: 'h', м: 'm', с: 's', к: 'q' };
-function bi_dateByPattern(pattern, p) {
+const BI_MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const BI_WEEKDAYS_EN = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+function bi_dateByPattern(pattern, p, english = false) {
   const two = (x) => String(x).padStart(2, '0');
   const w = (new Date(Date.UTC(p.y, p.mo - 1, p.d)).getUTCDay() + 6) % 7;
   // Out of quotes, the Russian letters are the Latin ones.
@@ -323,6 +384,7 @@ function bi_dateByPattern(pattern, p) {
     HH: two(p.h), H: String(p.h), hh: two(p.h % 12 || 12), h: String(p.h % 12 || 12),
     mm: two(p.mi), m: String(p.mi), ss: two(p.s), s: String(p.s), tt: p.h < 12 ? 'AM' : 'PM', q: String(Math.floor((p.mo - 1) / 3) + 1),
   };
+  if (english) Object.assign(tokens, { MMMM: BI_MONTHS_EN[p.mo - 1], MMM: BI_MONTHS_EN[p.mo - 1].slice(0, 3), dddd: BI_WEEKDAYS_EN[w], ddd: BI_WEEKDAYS_EN[w].slice(0, 3) });
   return latin.replace(/'[^']*'|"[^"]*"|yyyy|yyy|yy|y|MMMM|MMM|MM|M|dddd|ddd|dd|d|HH|H|hh|h|mm|m|ss|s|tt|q/g,
     (m) => (m[0] === "'" || m[0] === '"' ? m.slice(1, -1) : tokens[m]));
 }
@@ -395,19 +457,52 @@ function bi_numberInWords(value, format, subject) {
 // «Март 2024 г.», a quarter «1 квартал 2024 г.», a year «2024 г.», whole
 // months «Январь 2024 г. - Июнь 2024 г.», whole days «05.03.2024 - 10.03.2024»,
 // else the two moments as Строка() gives them.
-export function bi_periodPresentation(from, to) {
-  const a = literalDate(from), b = literalDate(to);
+// The third parameter: ФП — the period from the year's start as «1 полугодие», «9 месяцев» (off only by
+// Ложь; { error } for a number), Л=en — in English.
+function bi_periodOptions(spec) {
+  const out = { full: false, en: false };
+  for (const part of String(spec || '').split(';')) {
+    const m = /^\s*([^=\s]+)\s*(?:=\s*(.*?)\s*)?$/.exec(part);
+    if (!m) continue;
+    const name = m[1].toLowerCase(), value = (m[2] || '').replace(/^['"]|['"]$/g, '').toLowerCase();
+    if (/^(фп|fp)$/.test(name) && m[2] !== undefined) { if (/^\d/.test(value)) return { error: true }; out.full = !/^(ложь|false)$/.test(value); }
+    else if (/^(л|l)$/.test(name)) out.en = /^en/.test(value);
+  }
+  return out;
+}
+export function bi_periodPresentation(from, to, spec = '') {
+  const a = literalDate(from), b = literalDate(to), { full, en } = bi_periodOptions(spec);
   const y = +a.slice(0, 4), m = +a.slice(4, 6), by = +b.slice(0, 4), bm = +b.slice(4, 6);
   const day = (d) => d.slice(6, 8) + '.' + d.slice(4, 6) + '.' + d.slice(0, 4);
   const moment = (d) => day(d) + ' ' + Number(d.slice(8, 10)) + ':' + d.slice(10, 12) + ':' + d.slice(12, 14);
   const lastDay = (yy, mm) => String(new Date(Date.UTC(yy, mm, 0)).getUTCDate()).padStart(2, '0');
-  const month = (mm, yy) => bi_cap(BI_MONTHS[mm - 1]) + ' ' + yy + ' г.';
+  const month = (mm, yy) => (en ? BI_MONTHS_EN[mm - 1] + ' ' + yy : bi_cap(BI_MONTHS[mm - 1]) + ' ' + yy + ' г.');
+  const year = (yy) => (en ? yy + ' year' : yy + ' г.');
+  const quarter = (mm, yy) => (en ? Math.ceil(mm / 3) + ' quarter of ' + yy : Math.ceil(mm / 3) + ' квартал ' + yy + ' г.');
+  const oneDay = (d) => {
+    const yy = +d.slice(0, 4), mm = +d.slice(4, 6), dd = +d.slice(6, 8);
+    if (!en) return dd + ' ' + BI_MONTHS_OF[mm - 1] + ' ' + yy + ' г.';
+    return BI_WEEKDAYS_EN[(new Date(Date.UTC(yy, mm - 1, dd)).getUTCDay() + 6) % 7] + ', ' + BI_MONTHS_EN[mm - 1] + ' ' + dd + ', ' + yy;
+  };
+  // An empty side is open: the other one is the largest period that starts or ends there.
+  const none = '00010101000000';
+  if (a === none && b === none) return '';
+  if (b === none) {
+    if (a.slice(8) !== '000000') return moment(a) + ' - ...';
+    return (a.slice(4, 8) === '0101' ? year(y) : a.slice(6, 8) !== '01' ? oneDay(a) : (m - 1) % 3 === 0 ? quarter(m, y) : month(m, y)) + ' - ...';
+  }
+  if (a === none) {
+    if (b.slice(8) !== '235959') return '... - ' + moment(b);
+    return '... - ' + (b.slice(4, 8) === '1231' ? year(by) : b.slice(6, 8) !== lastDay(by, bm) ? oneDay(b) : bm % 3 === 0 ? quarter(bm, by) : month(bm, by));
+  }
   if (a.slice(8) !== '000000' || b.slice(8) !== '235959') return moment(a) + ' - ' + moment(b);
-  if (a.slice(0, 8) === b.slice(0, 8)) return +a.slice(6, 8) + ' ' + BI_MONTHS_OF[m - 1] + ' ' + y + ' г.';
+  if (a.slice(0, 8) === b.slice(0, 8)) return oneDay(a);
   if (a.slice(6, 8) === '01' && b.slice(6, 8) === lastDay(by, bm)) {
     if (y === by && m === bm) return month(m, y);
-    if (y === by && (m - 1) % 3 === 0 && bm === m + 2) return ((m - 1) / 3 + 1) + ' квартал ' + y + ' г.';
-    if (y === by && m === 1 && bm === 12) return y + ' г.';
+    if (y === by && (m - 1) % 3 === 0 && bm === m + 2) return quarter(m, y);
+    if (y === by && m === 1 && bm === 12) return year(y);
+    if (full && y === by && m === 1 && bm === 6) return en ? '1-st half year of ' + y : '1 полугодие ' + y + ' г.';
+    if (full && y === by && m === 1 && bm === 9) return en ? '9 months of ' + y : '9 месяцев ' + y + ' г.';
     return month(m, y) + ' - ' + month(bm, by);
   }
   return day(a) + ' - ' + day(b);
@@ -474,10 +569,10 @@ Object.assign(GLOBAL_FUNCTIONS, (() => {
 function bi_jsonString(s) {
   s = String(s);
   let i = 0;
-  for (const n = s.length; i < n; i++) { const c = s.charCodeAt(i); if (c < 32 || c === 34 || c === 92) break; }
+  for (const n = s.length; i < n; i++) { const c = s.charCodeAt(i); if (c < 32 || c === 34 || c === 92 || c === 0x2028 || c === 0x2029) break; }
   if (i === s.length) return '"' + s + '"';
-  return '"' + s.replace(/[\\"\u0000-\u001f]/g, (c) => (c === '"' ? '\\"' : c === '\\' ? '\\\\' : c === '\n' ? '\\n' : c === '\r' ? '\\r'
-    : '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))) + '"';
+  return '"' + s.replace(/[\\"\u0000-\u001f\u2028\u2029]/g, (c) => (c === '"' ? '\\"' : c === '\\' ? '\\\\' : c === '\n' ? '\\n' : c === '\r' ? '\\r'
+    : '\\u' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0'))) + '"';
 }
 
 // JSON as ЗаписатьJSON writes it. By default a line per value (CR LF), no
@@ -485,7 +580,8 @@ function bi_jsonString(s) {
 // either), the indent of each level and \uXXXX for characters beyond ASCII.
 export const JSON_DEFAULT = Object.freeze({ nl: '\r\n', indent: '', ascii: false });
 
-export function jsonFormat(nl, indent, ascii) { return { nl, indent, ascii }; }
+// more — what else ПараметрыЗаписиJSON say: quote (of strings), escape (a RegExp of characters as \uXXXX), slash, planes.
+export function jsonFormat(nl, indent, ascii, more) { return { nl, indent, ascii, ...more }; }
 
 // A string with characters beyond ASCII as \uXXXX (ЭкранированиеСимволовJSON.СимволыВнеASCII).
 function bi_jsonAscii(text) {
@@ -493,13 +589,22 @@ function bi_jsonAscii(text) {
   for (const c of text) {
     for (let i = 0; i < c.length; i++) {
       const code = c.charCodeAt(i);
-      out += code > 0x7f ? String.fromCharCode(92) + 'u' + code.toString(16).padStart(4, '0') : c[i];
+      out += code > 0x7f ? String.fromCharCode(92) + 'u' + code.toString(16).toUpperCase().padStart(4, '0') : c[i];
     }
   }
   return out;
 }
 
-const bi_jsonText = (t, fmt) => (fmt.ascii ? bi_jsonAscii(bi_jsonString(t)) : bi_jsonString(t));
+function bi_jsonText(t, fmt) {
+  let out = bi_jsonString(t);
+  if (fmt.quote) out = fmt.quote + out.slice(1, -1) + fmt.quote;
+  if (fmt.escape) out = out[0] + out.slice(1, -1).replace(fmt.escape, (c) => '\\u' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')) + out[0];
+  if (fmt.bare) out = out.replace(/\\u202[89]/g, (c, at, all) => (/(?:^|[^\\])(?:\\\\)*$/.test(all.slice(0, at)) ? String.fromCharCode(parseInt(c.slice(2), 16)) : c));
+  if (fmt.slash) out = out.replace(/\//g, '\\/');
+  if (fmt.planes) out = out.replace(/[\ud800-\udfff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).toUpperCase());
+  return fmt.ascii ? bi_jsonAscii(out) : out;
+}
+export const jsonKey = bi_jsonText;
 // A container: its items a line each (indented by the level), or one line without breaks.
 function bi_jsonBox(open, close, parts, fmt, depth) {
   if (!parts.length) return open + close;
@@ -508,12 +613,30 @@ function bi_jsonBox(open, close, parts, fmt, depth) {
   return open + fmt.nl + parts.map((p) => pad + p).join(',' + fmt.nl) + fmt.nl + fmt.indent.repeat(depth) + close;
 }
 
+// A number as JSON and XML write it: all its digits, no exponent.
+export function numberOut(x) {
+  if (x.d !== undefined) return decText(x.d, x.s, '.', '');
+  const t = String(x.v), n = /e/.test(t) ? decParse(t) : null;
+  return n && n.d !== undefined ? decText(n.d, n.s, '.', '') : t;
+}
+// A number of a text («12», «-0.5», «1.5e3»), no digit of it lost.
+export function numberIn(text) {
+  const e = /[eE]([-+]?\d+)$/.exec(text);
+  return (e && Math.abs(Number(e[1])) > 300) || !/^[-+]?[\d.]+(?:[eE][-+]?\d+)?$/.test(text) ? { k: 'num', v: Number.isFinite(Number(text)) ? Number(text) : 0 } : decParse(text);
+}
+// JSON.parse with the numbers a double cannot hold kept as their text (JsonNumber).
+export class JsonNumber { constructor(text) { this.text = text; } }
+export function jsonParse(text) {
+  if (!/\d[\d.]{14}|\d[eE]/.test(text)) return JSON.parse(text);
+  return JSON.parse(text, (key, value, context) => (typeof value === 'number' && context && context.source !== undefined ? new JsonNumber(context.source) : value));
+}
+
 export function jsonOf(v, force, fmt = JSON_DEFAULT, depth = 0) {
   const x = force(v);
   if (!x) return 'null';
   switch (x.k) {
     case 'str': return bi_jsonText(x.v, fmt);
-    case 'num': return String(x.v);
+    case 'num': return numberOut(x);
     case 'bool': return x.v ? 'true' : 'false';
     case 'undef': case 'null': return 'null';
     case 'date': { const d = literalDate(x.v); return '"' + d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6, 8) + 'T' + d.slice(8, 10) + ':' + d.slice(10, 12) + ':' + d.slice(12, 14) + '"'; }
@@ -528,7 +651,7 @@ export function jsonOf(v, force, fmt = JSON_DEFAULT, depth = 0) {
       // Every value is written (forced) before a field of no JSON fails the whole.
       const fields = [];
       let failed = false;
-      for (const f of x.map.values()) {
+      for (const f of mapFields(x)) {
         const value = jsonOf(f.value, force, fmt, depth + 1);
         if (value === null) failed = true;
         else if (!failed) fields.push(bi_jsonText(f.key && f.key.k !== 'str' ? String(f.key.v ?? f.name) : f.name, fmt) + (fmt.nl ? ': ' : ':') + value);
@@ -609,6 +732,18 @@ function decOfDouble(v) {
   const d = BigInt(whole + f);
   return [neg ? -d : d, f.length];
 }
+
+// A number by its text («-12.5», «1.5e+30»), all its digits kept.
+export function decParse(text) {
+  const [t, e = '0'] = String(text).toLowerCase().split('e'), neg = t.startsWith('-');
+  const [whole, frac = ''] = t.replace(/^[-+]/, '').split('.'), f = frac.replace(/0+$/, '');
+  let d = BigInt((whole || '0') + f), s = f.length - Number(e);
+  if (s < 0) { d *= biPow(-s); s = 0; }
+  if (neg) d = -d;
+  return s === 0 && d <= BI_SAFE && d >= -BI_SAFE ? { k: 'num', v: Number(d) } : decNum(d, s);
+}
+// A result of floating point: 15 significant digits.
+const decDoubled = (v) => decParse(v.toPrecision(15));
 
 const BI_E9 = 1000000000n;
 function biTrim(d, s) {
@@ -837,4 +972,4 @@ Object.assign(GLOBAL_FUNCTIONS, REGEX_FUNCTIONS);
 // Buffers, Base64 and Hex forms, encodings (bsl-binary.mjs).
 Object.assign(GLOBAL_FUNCTIONS, BINARY_FUNCTIONS);
 // СтрокаСЧислом, URL, XML types and characters, JSON dates (bsl-platform.mjs).
-Object.assign(GLOBAL_FUNCTIONS, PLATFORM_FUNCTIONS);
+Object.assign(GLOBAL_FUNCTIONS, PLATFORM_FUNCTIONS, TITLE_FUNCTIONS);

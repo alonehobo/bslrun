@@ -12,6 +12,9 @@
 // Остатки, Обороты, ОстаткиИОбороты and ОборотыДтКт come as the platform builds them: grouped by the dimensions
 // the query reads, resources summed, a row whose resources are all zero left out.
 import { canonRef, refSpelling, refTypeOf } from './mocks.mjs';
+import { columnPath, isEnglish, presentedPath, queryTableName, russianAttribute } from './bsl-names.mjs';
+import { qrFieldNames } from './query-result-types.mjs';
+import { needsOfSelect } from './mock-needs.mjs';
 
 export class QueryGap extends Error {
   constructor(kind, name) { super((kind === 'table' ? 'Нет таблицы ' : kind === 'param' ? 'Нет параметра &' : kind === 'order' ? 'Не известен порядок видов ссылок ' : 'Нет поля ') + name); this.kind = kind; this.name = name; }
@@ -19,6 +22,8 @@ export class QueryGap extends Error {
 export class QueryUnsupported extends Error {}
 // The platform's own error of a query, raised where it is run.
 export class QueryFailure extends Error {}
+// An operand of a type the operation does not take (checked in 1C 8.5.4: Булево is no number, a number is no string).
+const qTakes = (said, kinds, ...values) => { for (const v of values) if (!qIsNull(v) && ['bool', 'num', 'str', 'date', 'undef'].includes(v.k) && !kinds.includes(v.k)) throw new QueryFailure('Неверные параметры "' + said + '"'); };
 // «{(строка, колонка)}: текст» with <<?>> before the name after the word; undefined — the place not certain.
 function qPlaced(source, words, name, message) {
   return qMarked(source, new RegExp('(?<![\\p{L}\\d_])(?:' + words + ')\\s+(?=' + name + '(?![\\p{L}\\d_]))', 'giu'), message);
@@ -26,10 +31,56 @@ function qPlaced(source, words, name, message) {
 // The same at the end of the only match of a pattern.
 function qMarked(source, pattern, message) {
   const hits = [...String(source || '').matchAll(pattern)];
-  if (hits.length !== 1) return undefined;
-  const at = hits[0].index + hits[0][0].length;
+  return hits.length === 1 ? qAt(source, hits[0].index + hits[0][0].length, message) : undefined;
+}
+function qAt(source, at, message) {
   const before = source.slice(0, at);
-  return '{(' + before.split('\n').length + ', ' + (at - before.lastIndexOf('\n')) + ')}: ' + message + '\n' + before + '<<?>>' + source.slice(at);
+  // The platform shows the line of the place alone, without its indent.
+  const from = before.lastIndexOf('\n') + 1, to = source.indexOf('\n', at);
+  return '{(' + before.split('\n').length + ', ' + (at - from + 1) + ')}: ' + message + '\n' + before.slice(from).trimStart() + '<<?>>' + source.slice(at, to < 0 ? source.length : to).trimEnd();
+}
+
+// What 1C says of a text the parser refused (8.5.4); null — the refusal has no known words there.
+export function queryTextError(source, e) {
+  if (!e || !e.sdblParse || !(e.sdblLine > 0)) return null;
+  const text = String(source), lines = text.split('\n');
+  const at = lines.slice(0, e.sdblLine - 1).reduce((n, l) => n + l.length + 1, 0) + e.sdblColumn - 1;
+  // A character the language has not takes what follows it, up to a space, a comma or a bracket.
+  const odd = /^[:#$@!?~`^%\\][^\s,()]*/.exec(text.slice(at)), token = odd ? odd[0] : text.slice(at, at + (e.sdblLength || 0)), head = String(e.message).split('. Получено')[0], syntax = 'Синтаксическая ошибка' + (token ? ' "' + token + '"' : '');
+  const word = (/([\p{L}]+)\s*$/u.exec(text.slice(0, at)) || [])[1] || '';
+  const said = /^Ожидается ВЫБРАТЬ|ожидается ВЫБРАТЬ$/.test(head) ? 'Ожидается выражение "ВЫБРАТЬ"'
+    : /СОЕДИНЕНИ/i.test(head) || (/ожидается ПО$|^Ожидается ПО/i.test(head) && !/^(СГРУППИРОВАТЬ|УПОРЯДОЧИТЬ|GROUP|ORDER)$/i.test(word)) ? (token ? null : 'Ожидается имя таблицы')
+    : /ожидается ПО$|^Ожидается ПО(?![\p{L}])/iu.test(head) ? 'Ожидается выражение "ПО"'
+    : /КОНЕЦ/.test(head) && !token ? 'Ожидается выражение "КОНЕЦ"'
+    : /^Лишняя закрывающая скобка/.test(head) ? syntax
+    : /^Не закрыта скобка/.test(head) && !/[^\s]/.test(text.slice(at + 1).replace(/^[^)]*$/, '')) ? 'Ожидается выражение ")"'
+    : /^Ожидается имя таблицы/.test(head) ? (token ? null : 'Неверное присоединение')
+    : /^Ожидается (имя|псевдоним)/.test(head) ? (/^(ПОМЕСТИТЬ|УНИЧТОЖИТЬ|INTO|DROP)$/i.test(word) ? syntax : token ? null : 'Ожидается имя')
+    : /^(Ожидается выражение|Синтаксическая ошибка|Ожидается запятая)/.test(head) ? syntax : null;
+  return said && qAt(text, /^Не закрыта скобка/.test(head) ? text.length : at, said);
+}
+
+// A word of the language after КАК is no name (the same list in 1C 8.3.27 and 8.5.4).
+const Q_RESERVED = /(?<![\p{L}\d_.&])(?:КАК|AS)\s+(?=(?:В|Из|Как|По|И|Не|Или|Есть|Где|Для|Первые|Выбор|Когда|Иначе|Тогда|Между|Подобно|Общие|Поместить|Автоупорядочивание|Возр|Убыв|Различные|Разрешенные|Внутреннее|Периодами|Только|Спецсимвол|Выразить|Null|Истина|Ложь|Неопределено|In|As|By|On|And|Is|Of|Top|Or|Not|From|Where|Case|When|Then|Else|Between|Like|Into|Autoorder|Asc|Desc|Distinct|Allowed|Inner|Overall|Only|Periods|Escape|Cast|For|True|False|Undefined)(?![\p{L}\d_]))/iu;
+export function queryReservedName(source) {
+  const text = String(source), m = Q_RESERVED.exec(text.replace(/"(?:[^"]|"")*"|\/\/[^\n]*/g, (x) => x.replace(/[^\n]/g, ' ')));
+  return m ? qAt(text, m.index + m[0].length, 'Ожидается имя') : null;
+}
+
+// The first table of the configuration that is not there: «Таблица не найдена». exists(name) -> false when it is known so.
+export function queryTableMissing(source, ast, exists) {
+  let first = null;
+  const walk = (x) => {
+    if (!x || typeof x !== 'object') return;
+    if (Array.isArray(x)) { x.forEach(walk); return; }
+    if (x.type === 'Table' && typeof x.name === 'string' && !exists(x.name)) {
+      const at = String(source).toLowerCase().indexOf(x.name.toLowerCase());
+      if (at >= 0 && (!first || at < first.at)) first = { at, name: x.name };
+    }
+    for (const v of Object.values(x)) walk(v);
+  };
+  walk(ast.queries);
+  return first && qAt(source, first.at, 'Таблица не найдена "' + first.name + '"');
 }
 
 // A parameter that is no value of a query — an object of the base, a collection — is refused before the rows are read,
@@ -42,7 +93,12 @@ function qCheckParameters(q, env) {
     const v = env.param(String(e.name));
     return list && v && v.k === 'array' ? v.items.some((x) => x && x.k === 'rec' && !!x.db) : qObject(v);
   };
-  const refuse = (e, pattern, message) => { throw new QueryFailure(qMarked(env.source, new RegExp(pattern.replace('NAME', '&' + e.name + '(?![\\p{L}\\d_])'), 'giu'), message) || message); };
+  // The first of them in the text is told of.
+  let first = null;
+  const refuse = (e, pattern, message) => {
+    const hit = new RegExp(pattern.replace('NAME', '&' + e.name + '(?![\\p{L}\\d_])'), 'iu').exec(String(env.source || '')), at = hit ? hit.index + hit[0].length : Infinity;
+    if (!first || at < first.at) first = { at, message: hit ? qAt(env.source, at, message) : message };
+  };
   const walk = (x) => {
     if (!x || typeof x !== 'object') return;
     if (Array.isArray(x)) { x.forEach(walk); return; }
@@ -56,6 +112,7 @@ function qCheckParameters(q, env) {
     for (const v of Object.values(x)) walk(v);
   };
   walk(q);
+  if (first) throw new QueryFailure(first.message);
 }
 
 const Q_NULL = { k: 'null' };
@@ -71,9 +128,9 @@ const Q_REF_ROWS = new WeakMap(); // a table's rows -> { map: reference -> its r
 const qNum = (v) => ({ k: 'num', v: Number.isInteger(v) ? v : Number(v.toPrecision(15)) });
 const qStr = (v) => ({ k: 'str', v });
 const qBool = (v) => ({ k: 'bool', v });
-const qIsNull = (v) => !v || v.k === 'null';
+export const qIsNull = (v) => !v || v.k === 'null';
 // A table: { columns: [name], rows: [Map lname -> value] }.
-const qTable = (columns, rows) => ({ columns, rows });
+export const qTable = (columns, rows) => ({ columns, rows });
 
 // The tables of a data set: { "Документ.Заказ": [{ Поле: value }] } -> Map canonical name -> table.
 // value: the data set's value as the interpreter takes it (mocks.mjs mockValue).
@@ -95,7 +152,7 @@ export function mockTables(given, value) {
       }
       return row;
     });
-    out.set(tableKey(name), qTable(columns, list));
+    out.set(tableKey(queryTableName(name)), qTable(columns, list));
   }
   return out;
 }
@@ -108,9 +165,21 @@ export function tableKey(name) { return canonRef(String(name).replace(/\s+/g, ''
 // temp (Map lname -> table, kept between packages of one МенеджерВременныхТаблиц),
 // attribute(ref, field) -> value | undefined (an object's attribute from the data set) }.
 // -> [table | null] — a result of each query of the package (null: УНИЧТОЖИТЬ).
+// УПОРЯДОЧИТЬ ПО Товары.НомерСтроки over a nested table orders the rows of that table, not of the result (checked in 1C 8.3.27).
+function qNestedOrder(q, fields) {
+  const by = new Map(), rest = [];
+  for (const it of q.orderBy) {
+    const p = it.expression.type === 'CompoundIdentifier' && it.expression.parts.length > 1 ? it.expression.parts : null, l = p && p[p.length - 2].toLowerCase();
+    const f = p && fields.find((x) => x.expression.type === 'TableProjection' && (x.name.toLowerCase() === l || (x.expression.expression.parts || []).at(-1)?.toLowerCase() === l));
+    if (f) by.set(f, [...(by.get(f) || []), { ...it, expression: { type: 'CompoundIdentifier', parts: [f.expression.expression.parts.at(-1), p[p.length - 1]] } }]); else rest.push(it);
+  }
+  return by.size ? { q: { ...q, orderBy: rest.length ? rest : null }, fields: fields.map((f) => (by.has(f) ? { ...f, expression: { ...f.expression, orderBy: by.get(f) } } : f)) } : { q, fields };
+}
 export function runQueryPackage(ast, env) {
   if (env.generator) env.generator.prepare(ast, (name) => env.param(name));
   const run = new qQueryRun(env);
+  // A single query puts its table nowhere (checked in 1C 8.3.27); a package has a manager of its own.
+  if (env.ownTemp && ast.queries.length === 1 && ast.queries[0].into) throw new QueryFailure('Не установлен менеджер временных таблиц');
   return ast.queries.map((q) => {
     const noTable = (words, name, message) => {
       // Tables of a manager given from outside may be there.
@@ -124,7 +193,10 @@ export function runQueryPackage(ast, env) {
     }
     if (q.type !== 'Select') throw new QueryUnsupported('Вид запроса ' + q.type);
     qCheckParameters(q, env);
-    const result = run.select(q);
+    run.gaps = env.needs ? [] : null;
+    let result;
+    try { result = run.select(q); } catch (e) { throw run.gaps && run.gaps.length ? run.gaps[0] : e; }
+    if (run.gaps && run.gaps.length) throw run.gaps[0];
     if (q.into) {
       const key = String(q.into).toLowerCase();
       const was = q.append ? env.temp.get(key) : null;
@@ -134,6 +206,7 @@ export function runQueryPackage(ast, env) {
       const table = was ? qTable(was.columns, [...was.rows, ...result.rows.map((r) => { const own = [...r.values()]; return new Map(was.columns.map((c, i) => [c.toLowerCase(), own[i]])); })]) : { ...result };
       table.unique = was ? was.unique : qUniqueSets(q);
       for (const set of table.unique) qCheckUnique(table, set);
+      table.shownName = String(q.into);
       env.temp.set(key, table);
       if (env.inner) return table;
       return { ...qTable(['Количество'], [new Map([['количество', qNum(result.rows.length)]])]), placed: true };
@@ -143,19 +216,22 @@ export function runQueryPackage(ast, env) {
 }
 
 class qQueryRun {
-  constructor(env) { this.env = env; }
+  constructor(env) { this.env = env; this.gaps = null; }
+  // An attribute of an object not given throws at once here: the caller looks whether it is known.
+  known(fn) { const was = this.gaps; this.gaps = null; try { return fn(); } finally { this.gaps = was; } }
 
   // A source: rows of its alias, { alias, columns, rows }. reads: what the ВЫБРАТЬ reads of its sources (qReads).
   source(clause, reads) {
     const src = clause.source;
     let table;
-    if (src.type === 'Subquery') table = this.select(src.query);
+    if (src.type === 'Subquery') table = (this.ready && this.ready.get(src)) || this.select(src.query);
+    else if (src.type === 'GivenRows') { const all = this.tableOf(src.name); table = { ...all, rows: src.rows }; }
     else if (src.type === 'Table') table = this.virtualOf(src, clause.alias, reads) || this.tableOf(src.name);
     else throw new QueryUnsupported('Источник ' + src.type);
     // Without КАК: Справочник.Х is Х, РегистрНакопления.Х.Остатки is ХОстатки.
     const alias = qAliasOf(clause);
     if (reads && src.type === 'Table' && qGroupedVirtual(src.name)) table = this.groupedVirtual(table, alias, reads, src.name, (src.params || []).some((p) => p && p.type === 'Identifier' && /^(авто|auto)$/i.test(p.name)));
-    return { alias, name: src.type === 'Table' ? src.name : alias, columns: table.columns, rows: table.rows, table };
+    return { alias, name: src.type === 'Table' || src.type === 'GivenRows' ? src.name : alias, columns: table.columns, rows: table.rows, table };
   }
 
   // Остатки, Обороты, ОстаткиИОбороты as the platform gives them: grouped by the dimensions the query reads
@@ -333,7 +409,7 @@ class qQueryRun {
     const holds = (table) => (r) => {
       if (!condition) return true;
       const source = { alias: '', name: parts.slice(0, 2).join('.'), columns: table.columns, rows: table.rows, table };
-      try { return this.truth(this.eval(condition, { env: new Map([['', r]]), sources: [source] })) === true; }
+      try { return (given ? this.known(() => this.truth(this.eval(condition, { env: new Map([['', r]]), sources: [source] }))) : this.truth(this.eval(condition, { env: new Map([['', r]]), sources: [source] }))) === true; }
       // Rows given without a field of the condition: taken as chosen by it.
       catch (e) { if (e instanceof QueryGap && e.kind === 'field' && given) return true; throw e; }
     };
@@ -524,6 +600,8 @@ class qQueryRun {
 
   // A value table (or an array of structures) given as a parameter: ВЫБРАТЬ … ИЗ &Таблица.
   paramTable(v, name) {
+    // Неопределено or a plain value in place of a table.
+    if (v && !v.mock && ['undef', 'str', 'num', 'bool', 'date'].includes(v.k)) throw new QueryFailure('Неверные параметры "' + name.slice(1) + '"');
     if (!v || v.k !== 'array') throw new QueryUnsupported('Параметр ' + name + ' не таблица значений');
     const columns = v.columnNames ? [...v.columnNames.values()] : [];
     const rows = v.items.map((item) => {
@@ -660,6 +738,11 @@ class qQueryRun {
         const i = (s.fields || []).findIndex((f) => qPathOf(f.expression) === path);
         if (i >= 0 && result.columns[i]) return { type: 'Identifier', name: result.columns[i] };
       }
+      // An expression the first query selects is its column (УПОРЯДОЧИТЬ ПО МАКСИМУМ(Т.Дата)).
+      if (!path && e && !/^(Identifier|Literal)$/.test(e.type)) {
+        const key = qExprText(e), i = (q.fields || []).findIndex((f) => f.expression && qExprText(f.expression) === key);
+        if (i >= 0 && result.columns[i]) return { type: 'Identifier', name: result.columns[i] };
+      }
       return e;
     };
     if (last && last.orderBy) result = qTable(result.columns, this.orderOutput(result, last.orderBy.map((it) => ({ ...it, expression: column(it.expression) }))));
@@ -702,6 +785,13 @@ class qQueryRun {
       for (const f of fields) row.set(f.key, this.eval(f.expression, { env: envs[0] || new Map([['', null]]), sources: [source], group: envs }));
       return row;
     };
+    const places = new Map();
+    const placeOf = (key) => {
+      if (!places.has(key)) { const place = new Map(); for (const r of table.rows) { const k = qValueKey(r.get(key)); if (!place.has(k)) place.set(k, place.size); } places.set(key, place); }
+      return places.get(key);
+    };
+    // Those the records are sorted by keep the order of their group.
+    const ordered = new Set(orderBy.flatMap((o) => table.columns.filter((c, n) => c.toLowerCase() === String(nameOf(o.expression) || '').toLowerCase() || ((q.fields || [])[n] && JSON.stringify(q.fields[n].expression).toLowerCase() === JSON.stringify(o.expression).toLowerCase()))).map((c) => c.toLowerCase()));
     const build = (rows, i, path) => {
       if (i >= groups.length) return rows.map((row) => ({ type: 'detail', name: '', level: base + groups.length, row, details: [row], children: [], next: i }));
       const g = groups[i];
@@ -711,7 +801,8 @@ class qQueryRun {
         const own = new Map(path).set(g.key, value);
         return { type: 'group', name: g.name, level: base + i + depth, row: totalRow(list, own), details: list, children: deeper(build(list, i + 1, own), depth), path: own, next: i + 1 };
       };
-      if (!g.hier) return [...parts.values()].map((list) => group(list, list[0].get(g.key), 0));
+      // The values stand as they first come in the whole result, not in their group (checked in 1C 8.5.4).
+      if (!g.hier) return [...parts.entries()].sort(ordered.has(g.key) ? () => 0 : (a, b) => placeOf(g.key).get(a[0]) - placeOf(g.key).get(b[0])).map(([, list]) => group(list, list[0].get(g.key), 0));
       return this.hierarchyOf(g, rows, sortKey(g), group, (list, value, depth, children) => ({ type: 'hier', name: g.name, level: base + i + depth, row: totalRow(list, new Map(path).set(g.key, value)),
         details: list, children, path: new Map(path), next: -1, group: i }));
     };
@@ -828,11 +919,25 @@ class qQueryRun {
     return make(root.children, 0);
   }
 
-  parentOf(v) { return this.deref(v, 'Родитель'); }
+  // Parents that go round (made-up data, a mistake of the mock) end at the value the ring began with.
+  parentOf(v) {
+    const ref = (x) => !!x && x.k === 'mdenum' && !qEmptyRef(x), key = ref(v) ? qValueKey(v) : null;
+    if (key === null) return this.deref(v, 'Родитель');
+    this.parents ||= new Map();
+    if (!this.parents.has(key)) {
+      const parent = this.deref(v, 'Родитель'), seen = new Set();
+      let up = parent;
+      // A parent further up that is not known is not asked for here.
+      const over = (x) => { try { return this.deref(x, 'Родитель'); } catch (e) { if (e instanceof QueryGap) return null; throw e; } };
+      while (ref(up) && qValueKey(up) !== key && !seen.has(qValueKey(up))) { seen.add(qValueKey(up)); up = this.parents.get(qValueKey(up)) || over(up); }
+      this.parents.set(key, ref(up) && qValueKey(up) === key ? Q_NULL : parent);
+    }
+    return this.parents.get(key);
+  }
   isFolder(v) { const f = this.deref(v, 'ЭтоГруппа'); return f && f.k === 'bool' ? f.v : false; }
   // АВТОУПОРЯДОЧИВАНИЕ of references: folders, then the presentation.
   autoKey(v) {
-    const read = (f) => { try { return this.deref(v, f); } catch (e) { if (e instanceof QueryGap) return Q_NULL; throw e; } };
+    const read = (f) => { try { return this.known(() => this.deref(v, f)); } catch (e) { if (e instanceof QueryGap) return Q_NULL; throw e; } };
     const folder = read('ЭтоГруппа');
     const name = read('Наименование');
     return [qNum(folder.k === 'bool' && folder.v ? 0 : 1), qIsNull(name) ? qStr(v.text) : name];
@@ -864,9 +969,14 @@ class qQueryRun {
       const named = (list) => (list || []).flatMap((c) => (c.source.type === 'JoinedTable' ? named(c.source.clauses) : [{ alias: qAliasOf(c), name: c.source.type === 'Table' ? c.source.name : '', columns: [] }]).concat(named(c.joins)));
       return qTable(this.expandFields(q.fields, named(q.from)).map((f) => f.name), []);
     }
-    const { sources, rows } = this.fromRows(q.from, qReads(q), q.where);
-    const filtered = q.where ? rows.filter((env) => this.truth(this.eval(q.where, { env, sources })) === true) : rows;
-    const fields = this.expandFields(q.fields, sources);
+    // What the query reads of the base (mock-needs.mjs), by the values its parameters have now.
+    if (this.env.needs) { const own = this.known(() => needsOfSelect(this, q)); this.ready = new Map([...(this.ready || []), ...own]); }
+    const none = Number(q.top) === 0 && q.top !== null && q.top !== undefined, { sources, rows } = this.fromRows(q.from, qReads(q), none || (q.where && this.env.star && qSectionReads(q.where)) ? null : q.where);
+    if (none) return qTable(this.expandFields(q.fields, sources, q).map((f) => f.name), []);
+    const bySection = q.where && this.env.star && qSectionReads(q.where) ? this.sectionsOf(q.where, sources) : [];
+    const filtered = bySection.length ? rows.filter((env) => this.sectionFilter(q.where, { env, sources }, bySection)) : q.where ? rows.filter((env) => this.truth(this.eval(q.where, { env, sources })) === true) : rows;
+    let fields = this.expandFields(q.fields, sources, q);
+    if (q.orderBy && fields.some((f) => f.expression.type === 'TableProjection')) ({ q, fields } = qNestedOrder(q, fields));
     const grouped = (q.groupBy && q.groupBy.length) || fields.some((f) => qHasAggregate(f.expression)) || (q.having && qHasAggregate(q.having));
     let out = [];
     if (grouped) {
@@ -908,32 +1018,65 @@ class qQueryRun {
   }
 
   // * and Т.* expanded to the sources' columns; a field's name: its alias, its last name, else ПолеN.
-  expandFields(fields, sources) {
+  // A query 1C does not run because of a table it reads.
+  refused(table, message) {
+    const text = qPlaced(this.env.source, 'ИЗ|FROM|СОЕДИНЕНИЕ|JOIN', table, message);
+    if (text) throw new QueryFailure(text);
+    throw new QueryUnsupported(message);
+  }
+
+  expandFields(fields, sources, q = null) {
     const out = [];
-    const used = new Set();
     let unnamed = 0;
     // Т.Сделка.Сумма without КАК is СделкаСумма.
     const pathName = (parts) => {
       const l = parts.map((x) => x.toLowerCase()), s = sources.find((x) => x.alias === l[0]);
       const full = !s && sources.map((x) => String(x.name).toLowerCase().split('.')).find((n) => n.length > 1 && n.length < l.length && n.every((x, i) => x === l[i]));
-      return parts.slice(s ? 1 : full ? full.length : 0).join('');
+      return columnPath(parts.slice(s ? 1 : full ? full.length : 0));
     };
-    const name = (n) => { let x = n, i = 1; while (used.has(x.toLowerCase())) x = n + i++; used.add(x.toLowerCase()); return x; };
+    const name = (n, given = false) => ({ name: n, given });
+    const fieldsOf = (s) => (this.env.star && s.table && !s.table.temporary && /\./.test(String(s.name || '')) && this.env.star(s.name, s.columns)) || s.columns;
+    // A tabular section under a star is a nested table; a temporary table, РАЗЛИЧНЫЕ and ОБЪЕДИНИТЬ take none (checked in 1C 8.3.27).
+    const field = (s, c, list) => {
+      if (!list.sections || !list.sections.has(c)) return { type: 'CompoundIdentifier', parts: [s.alias, c] };
+      if (q && q.into) this.refused(s.name, 'В запросе, формирующем временную таблицу, не могут выбираться вложенные таблицы');
+      if (q && (q.distinct || (q.unions && q.unions.length))) this.refused(s.name, 'В запросе с предложениями РАЗЛИЧНЫЕ или ОБЪЕДИНИТЬ нельзя использовать вложенные таблицы');
+      return { type: 'TableProjection', expression: { type: 'CompoundIdentifier', parts: [s.alias, c] }, fields: [{ expression: { type: 'Identifier', name: '*' } }] };
+    };
+    // A field that is a tabular section of the table: the nested table of all its fields, as under a star.
+    const sectionOf = (e) => {
+      const parts = e.type === 'Identifier' ? [e.name] : e.type === 'CompoundIdentifier' && e.parts.length === 2 ? e.parts : null;
+      if (!parts || !this.env.star) return null;
+      const l = parts[parts.length - 1].toLowerCase();
+      for (const s of sources) {
+        if ((parts.length === 2 && s.alias !== parts[0].toLowerCase()) || (parts.length === 1 && s.alias === l)) continue;
+        const list = fieldsOf(s), c = list.sections && [...list.sections].find((x) => x.toLowerCase() === l);
+        // The rows of a section may be written in the row of the object itself.
+        if (c) return { s, c, list };
+        if (s.columns.some((x) => x.toLowerCase() === l)) return null;
+      }
+      return null;
+    };
     fields.forEach((f, i) => {
       const e = typeof f.expression === 'string' ? { type: 'RawExpression', raw: f.expression } : f.expression;
       if (e.type === 'Identifier' && e.name === '*') {
-        for (const s of sources) for (const c of s.columns) out.push({ name: name(c), expression: { type: 'CompoundIdentifier', parts: [s.alias, c] } });
+        for (const s of sources) { const list = fieldsOf(s); for (const c of list) out.push({ name: name(c), expression: field(s, c, list) }); }
         return;
       }
       if (e.type === 'CompoundIdentifier' && e.parts[e.parts.length - 1] === '*') {
         const s = sources.find((x) => x.alias === e.parts[0].toLowerCase());
         if (!s) throw new QueryUnsupported('Нет источника ' + e.parts[0]);
-        for (const c of s.columns) out.push({ name: name(c), expression: { type: 'CompoundIdentifier', parts: [s.alias, c] } });
+        const list = fieldsOf(s);
+        for (const c of list) out.push({ name: name(c), expression: field(s, c, list) });
         return;
       }
-      const own = f.alias || (e.type === 'CompoundIdentifier' ? pathName(e.parts) : e.type === 'Identifier' ? e.name : e.type === 'MemberAccess' ? e.member : e.type === 'TableProjection' && e.expression.type === 'CompoundIdentifier' ? e.expression.parts.at(-1) : 'Поле' + (++unnamed));
-      out.push({ name: name(own), expression: e });
+      const part = sectionOf(e);
+      if (part) { out.push({ name: name(f.alias || part.c, !!f.alias), expression: field(part.s, part.c, part.list) }); return; }
+      const shown = presentedPath(e);
+      const own = f.alias || (shown ? (shown.parts ? pathName(shown.parts) : shown.name) + 'Представление' : e.type === 'CompoundIdentifier' ? pathName(e.parts) : e.type === 'Identifier' ? e.name : e.type === 'MemberAccess' ? e.member : e.type === 'TableProjection' && e.expression.type === 'CompoundIdentifier' ? e.expression.parts.at(-1) : 'Поле' + (++unnamed));
+      out.push({ name: name(own, !!f.alias), expression: e });
     });
+    qrFieldNames(out.map((x) => x.name)).forEach((n, i) => { out[i].name = n; });
     return out;
   }
 
@@ -1018,10 +1161,21 @@ class qQueryRun {
     const row = ctx.env.get(src.alias);
     if (row === null || row === undefined) return Q_NULL;
     const key = rest[0].toLowerCase();
+    // In ГДЕ a field of a tabular section: that of the row of the section looked at (sectionFilter).
+    if (rest.length > 1 && ctx.part && ctx.part.has(src.alias + '.' + key)) {
+      const line = ctx.part.get(src.alias + '.' + key);
+      if (!line) return Q_NULL;
+      let x = line.get(rest[1].toLowerCase());
+      if (x === undefined) x = line.get(this.russianField(src.name + '.' + rest[0], rest[1]).toLowerCase());
+      if (x === undefined) throw new QueryGap('field', src.name + '.' + rest[0] + '.' + rest[1]);
+      for (const f of rest.slice(2)) x = this.deref(x, f);
+      return x;
+    }
     // A made-up table makes the column the query asks for.
     if (!row.has(key) && src.table && src.table.generated) this.env.generator.addColumn(src.table, rest[0]);
     let v = row.get(key);
     if (v === undefined && Q_MOMENT_FIELD.test(key) && this.env.moment) v = this.momentOf(row, src.name);
+    if (v === undefined && /^(представление|presentation)$/.test(key) && row.get('ссылка')) v = qIsNull(row.get('ссылка')) ? Q_NULL : qStr(this.shown(row.get('ссылка')));
     if (v === undefined && this.env.absent) v = this.env.absent(src.name, rest[0]);
     if (v === undefined) throw new QueryGap('field', src.name + '.' + rest[0]);
     for (const f of rest.slice(1)) v = this.deref(v, f);
@@ -1036,6 +1190,12 @@ class qQueryRun {
     return qIsNull(at) || qIsNull(ref) ? Q_NULL : this.env.moment(at, ref);
   }
 
+  // Ref.Description: the standard attribute by its English name, unless the object has one of its own so named.
+  russianField(table, field) {
+    const l = field.toLowerCase(), ru = isEnglish(l) && (russianAttribute(l) || (l === 'presentation' ? 'Представление' : l === 'pointintime' ? 'МоментВремени' : ''));
+    return ru && !(this.env.meta && (this.env.meta(table) || []).some((f) => f.name.toLowerCase() === l)) ? ru : field;
+  }
+
   // Ссылка.Реквизит: the row of the reference's table (Ссылка equal to it) or the data set's object.
   deref(v, field) {
     if (qIsNull(v) || v.k === 'undef') return Q_NULL;
@@ -1044,19 +1204,33 @@ class qQueryRun {
     if (/\.пустаяссылка$/i.test(text)) return Q_NULL;
     const parts = text.split('.');
     const table = this.env.table(tableKey(parts.slice(0, 2).join('.')));
+    field = this.russianField(parts.slice(0, 2).join('.'), field);
     if (table) {
       const own = this.rowOf(table, v);
       if (own && own.has(field.toLowerCase())) return own.get(field.toLowerCase());
       if (own && Q_MOMENT_FIELD.test(field.toLowerCase()) && this.env.moment) return this.momentOf(own, text);
     }
+    if (/^(представление|presentation)$/i.test(field) && !this.env.generator) return qStr(this.shown(v));
     const a = this.env.attribute(v, field);
     if (a !== undefined && a !== null) return a;
+    // Т.Ссылка.Товары: a tabular section by way of the reference is a nested table too.
+    if (this.env.star && !this.env.generator) {
+      const list = this.env.star(parts.slice(0, 2).join('.'), []), part = list && list.sections && [...list.sections].find((x) => x.toLowerCase() === field.toLowerCase());
+      if (part) return this.projection({ expression: { type: 'MemberAccess', member: part, expression: { type: 'GivenValue', value: v } }, fields: [{ expression: { type: 'Identifier', name: '*' } }] }, { env: new Map(), sources: [] });
+    }
     if (this.env.generator) return this.env.generator.attribute(v, field);
     // A field of several types: an object whose kind has no such attribute gives NULL.
     const fields = this.env.meta && this.env.meta(parts.slice(0, 2).join('.')), l = field.toLowerCase();
     if (fields && fields.length && !fields.some((f) => f.name.toLowerCase() === l) && !/^(представление|presentation|версияданных|dataversion|предопределенный|predefined|имяпредопределенныхданных|predefineddataname|порядок|order|типзначения|valuetype)$/.test(l) && !Q_MOMENT_FIELD.test(l)
       && !(/^[а-яё_\d]+$/.test(l) ? false : /^[a-z]+$/.test(l)) && !this.env.meta(parts.slice(0, 2).join('.') + '.' + field)) return Q_NULL;
-    throw new QueryGap('field', text + '.' + field);
+    // No object by the reference (a broken one): its attributes are NULL.
+    if (this.env.gone && this.env.gone(v)) return Q_NULL;
+    // An object met on the way (the parents of a hierarchy): told to the one who fills the data from a base.
+    const gap = new QueryGap('field', text + '.' + field);
+    if (this.env.needs) this.env.needs.object(text);
+    // All of them in one run: the query goes on and fails at its end.
+    if (this.gaps) { this.gaps.push(gap); return Q_NULL; }
+    throw gap;
   }
 
   // ПРЕДСТАВЛЕНИЕ(): numbers with groups of digits, dates with the time, an enumeration's synonym.
@@ -1070,6 +1244,7 @@ class qQueryRun {
       const asked = () => new QueryGap('field', v.text.split('.').slice(0, 2).join('.') + '.Представление');
       // The configuration makes the presentation itself (ОбработкаПолученияПредставления).
       if (!this.env.generator && this.env.ownPresentation && this.env.ownPresentation(v)) throw asked();
+      if (this.env.shownFirst && !/^перечислен/i.test(v.text)) { const own = this.env.shown(v, row); if (own != null) return own; throw asked(); }
       const name = row && row.get('наименование');
       if (name && name.k === 'str' && !/^(документ|задач|бизнес)/i.test(v.text)) return name.v;
       const own = this.env.shown ? this.env.shown(v, row) : null;
@@ -1125,23 +1300,114 @@ class qQueryRun {
 
   // Т.Товары.(Номенклатура, Количество): the rows of the tabular section of the reference, a result in the field;
   // without a reference (a join that found nothing) one of no rows. Checked in 1C 8.3.27.
+  // The tabular sections a condition reads fields of (Т.Товары.Номенклатура): [{ key, alias, name }].
+  sectionsOf(where, sources) {
+    const out = new Map();
+    qEachPath(where, (parts) => {
+      const src = parts.length > 2 && sources.find((s) => s.alias === parts[0].toLowerCase()), l = src ? parts[1].toLowerCase() : '';
+      if (!src || !src.table || src.table.temporary || !/\./.test(String(src.name || '')) || src.columns.some((c) => c.toLowerCase() === l)) return;
+      const list = this.env.star(src.name, src.columns), c = list && list.sections && [...list.sections].find((x) => x.toLowerCase() === l);
+      if (c) out.set(src.alias + '.' + l, { key: src.alias + '.' + l, alias: src.alias, name: String(src.name).split('.').slice(0, 2).join('.') + '.' + c });
+    });
+    return [...out.values()];
+  }
+
+  // ГДЕ over fields of a tabular section takes an object once (checked in 1C 8.5.4 and 8.3.27). Each comparison looks for a
+  // row of its own, НЕ of it is «no such row», and only the conditions over sections that end a chain of И are met by one
+  // row together: «Ч.А = 1 И Ч.А = 2» takes nothing, «Ч.А = 1 И Ч.А = 2 И Т.Код <> ""» the objects that have both rows.
+  // The nested table of the section in the result keeps the rows the whole condition is true for.
+  sectionFilter(where, ctx, sections) {
+    const keys = new Map(sections.map((s) => [s.key, this.sectionRows(s.name, this.field([s.alias, 'Ссылка'], ctx))]));
+    if (this.sectionTest(where, ctx, keys, new Map()) !== true) return false;
+    for (const [key, rows] of keys) ctx.env.set('\u0000' + key, new Set(rows.filter((r) => this.sectionTest(where, ctx, keys, new Map([[key, r]])) === true)));
+    return true;
+  }
+
+  // The condition with the rows of some sections given (part): true, false or null.
+  sectionTest(e, ctx, keys, part) {
+    const reads = qSectionsRead(e, keys);
+    if (!reads.size) return this.truth(this.eval(e, ctx));
+    if (e.type === 'UnaryOp' && e.operator === 'NOT') { const t = this.sectionTest(e.operand, ctx, keys, part); return t === null ? null : !t; }
+    if (e.type === 'BinaryOp' && e.operator === 'OR') {
+      const l = this.sectionTest(e.left, ctx, keys, part);
+      if (l === true) return true;
+      const r = this.sectionTest(e.right, ctx, keys, part);
+      return r === true ? true : l === null || r === null ? null : false;
+    }
+    if (e.type === 'BinaryOp' && e.operator === 'AND') {
+      const all = [], flat = (x) => { if (x.type === 'BinaryOp' && x.operator === 'AND') { flat(x.left); flat(x.right); } else all.push(x); };
+      flat(e);
+      // The end of the chain met by one row: the conditions over the last section and one over another before them.
+      let at = all.length, count = 0, last = null;
+      while (at > 0) {
+        const own = qSectionsRead(all[at - 1], keys), key = [...own].join();
+        if (own.other || own.size > 1 || (!own.size && !own.none)) break;
+        at -= 1;
+        if (!own.size) continue;
+        count += 1;
+        if (last !== null && key !== last) break;
+        last = key;
+      }
+      let result = true;
+      const met = (t) => { if (t !== true) result = t === null && result !== false ? null : false; return result !== false; };
+      if (count < 2 || part.size) at = all.length;
+      for (const x of all.slice(0, at)) if (!met(this.sectionTest(x, ctx, keys, part))) return false;
+      if (at < all.length) met(this.sectionRow(all.slice(at), ctx, keys, part));
+      return result;
+    }
+    return this.sectionRow([e], ctx, keys, part);
+  }
+
+  // Whether rows of the sections the conditions read meet them all.
+  sectionRow(list, ctx, keys, part) {
+    const free = new Set();
+    for (const e of list) for (const k of qSectionsRead(e, keys)) if (!part.has(k)) free.add(k);
+    const test = (own) => { let all = true; for (const e of list) { const t = this.truth(this.eval(e, { ...ctx, part: own })); if (t === false) return false; if (t === null) all = null; } return all; };
+    if (!free.size) return test(part);
+    const names = [...free], walk = (i, own) => (i === names.length ? test(own) === true : keys.get(names[i]).some((r) => walk(i + 1, new Map([...own, [names[i], r]]))));
+    return walk(0, part);
+  }
+
+  // The rows of a tabular section of an object.
+  sectionRows(name, owner) {
+    if (!owner || owner.k !== 'mdenum' || qEmptyRef(owner)) return [];
+    const memo = (this.sectionIndex ||= new Map());
+    if (!memo.has(name)) {
+      const q = { type: 'Select', fields: [{ expression: { type: 'Identifier', name: '*' } }], from: [{ source: { type: 'Table', name }, alias: 'Т' }] }, map = new Map(), { rows } = this.fromRows(q.from, [], null);
+      for (const env of rows) { const r = env.get('т'), x = r && r.get('ссылка'); if (!x || x.k !== 'mdenum') continue; const k = canonRef(x.text); if (!map.has(k)) map.set(k, []); map.get(k).push(r); }
+      memo.set(name, map);
+    }
+    return memo.get(name).get(canonRef(owner.text)) || [];
+  }
+
   projection(e, ctx) {
     const x = e.expression, parts = x.type === 'CompoundIdentifier' ? x.parts : null, member = x.type === 'MemberAccess' ? x.member : parts ? parts[parts.length - 1] : null;
     if (!member) throw new QueryUnsupported('Вложенная таблица выражения ' + x.type);
     const head = parts && parts.slice(0, -1);
     const source = head && (head.length === 0 ? ctx.sources.length === 1 && ctx.sources[0] : head.length === 1 && ctx.sources.find((s) => s.alias === head[0].toLowerCase()));
     const owner = !parts ? this.eval(x.expression, ctx) : source ? this.field([source.alias, 'Ссылка'], ctx) : this.field(head, ctx);
-    if (qIsNull(owner) || owner.k === 'undef' || qEmptyRef(owner)) return { k: 'rows', columns: this.expandFields(e.fields, []).map((f) => f.name), rows: [] };
+    if (qIsNull(owner) || owner.k === 'undef' || qEmptyRef(owner)) {
+      const at = source && /\./.test(String(source.name || '')) ? [{ alias: member.toLowerCase(), name: String(source.name).split('.').slice(0, 2).join('.') + '.' + member, columns: [], table: {} }] : [];
+      return { k: 'rows', columns: this.expandFields(e.fields, at).map((f) => f.name), rows: [] };
+    }
     if (owner.k !== 'mdenum') throw new QueryUnsupported('Вложенная таблица значения вида ' + owner.k);
     const name = owner.text.split('.').slice(0, 2).join('.') + '.' + member;
     const own = this.selectOne({ type: 'Select', fields: e.fields, from: [{ source: { type: 'Table', name }, alias: member }],
-      where: { type: 'BinaryOp', operator: '=', left: { type: 'CompoundIdentifier', parts: [member, 'Ссылка'] }, right: { type: 'GivenValue', value: owner } } });
+      ...(e.orderBy ? { orderBy: e.orderBy } : {}), where: { type: 'BinaryOp', operator: '=', left: { type: 'CompoundIdentifier', parts: [member, 'Ссылка'] }, right: { type: 'GivenValue', value: owner } } });
+    // The rows the condition over the section took.
+    const took = source && ctx.env && ctx.env.get('\u0000' + source.alias + '.' + member.toLowerCase());
+    if (took && own.rows.length !== took.size) {
+      const only = this.selectOne({ type: 'Select', fields: e.fields, from: [{ source: { type: 'GivenRows', name, rows: [...took].filter(Boolean) }, alias: member }], ...(e.orderBy ? { orderBy: e.orderBy } : {}) });
+      return { k: 'rows', columns: own.columns, rows: only.rows };
+    }
     return { k: 'rows', columns: own.columns, rows: own.rows };
   }
 
   truth(v) { return qIsNull(v) ? null : v.k === 'bool' ? v.v : null; }
 
   eval(e, ctx) {
+    // A join of big tables looks at the clock of the run too.
+    if (this.env.tick && ((this.evals = (this.evals || 0) + 1) & 1023) === 0) this.env.tick();
     if (ctx.lacks && ctx.lacks.length && e.type !== 'Literal' && e.type !== 'Parameter') {
       const path = qPathOf(e);
       // Т.Контрагент.Код goes with Т.Контрагент.
@@ -1160,11 +1426,14 @@ class qQueryRun {
       case 'MemberAccess': return this.deref(this.eval(e.expression, ctx), e.member);
       case 'Aggregate': return this.aggregate(e, ctx);
       case 'CaseWhen': {
-        for (const c of e.cases) if (this.truth(this.eval(c.when, ctx)) === true) return this.eval(c.then, ctx);
+        // A number is a condition too: any but 0 is met.
+        const met = (v) => this.truth(v) === true || (v.k === 'num' && Number(v.v) !== 0);
+        for (const c of e.cases) if (met(this.eval(c.when, ctx))) return this.eval(c.then, ctx);
         return e.else ? this.eval(e.else, ctx) : Q_NULL;
       }
       case 'UnaryOp': {
         const v = this.eval(e.operand, ctx);
+        qTakes(e.operator === 'NOT' ? 'НЕ' : e.operator, e.operator === 'NOT' ? 'bool' : 'num', v);
         if (e.operator === 'NOT') { const t = this.truth(v); return t === null ? Q_NULL : qBool(!t); }
         if (e.operator === '-') return qIsNull(v) ? Q_NULL : qNum(-qNumberOf(v));
         if (e.operator === '+') return v;
@@ -1180,6 +1449,7 @@ class qQueryRun {
       case 'Like': {
         const v = this.eval(e.expression, ctx), p = this.eval(e.pattern, ctx);
         if (qIsNull(v) || qIsNull(p)) return Q_NULL;
+        qTakes('ПОДОБНО', 'str', v, p);
         const t = qLikeRegex(String(p.v), e.escape ? String(this.eval(e.escape, ctx).v) : '').test(String(v.v));
         return qBool(e.not ? !t : t);
       }
@@ -1194,10 +1464,19 @@ class qQueryRun {
   binary(e, ctx) {
     const op = e.operator;
     if (op === 'AND' || op === 'OR') {
-      const a = this.truth(this.eval(e.left, ctx));
+      const met = (v) => { qTakes(op === 'AND' ? 'И' : 'ИЛИ', 'bool', v); return this.truth(v); }, left = () => met(this.eval(e.left, ctx));
+      let a;
+      // A side the data do not hold does not matter when the other one decides.
+      try { a = left(); } catch (x) {
+        if (!(x instanceof QueryGap) || x.kind !== 'field') throw x;
+        let b;
+        try { b = met(this.eval(e.right, ctx)); } catch { throw x; }
+        if (op === 'AND' ? b === false : b === true) return qBool(op === 'OR');
+        throw x;
+      }
       if (op === 'AND' && a === false) return qBool(false);
       if (op === 'OR' && a === true) return qBool(true);
-      const b = this.truth(this.eval(e.right, ctx));
+      const b = met(this.eval(e.right, ctx));
       if (op === 'AND') return a === true && b === true ? qBool(true) : b === false ? qBool(false) : Q_NULL;
       return b === true ? qBool(true) : a === false && b === false ? qBool(false) : Q_NULL;
     }
@@ -1217,14 +1496,14 @@ class qQueryRun {
       case '<=': return qBool(this.valueOrder(a, b) <= 0);
       case '>=': return qBool(this.valueOrder(a, b) >= 0);
       case '+':
+        qTakes('+', a.k === 'str' || b.k === 'str' ? 'str' : 'num', a, b);
         if (a.k === 'str' || b.k === 'str') return qStr(qTextOf(a) + qTextOf(b));
-        if (a.k === 'date' || b.k === 'date') throw new QueryFailure('Неверные параметры "+"');
         return qNum(qAdd(qNumberOf(a), qNumberOf(b)));
       case '-':
-        if (a.k === 'date' || b.k === 'date') throw new QueryFailure('Неверные параметры "-"');
+        qTakes('-', 'num', a, b);
         return qNum(qAdd(qNumberOf(a), -qNumberOf(b)));
-      case '*': return qNum(qNumberOf(a) * qNumberOf(b));
-      case '/': { const d = qNumberOf(b); if (d === 0) throw new QueryFailure('Деление на 0 значения типа Numeric'); return qNum(qNumberOf(a) / d); }
+      case '*': qTakes('*', 'num', a, b); return qNum(qNumberOf(a) * qNumberOf(b));
+      case '/': { qTakes('/', 'num', a, b); const d = qNumberOf(b); if (d === 0) throw new QueryFailure('Деление на 0 значения типа Numeric'); return qNum(qNumberOf(a) / d); }
       default: throw new QueryUnsupported('Операция ' + op);
     }
   }
@@ -1304,8 +1583,8 @@ class qQueryRun {
     if (e.distinct) { const seen = new Set(); values = values.filter((v) => { const k = qValueKey(v); if (seen.has(k)) return false; seen.add(k); return true; }); }
     switch (e.aggregateType) {
       case 'Count': return qNum(values.length);
-      case 'Sum': return values.length ? qNum(qSum(values.map(qNumberOf))) : Q_NULL;
-      case 'Avg': return values.length ? qNum(qSum(values.map(qNumberOf)) / values.length) : Q_NULL;
+      case 'Sum': qTakes('СУММА', 'num', ...values); return values.length ? qNum(qSum(values.map(qNumberOf))) : Q_NULL;
+      case 'Avg': qTakes('СРЕДНЕЕ', 'num', ...values); return values.length ? qNum(qSum(values.map(qNumberOf)) / values.length) : Q_NULL;
       case 'Min': return values.length ? values.reduce((m, v) => (this.valueOrder(v, m) < 0 ? v : m)) : Q_NULL;
       case 'Max': return values.length ? values.reduce((m, v) => (this.valueOrder(v, m) > 0 ? v : m)) : Q_NULL;
       default: throw new QueryUnsupported('Агрегат ' + e.aggregateType);
@@ -1344,7 +1623,7 @@ class qQueryRun {
         const p = (x, w = 2) => String(x || 0).padStart(w, '0');
         return { k: 'date', v: p(n[0], 4) + p(n[1]) + p(n[2]) + p(n[3]) + p(n[4]) + p(n[5]) };
       }
-      case 'ПОДСТРОКА': case 'SUBSTRING': { const v = arg(0); if (qIsNull(v)) return Q_NULL; const s = qTextOf(v); return qStr(s.substr(Math.max(qNumberOf(arg(1)), 1) - 1, qNumberOf(arg(2)))); }
+      case 'ПОДСТРОКА': case 'SUBSTRING': { const v = arg(0); if (qIsNull(v)) return Q_NULL; qTakes('ПОДСТРОКА', 'str', v); const s = qTextOf(v); return qStr(s.substr(Math.max(qNumberOf(arg(1)), 1) - 1, qNumberOf(arg(2)))); }
       case 'ДЛИНАСТРОКИ': case 'STRINGLENGTH': { const v = arg(0); return qIsNull(v) ? Q_NULL : qNum(qTextOf(v).length); }
       case 'ВРЕГ': case 'UPPER': { const v = arg(0); return qIsNull(v) ? Q_NULL : qStr(qTextOf(v).toUpperCase()); }
       case 'НРЕГ': case 'LOWER': { const v = arg(0); return qIsNull(v) ? Q_NULL : qStr(qTextOf(v).toLowerCase()); }
@@ -1372,18 +1651,19 @@ class qQueryRun {
         return qIsNull(v) ? Q_NULL : qMath(Math[name.toLowerCase()](qNumberOf(v)), name);
       }
       case 'POW': { const a = arg(0), b = arg(1); return qIsNull(a) || qIsNull(b) ? Q_NULL : qMath(qNumberOf(a) ** qNumberOf(b), name); }
-      case 'ПРЕДСТАВЛЕНИЕ': case 'PRESENTATION': case 'ПРЕДСТАВЛЕНИЕССЫЛКИ': case 'REFPRESENTATION': { const v = arg(0); return qIsNull(v) ? Q_NULL : qStr(this.shown(v)); }
+      case 'ПРЕДСТАВЛЕНИЕ': case 'PRESENTATION': case 'ПРЕДСТАВЛЕНИЕССЫЛКИ': case 'REFPRESENTATION': { const v = arg(0); return qIsNull(v) || (v.k === 'mdenum' && qEmptyRef(v)) ? Q_NULL : /^(ПРЕДСТАВЛЕНИЕССЫЛКИ|REFPRESENTATION)$/.test(name) && v.k !== 'mdenum' ? v : qStr(this.shown(v)); }
       case 'ОКР': case 'ROUND': { const v = arg(0); if (qIsNull(v)) return Q_NULL; const d = e.args[1] ? qNumberOf(arg(1)) : 0; return qNum(qRound(qNumberOf(v), d)); }
       case 'ЦЕЛ': case 'INT': { const v = arg(0); return qIsNull(v) ? Q_NULL : qNum(Math.trunc(qNumberOf(v))); }
       case 'АБС': case 'ABS': { const v = arg(0); return qIsNull(v) ? Q_NULL : qNum(Math.abs(qNumberOf(v))); }
       case 'ГОД': case 'YEAR': case 'КВАРТАЛ': case 'QUARTER': case 'МЕСЯЦ': case 'MONTH': case 'ДЕНЬ': case 'DAY': case 'НЕДЕЛЯ': case 'WEEK':
       case 'ДЕНЬГОДА': case 'DAYOFYEAR': case 'ДЕНЬНЕДЕЛИ': case 'WEEKDAY': case 'ЧАС': case 'HOUR': case 'МИНУТА': case 'MINUTE': case 'СЕКУНДА': case 'SECOND': {
         const v = arg(0);
+        qTakes(name, 'date', v);
         return qIsNull(v) ? Q_NULL : qNum(qDatePart(qDateOf(v), name));
       }
       case 'НАЧАЛОПЕРИОДА': case 'BEGINOFPERIOD': case 'КОНЕЦПЕРИОДА': case 'ENDOFPERIOD': {
         const v = arg(0);
-        return qIsNull(v) ? Q_NULL : qPeriodEdge(qDateOf(v), word(1), name === 'НАЧАЛОПЕРИОДА' || name === 'BEGINOFPERIOD');
+        return qIsNull(v) ? Q_NULL : qPeriodEdge(qDateOf(v), e.args[1] ? word(1) : 'ДЕНЬ', name === 'НАЧАЛОПЕРИОДА' || name === 'BEGINOFPERIOD');
       }
       case 'ДОБАВИТЬКДАТЕ': case 'DATEADD': {
         const v = arg(0);
@@ -1429,6 +1709,8 @@ function qHasAggregate(e) {
 
 // An expression told by its text: Т.Поле, or the whole of it.
 const Q_PATHS = new WeakMap();
+// An expression without its places in the text, to compare two of them.
+function qExprText(e) { return JSON.stringify(e, (k, v) => (/^(line|column|start|end|pos|offset|range|loc|token|raw|text)$/i.test(k) ? undefined : typeof v === 'string' && k !== 'value' ? v.toLowerCase() : v)); }
 function qPathOf(e) {
   if (!Q_PATHS.has(e)) {
     const plain = (k, v) => (k === 'raw' || k === 'start' || k === 'end' || k === 'location' ? undefined : typeof v === 'string' ? v.toLowerCase() : v);
@@ -1437,7 +1719,7 @@ function qPathOf(e) {
   return Q_PATHS.get(e);
 }
 
-function qAliasOf(clause) {
+export function qAliasOf(clause) {
   const parts = clause.source.type === 'Table' ? String(clause.source.name).split('.') : [];
   return String(clause.alias || (parts.length > 2 ? parts[1] + parts[2] : parts[parts.length - 1] || '')).toLowerCase();
 }
@@ -1504,9 +1786,45 @@ function qGroupedVirtual(name) {
 // a source; outputs: the aliases of its fields (УПОРЯДОЧИТЬ ПО Было is not a field of a source); single: one source;
 // unknown: a part not parsed, what it reads is not known.
 // The virtual tables computed of the register's records: the place of the condition among the parameters.
-const VT_KINDS = { 'срезпоследних': { slice: 1, condition: 1 }, slicelast: { slice: 1, condition: 1 }, 'срезпервых': { slice: -1, condition: 1 }, slicefirst: { slice: -1, condition: 1 },
+export const VT_KINDS = { 'срезпоследних': { slice: 1, condition: 1 }, slicelast: { slice: 1, condition: 1 }, 'срезпервых': { slice: -1, condition: 1 }, slicefirst: { slice: -1, condition: 1 },
   'остатки': { balance: true, onlyBalance: true, condition: 1 }, balance: { balance: true, onlyBalance: true, condition: 1 },
   'обороты': { condition: 3 }, turnovers: { condition: 3 }, 'остаткииобороты': { balance: true, both: true, condition: 4 }, balanceandturnovers: { balance: true, both: true, condition: 4 } };
+// Each path of fields in an expression (Т.Товары.Номенклатура), the names of metadata and nested queries left out.
+export function qEachPath(e, found) {
+  if (!e || typeof e !== 'object') return;
+  if (Array.isArray(e)) { for (const x of e) qEachPath(x, found); return; }
+  if (e.type === 'CompoundIdentifier') { found(e.parts); return; }
+  if (e.type === 'Select' || e.type === 'Subquery' || (e.type === 'FunctionCall' && /^(ЗНАЧЕНИЕ|VALUE|ТИП|TYPE)$/i.test(e.name))) return;
+  for (const [k, v] of Object.entries(e)) if (k !== 'type' && v && typeof v === 'object') qEachPath(v, found);
+}
+// The sections (alias.section) a condition reads fields of; other: it reads something else too, none: it reads nothing.
+const Q_SECTION_READS = new WeakMap();
+function qSectionsRead(e, keys) {
+  const known = Q_SECTION_READS.get(e), of = [...keys.keys()].join();
+  if (known && known.of === of) return known;
+  const out = new Set();
+  out.of = of;
+  let any = false;
+  const walk = (x) => {
+    if (!x || typeof x !== 'object') return;
+    if (Array.isArray(x)) { x.forEach(walk); return; }
+    if (x.type === 'Select' || x.type === 'Subquery' || x.type === 'Identifier') { any = true; if (x.type === 'Identifier' && /^(ИСТИНА|ЛОЖЬ|TRUE|FALSE|NULL|НЕОПРЕДЕЛЕНО|UNDEFINED)$/i.test(x.name)) return; out.other = true; return; }
+    if (x.type === 'FunctionCall' && /^(ЗНАЧЕНИЕ|VALUE|ТИП|TYPE)$/i.test(x.name)) return;
+    if (x.type === 'CompoundIdentifier') { any = true; const k = qLow(x.parts).slice(0, 2).join('.'); if (x.parts.length > 2 && keys.has(k)) out.add(k); else out.other = true; return; }
+    for (const [k, v] of Object.entries(x)) if (k !== 'type' && v && typeof v === 'object') walk(v);
+  };
+  walk(e);
+  out.none = !any;
+  Q_SECTION_READS.set(e, out);
+  return out;
+}
+const Q_LONG_PATHS = new WeakMap();
+// Whether a condition has a path of three names or more: the ones that may go through a tabular section.
+function qSectionReads(where) {
+  if (!Q_LONG_PATHS.has(where)) { let any = false; qEachPath(where, (p) => { if (p.length > 2) any = true; }); Q_LONG_PATHS.set(where, any); }
+  return Q_LONG_PATHS.get(where);
+}
+
 function qReads(q) {
   const byAlias = new Map(), loose = new Map();
   let unknown = false;
@@ -1582,7 +1900,7 @@ function qTextOf(v) {
 const Q_MOMENT_FIELD = /^(моментвремени|pointintime)$/;
 // A bound of a virtual table: a date, a МоментВремени, a Граница of either. { k: 'date', v, moment — the document,
 // open — Включая said, shut — Исключая }; null — no bound, undefined — not one.
-function qEdge(v) {
+export function qEdge(v) {
   if (qIsNull(v) || v.k === 'undef') return null;
   if (v.edge) { const own = qEdge(v.edge.value); return own && { ...own, open: !v.edge.shut, shut: v.edge.shut }; }
   if (v.moment) return v.moment.date.k !== 'date' ? undefined : { ...v.moment.date, ...(v.moment.ref.k === 'mdenum' && !qEmptyRef(v.moment.ref) ? { moment: v.moment.ref } : {}) };
@@ -1592,7 +1910,7 @@ function qEdge(v) {
 function qSameRef(a, b) { return a && b && a.k === 'mdenum' && b.k === 'mdenum' && canonRef(a.text) === canonRef(b.text); }
 
 // The grouping and the РАЗЛИЧНЫЕ key of a value; strings as the base compares them (case, trailing blanks).
-function qValueKey(given) {
+export function qValueKey(given) {
   const v = toTable(given);
   if (qIsNull(v)) return 'null';
   if (v.k === 'str') return 's' + v.v.replace(/\s+$/, '').toLowerCase();
@@ -1611,7 +1929,6 @@ function qValueKey(given) {
 function qCompareValues(a, b) {
   a = toTable(a); b = toTable(b);
   if (a.k === 'num' && b.k === 'num') return Math.sign(Number(a.v) - Number(b.v));
-  if ((a.k === 'num' || a.k === 'bool') && (b.k === 'num' || b.k === 'bool')) return Math.sign(qNumberOf(a) - qNumberOf(b));
   if (a.k === 'str' && b.k === 'str') return Q_ORDER.compare(a.v.trimEnd(), b.v.trimEnd());
   if (a.k === 'date' && b.k === 'date') return a.v < b.v ? -1 : a.v > b.v ? 1 : 0;
   if (a.k === 'bool' && b.k === 'bool') return Math.sign(+a.v - +b.v);
@@ -1652,7 +1969,7 @@ function qDateValue(t) {
   const p = (x, w = 2) => String(x).padStart(w, '0');
   return { k: 'date', v: p(t.getUTCFullYear(), 4) + p(t.getUTCMonth() + 1) + p(t.getUTCDate()) + p(t.getUTCHours()) + p(t.getUTCMinutes()) + p(t.getUTCSeconds()) };
 }
-const qEmptyRef = (v) => /\.(пустаяссылка|emptyref)$/i.test(v.text || '');
+export const qEmptyRef = (v) => /\.(пустаяссылка|emptyref)$/i.test(v.text || '');
 function qDecadeStart(v) { const t = qDateOf(v), d = t.getUTCDate(); return qDateValue(new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), d > 20 ? 21 : d > 10 ? 11 : 1))); }
 function qDecadeNext(v) { const t = qDateOf(v), d = t.getUTCDate(); return qDateValue(new Date(d > 20 ? Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 1) : Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), d + 10))); }
 function qDatePart(t, name) {

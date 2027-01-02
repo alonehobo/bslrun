@@ -210,6 +210,7 @@ export class EffectSummary {
     // COM executes the external-connection compilation, not the server AST.
     // Until that compilation has its own checked call graph, differing code
     // cannot inherit a server summary (it may hide file/network operations).
+    if (parsed.oneCompilation) return true;
     if (!externalCompilationMemo.has(parsed)) {
       const owner = parsed.owner || '';
       const rel = owner ? parsed.name.slice(owner.length + 1) : parsed.name;

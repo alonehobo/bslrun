@@ -374,6 +374,13 @@ test('ИЗ А, Б, В: joined by the equalities of ГДЕ, not row by row', () =
   assert.equal(runQueryPackage(parse('ВЫБРАТЬ КОЛИЧЕСТВО(*) КАК К ИЗ Справочник.А КАК А, Справочник.Б КАК Б ГДЕ А.Имя = "а1"'), { temp: new Map(), table: (k) => tables.get(k), param: () => undefined, attribute: () => undefined })[0].rows[0].get('к').v, n);
 });
 
+test('В ИЕРАРХИИ over parents that go round ends', () => {
+  const ref = (i) => 'Справочник.А.' + i;
+  const tables = mockTables({ 'Справочник.А': [{ Ссылка: ref(1), Родитель: ref(1) }, { Ссылка: ref(2), Родитель: ref(3) }, { Ссылка: ref(3), Родитель: ref(2) }, { Ссылка: ref(4), Родитель: ref(5) }] }, (v) => mockValue(v));
+  const [t] = runQueryPackage(parse('ВЫБРАТЬ А.Ссылка ИЗ Справочник.А КАК А ГДЕ А.Ссылка В ИЕРАРХИИ (&П)'), { temp: new Map(), table: (k) => tables.get(k), param: () => mockValue(ref(5)), attribute: () => undefined });
+  assert.equal(t.rows.length, 1);
+});
+
 test('УПОРЯДОЧИТЬ ПО references of several kinds: the order of the base, asked for when it is not known', () => {
   const tables = mockTables({ 'РегистрСведений.Р': [{ Д: 'Документ.Б.1', С: 1 }, { Д: 'Документ.А.1', С: 2 }] }, (v) => mockValue(v));
   const go = (typeOrder) => rows(runQueryPackage(parse('ВЫБРАТЬ Т.С ИЗ РегистрСведений.Р КАК Т УПОРЯДОЧИТЬ ПО Т.Д'), { temp: new Map(), table: (k) => tables.get(k), param: () => undefined, attribute: () => undefined, typeOrder: typeOrder && typeOrder.map(canonRef) })[0]);

@@ -66,3 +66,47 @@ export function newPeriod(h, args) {
   Object.defineProperty(rec, 'shown', { configurable: true, get() { const k = rec.state.get('kind'); return !k || k.k !== 'str' ? null : k.v === 'Custom' ? periodText(h, rec) : h.text(PERIOD.get(h, rec, 'вариант')); }, set() {} });
   return rec;
 }
+
+// СтандартнаяДатаНачала: a date of its own (kind is '') or the beginning of a day, a week, … — this one, the one before or after.
+const START_UNITS = { 'дня': 'Day', 'недели': 'Week', 'декады': 'TenDays', 'месяца': 'Month', 'квартала': 'Quarter', 'полугодия': 'HalfYear', 'года': 'Year' };
+const START_KIND = /^Начало(Этого|Этой|Прошлого|Прошлой|Следующего|Следующей)(Дня|Недели|Декады|Месяца|Квартала|Полугодия|Года)$/i;
+function startDay(h, rec) {
+  const kind = rec.state.get('kind'), own = rec.state.get('day');
+  if (!kind || kind.k !== 'str') return null;
+  if (!kind.v) return own && own.k === 'date' ? own : null;
+  const now = h.today(), m = START_KIND.exec(kind.v);
+  if (!m || !now || now.k !== 'date') return null;
+  const by = /^Эт/i.test(m[1]) ? 0 : /^Пр/i.test(m[1]) ? -1 : 1, unit = START_UNITS[m[2].toLowerCase()];
+  const y = Number(now.v.slice(0, 4)), mo = Number(now.v.slice(4, 6)) - 1, d = Number(now.v.slice(6, 8)), week = (new Date(Date.UTC(y, mo, d)).getUTCDay() + 6) % 7;
+  const ten = Math.min(2, Math.floor((d - 1) / 10)) + by;
+  const at = { Day: [y, mo, d + by], Week: [y, mo, d - week + 7 * by], TenDays: [y, mo + Math.floor(ten / 3), ((ten + 3) % 3) * 10 + 1], Month: [y, mo + by, 1], Quarter: [y, (Math.floor(mo / 3) + by) * 3, 1], HalfYear: [y, (Math.floor(mo / 6) + by) * 6, 1], Year: [y + by, 0, 1] }[unit];
+  return periodDate(new Date(Date.UTC(...at)).toISOString().slice(0, 10).replace(/-/g, '') + '000000');
+}
+const START_ENGLISH = { Day: 'Дня', Week: 'Недели', TenDays: 'Декады', Month: 'Месяца', Quarter: 'Квартала', HalfYear: 'Полугодия', Year: 'Года' };
+const startRussian = (name) => { const m = /^BeginningOf(This|Last|Next)(Day|Week|TenDays|Month|Quarter|HalfYear|Year)$/i.exec(name); if (!m) return name;
+  const unit = Object.keys(START_ENGLISH).find((k) => k.toLowerCase() === m[2].toLowerCase()), her = unit === 'Week' || unit === 'TenDays';
+  return 'Начало' + { this: 'Это', last: 'Прошло', next: 'Следующе' }[m[1].toLowerCase()] + (her ? 'й' : 'го') + START_ENGLISH[unit]; };
+const startKind = (v) => { const name = v && v.k === 'enum' ? startRussian(String(v.text).replace(/^.*\./, '')) : ''; return START_KIND.test(name) ? { k: 'str', v: name } : /^(ПроизвольнаяДата|Custom)$/i.test(name) ? { k: 'str', v: '' } : { k: 'unknown', text: 'СтандартнаяДатаНачала' }; };
+const START = {
+  get(h, rec, l) {
+    if (l === 'дата' || l === 'date') return startDay(h, rec);
+    if (l !== 'вариант' && l !== 'variant') return undefined;
+    const k = rec.state.get('kind');
+    return k && k.k === 'str' ? { k: 'enum', text: 'ВариантСтандартнойДатыНачала.' + (k.v || 'ПроизвольнаяДата') } : null;
+  },
+  set(h, rec, l, value) {
+    const v = h.force(value);
+    if (l === 'вариант' || l === 'variant') { hSet(h, rec, 'kind', startKind(v)); return true; }
+    if (l !== 'дата' && l !== 'date') return false;
+    hSet(h, rec, 'day', v.k === 'date' ? v : null);
+    hSet(h, rec, 'kind', { k: 'str', v: '' });
+    return true;
+  },
+  fields: (h, rec) => [['Вариант', START.get(h, rec, 'вариант')], ['Дата', startDay(h, rec)]],
+};
+/** Новый СтандартнаяДатаНачала(…): a date, a variant or nothing. */
+export function newStart(h, [a]) {
+  const rec = hostRec(h, 'СтандартнаяДатаНачала', START, { day: hOk(a) && a.k === 'date' ? a : periodDate(PERIOD_EMPTY), kind: hOk(a) && a.k !== 'date' ? startKind(a) : { k: 'str', v: '' } });
+  rec.sameAs = (other) => { if (other.host !== START) return null; const x = startDay(h, rec), y = startDay(h, other), k = rec.state.get('kind'), q = other.state.get('kind'); return !x || !y ? null : k.v === q.v && x.v === y.v; };
+  return rec;
+}

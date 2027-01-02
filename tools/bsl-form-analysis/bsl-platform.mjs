@@ -96,11 +96,13 @@ export const PLATFORM_FUNCTIONS = (() => {
   });
 
   def('кодироватьстроку encodestring', (a) => {
+    const refused = pfEncodingRefused(a);
+    if (refused) return refused;
     if (!a[0] || a[0].k !== 'str' || !a[1] || a[1].k !== 'enum') return null;
     const whole = /\.(URLВКодировкеURL|URLInURLEncoding)$/i.test(a[1].text);
     if (!whole && !/\.(КодировкаURL|URLEncoding)$/i.test(a[1].text)) return null;
     const enc = given(a[2]) ? (a[2].k === 'str' ? a[2].v.trim().toLowerCase() : null) : 'utf-8';
-    const bytesOf = enc === 'utf-8' || enc === 'utf8' ? (ch) => new TextEncoder().encode(ch) : enc === 'windows-1251' ? pfCp1251 : null;
+    const bytesOf = enc === 'utf-8' || enc === 'utf8' ? (ch) => new TextEncoder().encode(ch) : enc === 'utf-16' ? pfUtf16 : PF_BYTE_CODES[enc] ? (ch) => pfByteOf(PF_BYTE_CODES[enc], ch) : null;
     if (!bytesOf) return null;
     let out = '';
     for (const ch of a[0].v) {
@@ -115,6 +117,8 @@ export const PLATFORM_FUNCTIONS = (() => {
   });
 
   def('раскодироватьстроку decodestring', (a) => {
+    const refused = pfEncodingRefused(a);
+    if (refused) return refused;
     if (!a[0] || a[0].k !== 'str' || !a[1] || a[1].k !== 'enum') return null;
     if (!/\.(URLВКодировкеURL|URLInURLEncoding|КодировкаURL|URLEncoding)$/i.test(a[1].text)) return null;
     const enc = given(a[2]) ? (a[2].k === 'str' ? a[2].v.trim().toLowerCase() : null) : 'utf-8';
@@ -156,7 +160,9 @@ export const PLATFORM_FUNCTIONS = (() => {
     let name, ns;
     if (a[0] && a[0].k === 'rec' && a[0].xmlType) [name, ns] = a[0].xmlType;
     else if (a[0] && a[0].k === 'str' && a[1] && a[1].k === 'str') { name = a[0].v; ns = a[1].v; }
+    else if (a[0] && a[0].k === 'str' && (!a[1] || a[1].omitted)) return MISMATCH(2);
     else return null;
+    if (ns && !/^http:\/\/(v8\.1c\.ru|www\.w3\.org)\//.test(ns)) return UNDEF;
     const hit = Object.entries(PF_XML).find(([, t]) => t && t[0] === name && t[1] === ns);
     // A system enumeration's type shows its name as it is.
     if (hit) return /^(ВидДвиженияНакопления|ВидДвиженияБухгалтерии|ВидСчета)$/.test(hit[0]) ? { k: 'type', name: hit[0], sysEnum: true } : { k: 'type', name: hit[0] };
@@ -171,7 +177,7 @@ export const PLATFORM_FUNCTIONS = (() => {
     if (given(a[1])) {
       if (a[1].k !== 'num') return null;
       from = Math.trunc(a[1].v);
-      if (from < 1 || from > s.length) return BAD(2);
+      if (from < 1 || from > s.length + 1) return BAD(2);
     }
     for (let i = from - 1; i < s.length; i++) if (pfXmlBad(s.charCodeAt(i), s.charCodeAt(i + 1), s.charCodeAt(i - 1), false)) return N(i + 1);
     return N(0);
@@ -228,10 +234,24 @@ export const PLATFORM_FUNCTIONS = (() => {
   return fns;
 })();
 
-// The bytes of a character in windows-1251, or null.
-let PF_1251 = null;
-function pfCp1251(ch) {
-  if (!PF_1251) PF_1251 = [...new TextDecoder('windows-1251').decode(Uint8Array.from({ length: 256 }, (_, i) => i))];
-  const b = PF_1251.indexOf(ch);
+// The encodings of one byte: the name in 1C and that of the decoder.
+const PF_BYTE_CODES = { 'windows-1251': 'windows-1251', cp1251: 'windows-1251', 'windows-1252': 'windows-1252', cp866: 'ibm866', ibm866: 'ibm866', 'koi8-r': 'koi8-r', 'iso-8859-5': 'iso-8859-5' };
+const PF_BYTES = {};
+function pfByteOf(code, ch) {
+  PF_BYTES[code] ||= [...new TextDecoder(code).decode(Uint8Array.from({ length: 256 }, (_, i) => i))];
+  const b = PF_BYTES[code].indexOf(ch);
   return b < 0 ? null : [b];
+}
+// Every character is encoded apart, each with its own mark of the order of bytes.
+const pfUtf16 = (ch) => [0xff, 0xfe, ch.charCodeAt(0) & 255, ch.charCodeAt(0) >> 8];
+
+// A name that is none of an encoding, then the way that is none of the enumeration.
+function pfEncodingRefused(a) {
+  const e = a[2];
+  const wrong = (shown) => ({ k: 'error', text: 'Неправильное имя кодировки' + (shown ? " '" + shown + "'" : '') });
+  if (e && !e.omitted) {
+    if (e.k === 'undef' && !e.mock) return wrong('');
+    if (e.k === 'num' || (e.k === 'str' && !/^[a-z][\w.:\-]*$/i.test(e.v.trim()))) return wrong(String(e.v));
+  }
+  return a[1] && (['str', 'num', 'bool', 'date', 'array', 'struct', 'type'].includes(a[1].k) || (a[1].k === 'undef' && !a[1].mock)) ? { k: 'error', text: "Недопустимое значение параметра (параметр номер '2')" } : null;
 }

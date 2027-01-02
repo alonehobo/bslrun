@@ -3,7 +3,10 @@
 // code itself; a file neither gave is a question (kind file), and with files given one that is
 // absent fails as in 1C. Responses come from http: { "GET https://сервер/адрес": … }; one not
 // given is a question (kind http). Behaviour as 1C 8.3.27 has it (bsl-host.1c.json).
+import { newProxy } from './bsl-items.mjs';
 import { hostRec, hostRaw, hRaw, hSet, hKnown, hStr, hNum, hOk } from './bsl-host.mjs';
+import { numberIn } from './bsl-builtins.mjs';
+import { dateSeconds, secondsDate } from './mocks.mjs';
 import { binData, binBuffer, binEncoding, binEncode, binDecode } from './bsl-binary.mjs';
 import { hashCrc32, hashCrcStep, hashHmacSha1, hashPbkdf2, hashAesCtr } from './bsl-hash.mjs';
 
@@ -57,10 +60,11 @@ function fsRead(h, path) {
   const slot = fsBox(h).rec.state.get(fsKey(path));
   if (!f && slot && slot.v === 0 && !fsBox(h).closed) return fsAsk(h, path);
   if (!f || f.dir) h.fail(fsMissing(h, path), h.hostNode);
-  return f.bytes;
+  return f.bytes || fsAsk(h, path);
 }
 function fsWrite(h, path, bytes, extra) {
-  hSet(h, fsBox(h).rec, fsKey(path), bytes === null ? null : hostRaw({ path: fsPath(path), bytes, ...extra }));
+  // bytes: null — the file is there, what is in it is not known.
+  hSet(h, fsBox(h).rec, fsKey(path), hostRaw({ path: fsPath(path), bytes, ...extra }));
 }
 const fsEffect = (h, text) => h.action('file', text, h.hostNode);
 const fsUnder = (h, path) => [...fsBox(h).rec.state.values()].filter((x) => x.k === 'raw' && x.v && fsKey(x.v.path).startsWith(fsKey(path) + '\\')).map((x) => x.v);
@@ -82,6 +86,7 @@ const encOf = (x) => (hOk(x) ? binEncoding(x) : undefined);
 
 // ---------- Файл and the functions of files ----------
 const enumTime = (d) => ({ k: 'date', v: d });
+const fsShift = (d, s) => (s ? secondsDate(dateSeconds(d) + s) : d);
 const FILE_OBJECT = {
   closed: true,
   get(h, rec, l) {
@@ -99,7 +104,7 @@ const FILE_OBJECT = {
       default: return undefined;
     }
   },
-  method(h, rec, l) {
+  method(h, rec, l, args) {
     if (!/^(существует|exists?|этофайл|isfile|этокаталог|isdirectory|размер|size|получитьвремяизменения|getmodificationtime|получитьуниверсальноевремяизменения|getmodificationuniversaltime|получитьтолькочтение|getreadonly|получитьневидимость|gethidden|установитьвремяизменения|setmodificationtime|установитьуниверсальноевремяизменения|setmodificationuniversaltime|установитьтолькочтение|setreadonly|установитьневидимость|sethidden)$/.test(l)) return undefined;
     if (rec.path == null) return null;
     const f = fsLook(h, rec.path);
@@ -108,13 +113,29 @@ const FILE_OBJECT = {
     if (!f) h.fail('Ошибка доступа к файлу: ' + fsPath(rec.path), h.hostNode);
     if (/^(этофайл|isfile)$/.test(l)) return h.bool(!f.dir);
     if (/^(этокаталог|isdirectory)$/.test(l)) return h.bool(!!f.dir);
-    if (/^(размер|size)$/.test(l)) return h.num(f.dir ? 0 : f.bytes.length);
-    if (/время|time/.test(l) && /^(получить|get)/.test(l)) { const now = h.now(); return now ? enumTime(/универс|universal/.test(l) ? now.universal : now.local) : null; }
-    if (/^(получить|get)/.test(l)) return h.bool(false);
+    if (/^(размер|size)$/.test(l)) return f.dir ? h.num(0) : f.bytes ? h.num(f.bytes.length) : fsAsk(h, rec.path);
+    const now = h.now(), apart = now ? dateSeconds(now.local) - dateSeconds(now.universal) : 0, world = /универс|universal/.test(l), x = args[0];
+    if (/^(получить|get)/.test(l)) {
+      if (/время|time/.test(l)) return !now ? null : enumTime(fsShift(f.time ?? now.local, world ? -apart : 0));
+      return h.bool(!!(/невидим|hidden/.test(l) ? f.hidden : f.readOnly));
+    }
+    // What the code set is what it reads.
+    if (x && (x.k === 'date' || x.k === 'bool')) {
+      const kept = x.k === 'date' ? { time: fsShift(x.v, world ? apart : 0) } : /невидим|hidden/.test(l) ? { hidden: x.v } : { readOnly: x.v };
+      hSet(h, fsBox(h).rec, fsKey(rec.path), hostRaw({ ...f, ...kept }));
+    }
     return h.UNDEF;
   },
 };
-export function newFile(h, path) { const rec = hostRec(h, 'Файл', FILE_OBJECT, {}); rec.path = path; return rec; }
+// A full path without its «.» and «..».
+function fsPlain(p) {
+  const s = p == null ? p : fsPath(p);
+  if (s == null || !/^[a-z]:\\/i.test(s) || !/\\\.\.?(\\|$)/.test(s)) return p;
+  const out = [];
+  for (const x of s.split('\\')) if (x === '..') { if (out.length > 1) out.pop(); } else if (x !== '.') out.push(x);
+  return out.join('\\') + (out.length === 1 ? '\\' : '');
+}
+export function newFile(h, path) { const rec = hostRec(h, 'Файл', FILE_OBJECT, {}); rec.path = fsPlain(path); return rec; }
 
 // *.txt as the mask of НайтиФайлы.
 const fsMask = (m) => new RegExp('^' + m.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i');
@@ -219,9 +240,10 @@ export function streamTextOf(h, stream, enc) {
   return bytes ? binDecode(bytes, enc) : null;
 }
 // What ЗаписьJSON and ЗаписьXML leave in the file they opened.
-export function writeTextFile(h, path, text, enc, bom = true) {
-  fsWrite(h, path, text == null ? null : binEncode(crlf(text), enc || 'utf-8', bom));
-  fsEffect(h, 'Записан файл ' + path);
+// enc — the encoding's name or null (UTF-8); the target — a path or a stream.
+export function writeTextFile(h, target, text, enc, bom = true) {
+  const bytes = text == null ? null : binEncode(crlf(text), enc || 'utf-8', bom);
+  if (typeof target === 'string') writeDataFile(h, target, bytes); else streamPut(h, target, bytes);
 }
 export function writeDataFile(h, path, bytes) { fsWrite(h, path, bytes); fsEffect(h, 'Записан файл ' + path); }
 export const readDataFile = fsRead;
@@ -293,7 +315,7 @@ export const TEXT_WRITER = {
     const bytes = s == null || end == null || rec.enc === null ? null : binEncode(crlf(s + end), rec.enc, false);
     if (rec.target.k !== 'str') { streamPut(h, rec.target, bytes); return h.UNDEF; }
     const f = fsLook(h, rec.target.v);
-    fsWrite(h, rec.target.v, bytes && f && !f.dir ? fsJoin([f.bytes, bytes]) : null);
+    fsWrite(h, rec.target.v, bytes && f && !f.dir && f.bytes ? fsJoin([f.bytes, bytes]) : null);
     return h.UNDEF;
   },
 };
@@ -304,32 +326,37 @@ export const STREAM = {
   get(h, rec, l) {
     if (l === 'доступноизменениепозиции' || l === 'canseek') return h.bool(true);
     if (l === 'доступнозапись' || l === 'доступназапись' || l === 'canwrite') return h.bool(!rec.readOnly);
-    if (l === 'доступночтение' || l === 'canread') return h.bool(true);
+    if (l === 'доступночтение' || l === 'canread') return h.bool(!rec.writeOnly);
     if (l === 'имяфайла' || l === 'filename') return rec.path != null ? h.str(rec.path) : undefined;
     return undefined;
   },
   method(h, rec, l, args) {
     const bytes = hRaw(rec, 'bytes'), pos = hKnown(rec, 'pos');
     const n = (i) => (args[i] && args[i].k === 'num' && Number.isInteger(args[i].v) ? args[i].v : null);
+    if (hRaw(rec, 'shut') && !/^(закрыть|close|текущаяпозиция|currentposition|закрытьиполучитьдвоичныеданные|closeandgetbinarydata)$/.test(l)) h.fail('Ошибка обращения к закрытому потоку', h.hostNode);
     switch (l) {
       case 'размер': case 'size': return bytes ? h.num(bytes.length) : null;
       case 'текущаяпозиция': case 'currentposition': return pos === undefined ? null : h.num(pos);
-      case 'закрыть': case 'close': case 'сброситьбуферы': case 'flush': return h.UNDEF;
-      case 'закрытьиполучитьдвоичныеданные': case 'closeandgetbinarydata': return rec.path != null ? undefined : bytes ? binData(bytes.slice()) : null;
-      case 'установитьразмер': case 'setsize': { const size = n(0); const next = new Uint8Array(size || 0); if (size != null && bytes) next.set(bytes.slice(0, size)); streamSet(h, rec, size == null || !bytes ? null : next); return h.UNDEF; }
+      case 'сброситьбуферы': case 'flush': return h.UNDEF;
+      case 'закрыть': case 'close': hSet(h, rec, 'shut', hostRaw(true)); return h.UNDEF;
+      case 'закрытьиполучитьдвоичныеданные': case 'closeandgetbinarydata': if (rec.path != null) return undefined; hSet(h, rec, 'shut', hostRaw(true)); return bytes ? binData(bytes.slice()) : null;
+      case 'установитьразмер': case 'setsize': { if (args[0] && args[0].k === 'num' && (args[0].v < 0 || !Number.isInteger(args[0].v))) h.fail('Недопустимое значение числа', h.hostNode); const size = n(0); const next = new Uint8Array(size || 0); if (size != null && bytes) next.set(bytes.slice(0, size)); streamSet(h, rec, size == null || !bytes ? null : next); return h.UNDEF; }
       case 'перейти': case 'seek': {
+        if (args.length < 2) h.fail('Недостаточно фактических параметров', h.hostNode);
         const at = args[1] && args[1].k === 'enum' ? /\.(Начало|Begin)$/i.test(args[1].text) ? 0 : /\.(Конец|End)$/i.test(args[1].text) ? bytes && bytes.length : pos : hOk(args[1]) ? null : 0;
         const to = n(0) == null || at == null ? null : n(0) + at;
         hSet(h, rec, 'pos', to == null ? null : hNum(to));
         return to == null ? null : h.num(to);
       }
       case 'записать': case 'write': {
+        if (rec.readOnly) h.fail('Попытка записи в поток не поддерживающий запись', h.hostNode);
         const b = args[0] && args[0].k === 'rec' && args[0].buffer ? args[0].bytes : null;
         const from = hOk(args[1]) ? n(1) : 0, size = hOk(args[2]) ? n(2) : b ? b.length - (from || 0) : null;
         streamPut(h, rec, b && from != null && size != null ? b.slice(from, from + size) : null);
         return h.UNDEF;
       }
       case 'прочитать': case 'read': {
+        if (rec.writeOnly) h.fail('Попытка чтения из потока не поддерживающего чтение', h.hostNode);
         const b = args[0] && args[0].k === 'rec' && args[0].buffer ? args[0].bytes : null;
         const from = n(1), size = n(2);
         if (!b || from == null || size == null || !bytes || pos === undefined || h.forked()) { hSet(h, rec, 'pos', null); return null; }
@@ -344,7 +371,7 @@ export const STREAM = {
         if (bytes) hSet(h, rec, 'pos', hNum(bytes.length));
         return h.UNDEF;
       }
-      case 'получитьпотоктолькодлячтения': case 'getreadonlystream': { const r = newStream(h, bytes || null); r.readOnly = true; return r; }
+      case 'получитьпотоктолькодлячтения': case 'getreadonlystream': { const r = streamView(h, rec); r.readOnly = true; return r; }
       default: return undefined;
     }
   },
@@ -368,6 +395,8 @@ export function newStream(h, bytes, path) {
   if (path != null) rec.path = path;
   return rec;
 }
+// The stream a reader, a writer or a view gives: a Поток of its own over the same bytes and place.
+function streamView(h, s) { const r = newStream(h, null); r.type = r.shown = 'Поток'; r.state = s.state; if (s.readOnly) r.readOnly = true; if (s.path != null) r.path = s.path; return r; }
 // What is left in a stream (or the data itself); the stream is read to its end.
 function streamBytes(h, x) {
   if (x && x.k === 'rec' && x.bytes) return x.bytes;
@@ -384,8 +413,10 @@ export const FILE_STREAMS = {
     if (/temp|временный/.test(l)) return newStream(h, new Uint8Array(0), fsTemp(h));
     const p = hStr(args[0]);
     if (p == null) return null;
+    // (ИмяФайла, Режим, Доступ)
+    const access = args[2] && args[2].k === 'enum' ? args[2].text.replace(/^.*\./, '').toLowerCase() : hOk(args[2]) ? null : '';
     const mode = l === 'открыть' || l === 'open' ? (args[1] && args[1].k === 'enum' ? args[1].text.replace(/^.*\./, '').toLowerCase() : null) : l;
-    if (mode == null) return null;
+    if (mode == null || access == null) return null;
     const fresh = /^(создать|create|создатьновый|createnew)$/.test(mode);
     const reads = /^(открыть|open|открытьдлячтения|openforread|обрезать|truncate)$/.test(mode);
     let bytes = new Uint8Array(0);
@@ -393,12 +424,16 @@ export const FILE_STREAMS = {
     if (/^(обрезать|truncate)$/.test(mode) && bytes) bytes = new Uint8Array(0);
     if (!bytes) return null;
     const s = newStream(h, bytes, p);
-    if (/чтения|read/.test(mode)) s.readOnly = true;
+    if (l !== 'открыть' && l !== 'open' ? /записи|write|допис|append/.test(mode) : /^(запись|write)$/.test(access)) s.writeOnly = true;
+    if (/чтения|read/.test(mode) || /^(чтение|read)$/.test(access)) s.readOnly = true;
     else { fsWrite(h, p, bytes); fsEffect(h, 'Записан файл ' + p); }
     if (/допис|append/.test(mode)) hSet(h, s, 'pos', hNum(bytes.length));
     return s;
   },
 };
+
+// Новый ФайловыйПоток(ИмяФайла, Режим, Доступ)
+export const openFileStream = (h, args) => FILE_STREAMS.method(h, null, 'открыть', args);
 
 // ---------- ЗаписьДанных, ЧтениеДанных ----------
 const DATA_INT = { 'записатьбайт': 1, writebyte: 1, 'записатьцелое16': 2, writeint16: 2, 'записатьцелое32': 4, writeint32: 4, 'записатьцелое64': 8, writeint64: 8,
@@ -411,11 +446,25 @@ function intBytes(v, size, big) {
   for (let i = 0; i < size; i++) { out[big ? size - 1 - i : i] = Number(x & 255n); x >>= 8n; }
   return out;
 }
+const dataProps = (h, rec, l) => {
+  if (rec.props.has(l)) return rec.props.get(l);
+  switch (l) {
+    case 'порядокбайтов': case 'byteorder': return { k: 'enum', text: 'ПорядокБайтов.' + (rec.big ? 'BigEndian' : 'LittleEndian') };
+    case 'кодировкатекста': case 'textencoding': return rec.encName;
+    case 'разделительстрок': case 'lineseparator': return rec.sepGiven || h.str(rec.type === 'ЗаписьДанных' ? '\r\n' : '');
+    case 'конвертируемыйразделительстрок': case 'convertiblelinesplitter': return rec.sepGiven ? null : h.str('\n');
+    default: return undefined;
+  }
+};
+const BAD_COUNT = 'Недопустимое значение числа';
 export const DATA_WRITER = {
+  get: (h, rec, l) => dataProps(h, rec, l),
   method(h, rec, l, args) {
+    if (l === 'целевойпоток' || l === 'targetstream') return streamView(h, rec.stream);
     if (l === 'закрыть' || l === 'close' || l === 'сброситьбуферы' || l === 'flush') return h.UNDEF;
     const put = (b) => { streamPut(h, rec.stream, b); return h.UNDEF; };
     const enc = (i) => { const e = encOf(args[i]); return e === undefined ? rec.enc : e; };
+    if (DATA_INT[l] && args[0] && args[0].k === 'num' && (args[0].v < 0 || !Number.isInteger(args[0].v) || args[0].v >= 2 ** (8 * DATA_INT[l]))) h.fail(DATA_INT[l] === 1 ? 'Значение байта должно быть в дипазоне от 0 до 255' : BAD_COUNT, h.hostNode);
     if (DATA_INT[l]) return put(args[0] && args[0].k === 'num' ? intBytes(args[0].v, DATA_INT[l], hOk(args[1]) ? bigOrder(args[1]) : rec.big) : null);
     switch (l) {
       case 'записатьстроку': case 'writeline': {
@@ -435,28 +484,45 @@ export const DATA_WRITER = {
 };
 export const DATA_READER = {
   get(h, rec, l) {
+    const own = dataProps(h, rec, l);
+    if (own !== undefined) return own;
     if (l !== 'чтениезавершено' && l !== 'readcompleted') return undefined;
+    { const bytes = hRaw(rec.stream, 'bytes'); if (bytes && !bytes.length) return h.bool(true); }
     return rec.state.get('done').k === 'bool' ? rec.state.get('done') : null;
   },
   method(h, rec, l, args) {
     if (l === 'закрыть' || l === 'close') return h.UNDEF;
     const s = rec.stream;
     const bytes = hRaw(s, 'bytes'), pos = hKnown(s, 'pos');
-    const enc = (i) => { const e = encOf(args[i]); return e === undefined ? rec.enc : e; };
+    const enc = (i) => { const e = hStr(args[i]) === '' ? undefined : encOf(args[i]); return e === undefined ? rec.enc : e; };
     const known = bytes && pos !== undefined;
     const lost = () => { hSet(h, s, 'pos', null); hSet(h, rec, 'done', null); return null; };
+    if (args[0] && args[0].k === 'num' && (args[0].v < 0 || !Number.isInteger(args[0].v))) h.fail(BAD_COUNT, h.hostNode);
     // short: fewer bytes than asked were left.
     const take = (to, short) => { hSet(h, s, 'pos', hNum(Math.min(to, bytes.length))); if (short) hSet(h, rec, 'done', h.bool(true)); };
     if (DATA_INT[l]) {
       const size = DATA_INT[l];
-      if (!known || pos + size > bytes.length) return lost();
+      if (!known) return lost();
+      if (pos + size > bytes.length) { take(pos, true); return h.UNDEF; }
       const part = [...bytes.slice(pos, pos + size)];
       if (!(hOk(args[0]) ? bigOrder(args[0]) : rec.big)) part.reverse();
       take(pos + size);
       const v = part.reduce((x, b) => x * 256n + BigInt(b), 0n);
-      return v > BigInt(Number.MAX_SAFE_INTEGER) ? null : h.num(Number(v));
+      return v > BigInt(Number.MAX_SAFE_INTEGER) ? numberIn(String(v)) : h.num(Number(v));
     }
-    const result = (part) => { const r = hostRec(h, 'РезультатЧтенияДанных', DATA_RESULT, {}); r.part = part; return r; };
+    const result = (part, mark = -1) => { const r = hostRec(h, 'РезультатЧтенияДанных', DATA_RESULT, {}); r.part = part; r.mark = mark; return r; };
+    // The marks asked for: a string, a buffer or an array of them; the first place where one of them is.
+    const marksOf = () => {
+      const e = enc(1), list = args[0] && args[0].k === 'array' ? args[0].items.map((x) => h.force(x)) : [args[0]];
+      if (!e || !list[0] || (args[0].k === 'array' && !list.every((x) => hStr(x) != null || x.bytes))) return null;
+      const out = list.map((x) => (hStr(x) != null ? binEncode(x.v, e, false) : x.bytes || null));
+      if (args[0].k === 'array' && !(out.length && out.every((m) => m && m.length))) h.fail("Недопустимое значение параметра (параметр номер '1')", h.hostNode);
+      return out.includes(null) ? null : out;
+    };
+    const markAt = (marks, from) => {
+      for (let i = from; i < bytes.length; i++) { const n = marks.findIndex((m) => m.length && i + m.length <= bytes.length && m.every((b, k) => bytes[i + k] === b)); if (n >= 0) return [i, n]; }
+      return null;
+    };
     switch (l) {
       case 'прочитатьстроку': case 'readline': {
         const e = enc(0);
@@ -465,11 +531,11 @@ export const DATA_READER = {
         if (pos >= bytes.length) { take(pos, true); return h.str(''); }
         const text = binDecode(bytes.slice(pos), e);
         if (text == null) return lost();
-        // Without a separator given a line ends at CR LF or LF.
-        const m = hOk(args[1]) ? null : /\r\n|\n/.exec(text);
-        const i = hOk(args[1]) ? text.indexOf(sep) : m ? m.index : -1;
+        // Without a separator given a line ends at CR LF, CR or LF.
+        const m = hOk(args[1]) ? null : /\r\n|\r|\n/.exec(text);
+        const i = hOk(args[1]) ? (sep ? text.indexOf(sep) : -1) : m ? m.index : -1;
         const end = i < 0 ? text.length : i + (m ? m[0].length : sep.length);
-        take(pos + binEncode(text.slice(0, end), e, false).length);
+        take(pos + binEncode(text.slice(0, end), e, false).length, i < 0);
         return h.str(i < 0 ? text : text.slice(0, i));
       }
       case 'прочитатьсимволы': case 'readchars': {
@@ -477,41 +543,70 @@ export const DATA_READER = {
         if (!known || !e || (hOk(args[0]) && args[0].k !== 'num')) return lost();
         const text = binDecode(bytes.slice(pos), e);
         if (text == null) return lost();
-        const part = hOk(args[0]) ? text.slice(0, args[0].v) : text;
+        const part = hOk(args[0]) && args[0].v ? text.slice(0, args[0].v) : text;
         take(pos + binEncode(part, e, false).length, !hOk(args[0]) || part.length < args[0].v);
         return h.str(part);
       }
       case 'прочитать': case 'read': case 'прочитатьвбуфердвоичныхданных': case 'readintobinarydatabuffer': {
         if (!known || (hOk(args[0]) && args[0].k !== 'num')) return lost();
-        const size = hOk(args[0]) ? args[0].v : Infinity;
+        const size = (hOk(args[0]) && args[0].v) || Infinity;
         const part = bytes.slice(pos, size === Infinity ? undefined : pos + size);
         take(pos + part.length, part.length < size);
         return /буфер|buffer/.test(l) ? binBuffer(part) : result(part);
       }
       case 'пропустить': case 'skip': { if (!known || !args[0] || args[0].k !== 'num') return lost(); const n = Math.min(args[0].v, bytes.length - pos); take(pos + n, n < args[0].v); return h.num(n); }
       case 'разделить': case 'split': {
-        const sep = hStr(args[0]), e = enc(1);
-        if (!known || !sep || !e) return lost();
-        const mark = binEncode(sep, e, false);
+        const marks = known ? marksOf() : null;
+        if (!marks) return lost();
         const parts = [];
         let from = pos;
-        for (let i = pos; i <= bytes.length - mark.length; i++) if (mark.every((b, k) => bytes[i + k] === b)) { parts.push(bytes.slice(from, i)); from = i + mark.length; i = from - 1; }
-        parts.push(bytes.slice(from));
+        for (let at; (at = markAt(marks, from)); from = at[0] + marks[at[1]].length) parts.push(result(bytes.slice(from, at[0]), at[1]));
+        parts.push(result(bytes.slice(from)));
         take(bytes.length, true);
-        return h.array(parts.map(result));
+        return h.array(parts);
       }
-      case 'исходныйпоток': case 'sourcestream': return s;
+      case 'прочитатьдо': case 'readto': case 'пропуститьдо': case 'skipto': {
+        const marks = known ? marksOf() : null;
+        if (!marks) return lost();
+        const at = markAt(marks, pos), part = bytes.slice(pos, at ? at[0] : undefined);
+        take(at ? at[0] + marks[at[1]].length : bytes.length, !at);
+        return /^(прочитать|read)/.test(l) ? result(part, at ? at[1] : -1) : h.num(at ? at[1] : -1);
+      }
+      case 'разделитьначастипо': case 'splitinpartsof': {
+        if (!known || !args[0] || args[0].k !== 'num') return lost();
+        const size = Math.trunc(args[0].v), parts = [];
+        if (size < 1) h.fail("Недопустимое значение параметра (параметр номер '1')", h.hostNode);
+        for (let i = pos; i < bytes.length; i += size) parts.push(result(bytes.slice(i, i + size)));
+        take(bytes.length, true);
+        return h.array(parts);
+      }
+      case 'копироватьв': case 'copyto': {
+        const to = args[0] && (args[0].stream || (args[0].host === STREAM ? args[0] : null));
+        if (!known || !to || (hOk(args[1]) && args[1].k !== 'num')) return lost();
+        const size = hOk(args[1]) ? args[1].v : Infinity, part = bytes.slice(pos, size === Infinity ? undefined : pos + size);
+        take(pos + part.length, part.length < size);
+        streamPut(h, to, part);
+        return h.num(part.length);
+      }
+      case 'исходныйпоток': case 'sourcestream': return streamView(h, s);
       default: return undefined;
     }
   },
 };
 const DATA_RESULT = {
-  get(h, rec, l) { return l === 'размер' || l === 'size' ? h.num(rec.part.length) : undefined; },
+  get(h, rec, l) {
+    switch (l) {
+      case 'размер': case 'size': return h.num(rec.part.length);
+      case 'маркернайден': case 'markerfound': return h.bool(rec.mark >= 0);
+      case 'индексмаркера': case 'markerindex': return h.num(rec.mark);
+      default: return undefined;
+    }
+  },
   method(h, rec, l) {
     switch (l) {
       case 'получитьдвоичныеданные': case 'getbinarydata': return binData(rec.part.slice());
       case 'получитьбуфердвоичныхданных': case 'getbinarydatabuffer': return binBuffer(rec.part.slice());
-      case 'открытьпотокдлячтения': case 'openstreamforread': return newStream(h, rec.part);
+      case 'открытьпотокдлячтения': case 'openstreamforread': { const r = streamView(h, newStream(h, rec.part)); r.readOnly = true; return r; }
       default: return undefined;
     }
   },
@@ -535,6 +630,8 @@ export function newData(h, args, writer) {
   rec.enc = enc === undefined ? 'utf-8' : enc;
   rec.big = bigOrder(args[2]);
   rec.sep = hOk(args[3]) ? hStr(args[3]) : '\r\n';
+  rec.sepGiven = hOk(args[3]) ? args[3] : null;
+  rec.encName = !hOk(args[1]) ? h.str('UTF-8') : args[1].k === 'str' ? args[1] : null;
   return rec;
 }
 
@@ -711,6 +808,7 @@ export const ZIP_WRITER = {
       if (/[*?]/.test(fsName(p))) {
         const mask = fsMask(fsName(p).replace(/^\*\.\*$/, '*'));
         if (!fsBox(h).closed && !fsUnder(h, base).length) { fsAsk(h, p); found = null; } else found = fsUnder(h, base).filter((f) => !f.dir && mask.test(fsName(f.path)) && (deep || fsKey(fsDir(f.path)) === fsKey(base)));
+        if (found && found.some((f) => !f.bytes)) found = null;
       } else { const b = fsRead(h, p); found = b && [{ path: fsPath(p), bytes: b }]; }
       const flat = /НеСохранять|DontStore/i.test(mode);
       const full = /Полный|StoreFullPath/i.test(mode);
@@ -881,7 +979,10 @@ export const HTTP_CONNECTION = {
       case 'пользователь': case 'user': return hOk(a[2]) ? a[2] : h.str('');
       case 'пароль': case 'password': return hOk(a[3]) ? a[3] : h.str('');
       case 'таймаут': case 'timeout': return hOk(a[5]) ? a[5] : h.num(0);
-      case 'защищенноесоединение': case 'secureconnection': return a[6] || h.UNDEF;
+      case 'защищенноесоединение': case 'secureconnection': return hOk(a[6]) ? a[6] : h.UNDEF;
+      case 'защищенное': case 'issecure': return h.bool(hOk(a[6]));
+      case 'прокси': case 'proxy': return hOk(a[4]) ? a[4] : (rec.proxy ||= newProxy(h, []));
+      case 'использоватьаутентификациюос': case 'useosauthentication': return hOk(a[7]) ? a[7] : h.bool(false);
       default: return undefined;
     }
   },

@@ -4,7 +4,7 @@
 // a check not met in 1C) is not known, not guessed.
 import { hostRec, hostRaw, hNum, hStr, hOk, hRaw, hSet } from './bsl-host.mjs';
 import { xmlNodes, xmlReaderAt, xmlReaderPass, XML_ESC, XML_ESC_ATTR, XML_XS, XML_XSI, XML_CORE } from './bsl-xml.mjs';
-import { xmlWriteBlock } from './bsl-objects.mjs';
+import { xmlWriteBlock } from './bsl-markup.mjs';
 
 // ---------- types ----------
 const XD_PLATFORM = /^http:\/\/v8\.1c\.ru\/8\.[1-3]\//;
@@ -900,7 +900,7 @@ const XD_FACTORY = {
         const q = args[0] && args[0].k === 'rec' && args.length === 1 ? ['uriпространстваимен', 'локальноеимя'].map((n) => hStr(h.member(args[0], n))) : [hStr(args[0]), hStr(args[1])];
         if (q.includes(null)) return null;
         const t = xdFactory(h).type(...q);
-        return t ? xdTypeRec(h, t) : t === undefined ? h.UNDEF : null;
+        return t ? xdTypeRec(h, t) : t === undefined || q[0] === XML_XS || !q[0] ? h.UNDEF : null;
       }
       case 'создать': case 'create': {
         const t = typeArg(args[0]);

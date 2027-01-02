@@ -13,7 +13,9 @@ import { sheetDigest } from './sheet-digest.mjs';
 
 const RECORDED = JSON.parse(fs.readFileSync(new URL('./bsl-dcs-sheet.1c.json', import.meta.url), 'utf8'));
 const MADE = JSON.parse(fs.readFileSync(new URL('./bsl-dcs-templates.1c.json', import.meta.url), 'utf8'));
-for (const c of Object.values(MADE.cases)) { c.schema = c.schema.replace(/‹(\d+)›/g, (_, n) => MADE.parts[n]); c.formats = MADE.formats; }
+// Templates of several cells, pictures, folders of fields and resources left in their places; the widths of that run are of other fonts and are not kept to.
+const PLACES = JSON.parse(fs.readFileSync(new URL('./bsl-dcs-places.1c.json', import.meta.url), 'utf8'));
+for (const set of [MADE, PLACES]) for (const c of Object.values(set.cases)) { c.schema = c.schema.replace(/‹(\d+)›/g, (_, n) => set.parts[n]); c.formats = set.formats; }
 const window = {};
 vm.runInNewContext(fs.readFileSync(new URL('../../packages/1c-preview-core/browser/dcs-standard-looks.js', import.meta.url), 'utf8'), { window });
 const LOOKS = JSON.parse(JSON.stringify(window.DcsStandardLooks));
@@ -32,7 +34,7 @@ const rows = (name) => [['Альфа', 'Д1', 100], ['Альфа', 'Д1', 250.5]
 const plain = (t) => String(t).split('\u00a0').join(' ').trimEnd();
 const COLOUR = { 'ЦветФона': 'backColor', 'ЦветТекста': 'textColor', 'ЦветГраницы': 'borderColor' };
 
-for (const [what, set] of [['the sheet', RECORDED], ['a sheet by templates', MADE]]) test(`${what} has the blocks, rows, merges, outline and looks 1C gives`, () => {
+for (const [what, set] of [['the sheet', RECORDED], ['a sheet by templates', MADE], ['a sheet with wide templates, pictures, folders and resources in their places', PLACES]]) test(`${what} has the blocks, rows, merges, outline and looks 1C gives`, () => {
   for (const [name, c] of Object.entries(set.cases)) {
     const r = dcsSheet(h, { xml: xmlOf(c.schema), rows: rows(name), looks: LOOKS });
     assert.equal(r.error, undefined, name);
@@ -59,6 +61,7 @@ for (const [what, set] of [['the sheet', RECORDED], ['a sheet by templates', MAD
         for (const [key, tag] of Object.entries(COLOUR)) assert.equal((q.f[key] || '').replace(/^web:/, ''), (f[tag] || '').replace(/^(web|d\dp1):/, ''), where + ' ' + tag);
         const align = q.f['ГоризонтальноеПоложение'];
         assert.equal(align && align !== 'Auto' ? align : '', f.horizontalAlignment || '', where + ' alignment');
+        assert.equal(!!(q.f['Картинка'] && q.f['Картинка'].picture), !!f.picIndex, where + ' picture');
         assert.equal(q.f['Формат'] || '', (f.format || '').trim(), where + ' format');
         assert.equal(Number(q.f['Отступ'] || 0), Number(f.indent || 0), where + ' indent');
       }
@@ -87,12 +90,11 @@ test('a run puts out by templates the same sheet as the page, or says what it do
     assert.equal(own.why, undefined, name);
     assert.equal(own.value.xml, dcsSheet(h, { xml: xmlOf(c.schema), rows: rows(name), looks: LOOKS }).xml, name);
   }
-  // A template of two cells for a field: the page says so and shows the field without it, a run refuses.
+  // A template of two cells for a field: the page and a run have both of them.
   const body = MADE.cases.mf_w.schema, cell = /<dcsat:tableCell>[\s\S]*?<\/dcsat:tableCell>/.exec(body)[0], two = xmlOf(body.replace(cell, cell + cell));
-  assert.equal(run(two, rows('t')).why, 'Макеты полей из нескольких ячеек не применяются');
-  const page = dcsSheet(h, { xml: two, rows: rows('t'), looks: LOOKS });
-  assert.deepEqual(page.notes, ['Макеты полей из нескольких ячеек не применяются']);
-  assert.ok(page.blocks.at(-1).rows.some((r) => r.cells.some((q) => plain(q.t) === '390,50')));
+  const page = dcsSheet(h, { xml: two, rows: rows('t'), looks: LOOKS }), own = run(two, rows('t'));
+  assert.deepEqual([own.why, page.notes, own.value.xml === page.xml], [undefined, [], true]);
+  assert.ok(page.blocks.at(-1).rows.some((r) => r.cells.filter((q) => plain(q.t) === '390,5').length === 2));
 });
 
 test('the border of a side goes over the common one, on or off by itself', () => {

@@ -20,6 +20,20 @@ const QUERY = 'ЗапросВыбораСхемыЗапроса';
 const DROP = 'ЗапросУничтоженияТаблицыСхемыЗапроса';
 const EXPR = 'ВыражениеСхемыЗапроса';
 
+// The tree of a text a run has executed or checked: kept, one text is run many times. Shared: it is read, never changed.
+// Comments are for the builder that writes the text back. A text refused throws each time.
+const parsedQueries = new Map();
+const PARSED_QUERIES = 2000;
+export function parsedQuery(text) {
+  let ast = parsedQueries.get(text);
+  if (!ast) {
+    ast = sdblCore().parseSdbl(plainQuery(text));
+    if (parsedQueries.size >= PARSED_QUERIES) parsedQueries.clear();
+    parsedQueries.set(text, ast);
+  }
+  return ast;
+}
+
 // The tree of a text: { queries } or an error message.
 export function qsParse(text) {
   const core = sdblCore();
@@ -30,13 +44,15 @@ export function qsParse(text) {
     const ast = core.parseSdbl(t);
     return { model: { queries: ast.queries } };
   } catch (err) {
-    return { error: String((err && err.message) || err) };
+    return { error: String((err && err.message) || err), refused: err };
   }
 }
 
 export function qsText(model, queries = model.queries) {
+  // A query nothing was put in has no text.
+  if (queries.every((q) => q.type === 'Select' && !(q.fields || []).length && !(q.from || []).length && !(q.unions || []).length)) return '';
   const core = sdblCore();
-  return core ? core.formatSdbl({ queries: queries.map(namedFields) }) : null;
+  return core ? core.formatSdbl({ queries: queries.map(namedFields) }, { schema: true }) : null;
 }
 
 export const qsClone = (model) => JSON.parse(JSON.stringify(model));
@@ -52,11 +68,16 @@ function parseCond(text) {
   const core = sdblCore();
   try { return core.parseSdbl('ВЫБРАТЬ 1 ГДЕ ' + text).queries[0].where; } catch { return String(text); }
 }
-export function sdblExprText(node) {
+// A condition put in by the code is one, whatever its text has; that of a join is written in brackets.
+function oneCond(text, brackets = true) {
+  const e = parseCond(text);
+  return e && typeof e === 'object' ? { ...e, _one: true, _parens: brackets } : e;
+}
+export function sdblExprText(node, filter = false) {
   if (node == null) return '';
   if (typeof node === 'string') return node;
   const core = sdblCore();
-  try { return core.formatExpression(node); } catch { return ''; }
+  try { return core.formatSchemaExpression(node, filter); } catch { return ''; }
 }
 
 const ops = (q) => (q && q.type === 'Select' ? [q, ...(q.unions || []).map((u) => u.statement)] : []);
@@ -162,28 +183,63 @@ function namedFields(q) {
     return { ...o, fields: (o.fields || []).map(own), ...(o.from ? { from: o.from.map((s) => ({ ...named(s), ...(s.joins ? { joins: s.joins.map(named) } : {}) })) } : {}) };
   };
   const out = op(q, true);
-  if (q.unions) out.unions = q.unions.map((u) => ({ ...u, statement: op(u.statement, false) }));
+  // The fields of the operators after the first are written without their names (checked in 1C 8.3.27).
+  if (q.unions) out.unions = q.unions.map((u) => { const s = op(u.statement, false); return { ...u, statement: { ...s, fields: s.fields.map(({ alias, ...f }) => f) } }; });
   return out;
 }
 
 // The AND parts of a condition (Отбор).
 function conjuncts(node) {
   if (!node) return [];
-  if (typeof node === 'object' && node.type === 'BinaryOp' && /^(AND|И)$/i.test(node.operator)) return [...conjuncts(node.left), ...conjuncts(node.right)];
+  // «А = Б И В = Г» added as one condition stays one.
+  if (typeof node === 'object' && node._one) return [node];
+  if (typeof node === 'object' && node.type === 'BinaryOp' && /^(AND|И)$/i.test(node.operator)) {
+    const all = [...conjuncts(node.left), ...conjuncts(node.right)];
+    return node._parens ? all.map((x) => (typeof x === 'object' ? { ...x, _parens: true } : x)) : all;
+  }
   return [node];
+}
+// Соединения of a source: an item for each condition joined by И, not for each table (checked in 1C 8.3.27).
+function joinItems(node) {
+  return (node.joins || []).flatMap((jn, j) => { const all = conjuncts(jn.on); return (all.length ? all : [undefined]).map((on, c) => ({ jn, j, c, on, all })); });
 }
 function conjoin(list) {
   return list.reduce((a, b) => (a ? { type: 'BinaryOp', operator: 'AND', left: a, right: b } : b), null) || undefined;
 }
 
-// The sources of an operator as 1C lists them: each table, a joined one too.
+// The sources of an operator as 1C lists them: each table, a joined one too, in the order they came into the query.
+// node has the table, its alias and what is joined to it; jn is the join it stands in, null for a table of ИЗ itself;
+// i is the place in ИЗ. A joined table with joins of its own is a clause inside the join (JoinedTable).
 function sourcesOf(op) {
   const out = [];
-  (op.from || []).forEach((f, i) => {
-    out.push({ i, j: -1, node: f });
-    (f.joins || []).forEach((jn, j) => out.push({ i, j, node: jn }));
-  });
-  return out;
+  const add = (node, i, jn, list, at, up) => { const e = { i, jn, node, list, at, up }; out.push(e); (node.joins || []).forEach((x, j) => joined(x, i, node.joins, j, e)); };
+  const joined = (jn, i, list, at, up) => {
+    if (jn.source && jn.source.type === 'JoinedTable') jn.source.clauses.forEach((c) => add(c, i, jn, list, at, up));
+    else { const e = { i, jn, node: jn, list, at, up }; out.push(e); }
+  };
+  (op.from || []).forEach((f, i) => add(f, i, null, op.from, i, null));
+  return out.some((x) => x.node._n !== undefined) ? out.sort((a, b) => (a.node._n ?? 1e9) - (b.node._n ?? 1e9)) : out;
+}
+// The order of the sources is kept while their joins change.
+function keepOrder(op) { const all = sourcesOf(op); all.forEach((x, n) => { x.node._n = n; }); return all; }
+// A plain join whose table gets joins of its own becomes a clause inside it, and the other way round.
+function clauseOf(entry) {
+  if (!entry.jn || entry.node !== entry.jn) return entry.node;
+  const jn = entry.jn, c = { source: jn.source, alias: jn.alias, _n: jn._n, joins: [] };
+  jn.source = { type: 'JoinedTable', clauses: [c] };
+  delete jn.alias; delete jn._n;
+  return c;
+}
+function plainJoin(jn) {
+  const c = jn.source && jn.source.type === 'JoinedTable' && jn.source.clauses.length === 1 ? jn.source.clauses[0] : null;
+  if (c && !(c.joins || []).length) { jn.source = c.source; jn.alias = c.alias; jn._n = c._n; }
+}
+// The table of a join stands in ИЗ by itself again, right after the one it was joined to.
+function detach(op, here, jn) {
+  const all = sourcesOf(op).filter((x) => x.jn === jn), top = all.filter((x) => x.up === all[0].up).map((x) => x.node);
+  here.node.joins.splice(here.node.joins.indexOf(jn), 1);
+  op.from.splice(here.i + 1, 0, ...top.map((n) => (n === jn ? { source: jn.source, alias: jn.alias, _n: jn._n } : n)));
+  if (here.jn) plainJoin(here.jn);
 }
 
 const JOIN = { Left: 'ЛевоеВнешнее', Right: 'ПравоеВнешнее', Full: 'ПолноеВнешнее', Inner: 'Внутреннее' };
@@ -206,7 +262,7 @@ function resolve(model, kind, p) {
     case 'query': case 'operators': case 'columns': case 'order': return q || null;
     case 'operator': case 'fields': case 'sources': case 'filter': case 'group': return ops(q)[p.o] || null;
     case 'source': case 'table': case 'available': case 'availableField': case 'joins': { const op = ops(q)[p.o]; return op ? sourcesOf(op)[p.s] || null : null; }
-    case 'join': { const op = ops(q)[p.o]; const s = op && sourcesOf(op)[p.s]; return s && s.j < 0 && s.node.joins && s.node.joins[p.j] ? s.node.joins[p.j] : null; }
+    case 'join': { const op = ops(q)[p.o]; const s = op && sourcesOf(op)[p.s]; const x = s ? joinItems(s.node)[p.j] : null; return x ? x.jn : null; }
     case 'column': case 'columnFields': return q && p.c < ops(q)[0].fields.length ? q : null;
     case 'orderItem': { const o = lastOp(q); return o && o.orderBy && o.orderBy[p.i] ? o.orderBy[p.i] : null; }
     case 'drop': return q && q.type === 'DropTable' ? q : null;
@@ -219,14 +275,16 @@ function resolve(model, kind, p) {
 function exprView(env, root, path) {
   return env.view(EXPR, 'expr', path, root);
 }
+// The text of a condition has no brackets around it.
+const bare = (e) => (e && typeof e === 'object' && e._parens ? { ...e, _parens: false } : e);
 function exprAt(model, path) {
   const q = queryAt(model, path.q);
   const op = ops(q)[path.o];
   switch (path.at) {
     case 'field': return op && op.fields[path.i] ? op.fields[path.i].expression : undefined;
-    case 'filter': return op ? conjuncts(op.where)[path.i] : undefined;
+    case 'filter': return op ? bare(conjuncts(op.where)[path.i]) : undefined;
     case 'group': return op && op.groupBy ? op.groupBy[path.i] : undefined;
-    case 'join': { const s = op && sourcesOf(op)[path.s]; const jn = s && s.node.joins && s.node.joins[path.j]; return jn ? jn.on : undefined; }
+    case 'join': { const s = op && sourcesOf(op)[path.s]; const x = s && joinItems(s.node)[path.j]; return x ? bare(x.on) : undefined; }
     case 'order': { const o = lastOp(q); return o && o.orderBy && o.orderBy[path.i] ? o.orderBy[path.i].expression : undefined; }
     default: return undefined;
   }
@@ -235,7 +293,7 @@ export function qsExprText(env, rec) {
   const model = env.model(rec.qs.root);
   if (!model) return null;
   const e = exprAt(model, rec.qs.path);
-  return e === undefined ? null : sdblExprText(e);
+  return e === undefined ? null : sdblExprText(e, rec.qs.path.at === 'filter');
 }
 
 const count = (env, n) => env.num(n);
@@ -252,9 +310,12 @@ function position(env, v, key) {
 }
 
 // The fields of the table a source stands for: [{ name, part }]; null when they are not known.
-function availableOf(env, node) {
+function availableOf(env, node, model) {
   const s = node && node.node && node.node.source;
   if (s && s.type === 'Subquery') return ops(s.query)[0].fields.map((_, i) => ({ name: columnName(s.query, i) }));
+  // A temporary table a query of the package makes: the columns of that query.
+  const made = s && s.type === 'Table' && !/[.&]/.test(s.name) ? model.queries.findLast((q) => q && q.into && String(q.into).toLowerCase() === s.name.toLowerCase()) : null;
+  if (made) { const names = ops(made)[0].fields.map((_, n) => columnName(made, n)); return names.every(Boolean) ? names.map((name) => ({ name })) : null; }
   return s && s.type === 'Table' && env.fieldsOf ? env.fieldsOf(s.name) : null;
 }
 
@@ -268,13 +329,13 @@ export function qsItems(env, rec) {
   const n = (len, make) => Array.from({ length: len }, (_, i) => make(i));
   switch (kind) {
     case 'package': return n(model.queries.length, (i) => queryView(env, root, model, i));
-    case 'operators': return n(ops(node).length, (i) => env.view('ОператорВыбораСхемыЗапроса', 'operator', { ...path, o: i }, root));
+    case 'operators': return n(ops(node).length, (i) => env.view('ОператорВыбратьСхемыЗапроса', 'operator', { ...path, o: i }, root));
     case 'fields': { const at = fieldsAt(node); return n(at.length, (i) => exprView(env, root, { ...path, at: 'field', i: at[i] })); }
     case 'filter': return n(conjuncts(node.where).length, (i) => exprView(env, root, { ...path, at: 'filter', i }));
     case 'group': return n((node.groupBy || []).length, (i) => exprView(env, root, { ...path, at: 'group', i }));
     case 'sources': return n(sourcesOf(node).length, (i) => env.view('ИсточникСхемыЗапроса', 'source', { ...path, s: i }, root));
-    case 'available': { const all = availableOf(env, node); return all && n(all.length, (i) => env.view(all[i].part ? 'ДоступнаяВложеннаяТаблицаСхемыЗапроса' : 'ДоступноеПолеСхемыЗапроса', 'availableField', { ...path, f: all[i].name }, root)); }
-    case 'joins': return n(node.j < 0 ? (node.node.joins || []).length : 0, (i) => env.view('СоединениеИсточникаСхемыЗапроса', 'join', { ...path, j: i }, root));
+    case 'available': { const all = availableOf(env, node, model); return all && n(all.length, (i) => env.view(all[i].part ? 'ДоступнаяВложеннаяТаблицаСхемыЗапроса' : 'ДоступноеПолеСхемыЗапроса', 'availableField', { ...path, f: all[i].name }, root)); }
+    case 'joins': return n(joinItems(node.node).length, (i) => env.view('СоединениеИсточникаЗапросаСхемыЗапроса', 'join', { ...path, j: i }, root));
     case 'columns': return n(ops(node)[0].fields.length, (i) => env.view('КолонкаСхемыЗапроса', 'column', { ...path, c: i }, root));
     case 'columnFields': return n(ops(node).length, (i) => noField(ops(node)[i].fields[path.c]) ? env.undef : exprView(env, root, { q: path.q, o: i, at: 'field', i: path.c }));
     case 'order': return n((lastOp(node).orderBy || []).length, (i) => env.view('ВыражениеПорядкаСхемыЗапроса', 'orderItem', { ...path, i }, root));
@@ -295,6 +356,8 @@ function change(env, root, fn) {
   const r = fn(copy);
   if (r === undefined) return undefined;
   env.setModel(root, copy);
+  // An expression made by the change: its text is that of the schema it left.
+  if (r && r.k === 'rec' && r.qs && r.qs.kind === 'expr') { const t = qsExprText(env, r); if (t != null) r.qsText = t; }
   return r;
 }
 
@@ -312,7 +375,7 @@ export function qsMember(env, rec, l) {
     case 'query':
       if (l === 'операторы' || l === 'operators') return env.view('ОператорыСхемыЗапроса', 'operators', path, root);
       if (l === 'колонки' || l === 'columns') return env.view('КолонкиСхемыЗапроса', 'columns', path, root);
-      if (l === 'порядок' || l === 'order') return env.view('ПорядокСхемыЗапроса', 'order', path, root);
+      if (l === 'порядок' || l === 'order') return env.view('ВыраженияПорядкаСхемыЗапроса', 'order', path, root);
       if (l === 'таблицадляпомещения' || l === 'placementtable') return env.str(node.into || '');
       if (l === 'выбиратьразрешенные' || l === 'selectallowed') return env.bool(!!node.allowed);
       if (l === 'автопорядок' || l === 'autoorder') return env.bool(!!node.autoOrder);
@@ -321,10 +384,10 @@ export function qsMember(env, rec, l) {
       if (l === 'имятаблицы' || l === 'tablename') return env.str(queryAt(model, path.q).tableName || '');
       return undefined;
     case 'operator':
-      if (l === 'выбираемыеполя' || l === 'selectedfields') return env.view('ВыбираемыеПоляСхемыЗапроса', 'fields', path, root);
+      if (l === 'выбираемыеполя' || l === 'selectedfields') return env.view('ПоляСхемыЗапроса', 'fields', path, root);
       if (l === 'источники' || l === 'sources') return env.view('ИсточникиСхемыЗапроса', 'sources', path, root);
-      if (l === 'отбор' || l === 'filter') return env.view('ОтборСхемыЗапроса', 'filter', path, root);
-      if (l === 'группировка' || l === 'group') return env.view('ГруппировкаСхемыЗапроса', 'group', path, root);
+      if (l === 'отбор' || l === 'filter') return env.view('ВыраженияСхемыЗапроса', 'filter', path, root);
+      if (l === 'группировка' || l === 'group') return env.view('ВыраженияСхемыЗапроса', 'group', path, root);
       if (l === 'выбиратьразличные' || l === 'selectdistinct') return env.bool(!!node.distinct);
       if (l === 'выбиратьразрешенные' || l === 'selectallowed') return env.bool(!!node.allowed);
       if (l === 'количествополучаемыхзаписей' || l === 'retrievedrecordscount') return node.top == null ? env.undef : typeof node.top === 'number' ? env.num(node.top) : env.str(String(node.top));
@@ -335,7 +398,7 @@ export function qsMember(env, rec, l) {
       return undefined;
     case 'source':
       if (l === 'источник' || l === 'source') return env.view(node.node.source && node.node.source.type === 'Subquery' ? 'ВложенныйЗапросСхемыЗапроса' : 'ТаблицаСхемыЗапроса', 'table', path, root);
-      if (l === 'соединения' || l === 'joins') return env.view('СоединенияИсточникаСхемыЗапроса', 'joins', path, root);
+      if (l === 'соединения' || l === 'joins') return env.view('СоединенияИсточникаЗапросаСхемыЗапроса', 'joins', path, root);
       return undefined;
     case 'table':
       if ((l === 'запрос' || l === 'query') && node.node.source && node.node.source.type === 'Subquery') return env.view(QUERY, 'query', { q: path.q + '/' + path.o + '/' + path.s }, root);
@@ -344,7 +407,7 @@ export function qsMember(env, rec, l) {
       if (l === 'доступныеполя' || l === 'availablefields') return env.view('ДоступныеПоляСхемыЗапроса', 'available', path, root);
       return undefined;
     case 'availableField': {
-      const f = availableOf(env, node)?.find((x) => x.name === path.f);
+      const f = availableOf(env, node, model)?.find((x) => x.name === path.f);
       if (l === 'имя' || l === 'name') return env.str(path.f);
       if ((l === 'поля' || l === 'fields') && f && f.part) return { k: 'array', items: f.part.attributes.map((a) => env.view('ДоступноеПолеСхемыЗапроса', 'availableField', { ...path, f: a.name }, root)), conds: f.part.attributes.map(() => null) };
       return undefined;
@@ -354,7 +417,7 @@ export function qsMember(env, rec, l) {
       if (l === 'условие' || l === 'condition') return exprView(env, root, { ...path, at: 'join' });
       if (l === 'источник' || l === 'source') {
         const op = ops(queryAt(model, path.q))[path.o];
-        const at = sourcesOf(op).findIndex((x) => x.node === node);
+        const at = sourcesOf(op).findIndex((x) => x.node === node || x.jn === node);
         return at < 0 ? env.undef : env.view('ИсточникСхемыЗапроса', 'source', { q: path.q, o: path.o, s: at }, root);
       }
       return undefined;
@@ -382,7 +445,7 @@ export function qsMember(env, rec, l) {
 export function qsSet(env, rec, l, value) {
   const { root, kind, path } = rec.qs;
   const v = env.force(value);
-  const text = v && v.k === 'str' ? v.v : null;
+  const text = v && v.k === 'str' ? v.v : v && v.k === 'rec' ? v.qsText ?? fieldText(env, v) : null;
   const flag = v && v.k === 'bool' ? v.v : null;
   const r = change(env, root, (m) => {
     const node = resolve(m, kind, path);
@@ -412,7 +475,7 @@ export function qsSet(env, rec, l, value) {
         if ((l === 'имятаблицы' || l === 'tablename') && text != null) { node.node.source = { type: 'Table', name: text }; return true; }
         return undefined;
       case 'join':
-        if ((l === 'условие' || l === 'condition') && text != null) { node.on = parseCond(text); return true; }
+        if ((l === 'условие' || l === 'condition') && text != null) { const x = joinItems(sourcesOf(ops(queryAt(m, path.q))[path.o])[path.s].node)[path.j]; x.jn.on = conjoin(x.all.map((e, c) => (c === x.c ? oneCond(text) : e))); return true; }
         if ((l === 'типсоединения' || l === 'jointype') && v && v.k === 'enum') {
           const t = JOIN_BACK[v.text.split('.').pop().toLowerCase()];
           if (!t) return undefined;
@@ -446,8 +509,8 @@ export function qsMethod(env, rec, l, args) {
   if (l === 'количество' || l === 'count') { const all = qsItems(env, rec); return all ? count(env, all.length) : undefined; }
   if ((l === 'получить' || l === 'get') && qsItems(env, rec)) {
     const it = getAt(intArg(env, args[0]));
-    if (!it) env.fail('Индекс находится за границами диапазона');
-    return it;
+    // Получить gives Неопределено past the end, [i] raises.
+    return it || env.undef;
   }
   if ((l === 'индекс' || l === 'indexof') && qsItems(env, rec)) {
     const x = env.force(args[0]);
@@ -456,16 +519,22 @@ export function qsMethod(env, rec, l, args) {
     const at = all.findIndex((it) => JSON.stringify(it.qs.path) === JSON.stringify(x.qs.path) && it.qs.kind === x.qs.kind);
     return env.num(at);
   }
+  if ((l === 'найти' || l === 'find') && kind !== 'schema') { const all = qsItems(env, rec); if (all && !all.length) return env.undef; }
   switch (kind) {
     case 'schema': {
       if (l === 'установитьтекстзапроса' || l === 'setquerytext') {
         const t = strArg(env, args[0]);
+        if (t == null && env.refuse && ['num', 'date', 'bool', 'type', 'typedesc', 'array', 'undef', 'null'].includes((env.force(args[0]) || {}).k)) env.fail("Несоответствие типов (параметр номер '1')");
         if (t == null) { env.setModel(root, null); return env.undef; }
+        if (!t.trim() && env.refuse) env.refuse(t, null);
         const p = qsParse(t);
+        if (p.error && env.refuse) { let e = p.refused; try { sdblCore().parseSdbl(t); } catch (x) { e = x; } env.refuse(t, e); }
         if (p.error) { env.setModel(root, null); return null; }
+        if (env.refuse) env.refuse(t, null);
         env.setModel(root, p.model);
         return env.undef;
       }
+      if ((l === 'получитьтекстзапроса' || l === 'getquerytext') && model.queries.every((x) => x.type === 'Select' && !(x.fields || []).length && !(x.from || []).length)) return env.str('');
       if (l === 'получитьтекстзапроса' || l === 'getquerytext') { const t = qsText(model); return t == null ? null : env.str(t); }
       return undefined;
     }
@@ -515,7 +584,7 @@ export function qsMethod(env, rec, l, args) {
             Object.assign(own, rest, { fields: own.fields });
             for (const f of fields) if (!noField(f)) putField(q, ops(q).length - 1, f.expression);
           }
-          return env.view('ОператорВыбораСхемыЗапроса', 'operator', { q: path.q, o: ops(q).length - 1 }, root);
+          return env.view('ОператорВыбратьСхемыЗапроса', 'operator', { q: path.q, o: ops(q).length - 1 }, root);
         }) ?? null;
       }
       if (l === 'удалить' || l === 'delete') {
@@ -580,7 +649,7 @@ export function qsMethod(env, rec, l, args) {
         if (t == null) return null;
         return change(env, root, (m) => {
           const op = ops(queryAt(m, path.q))[path.o];
-          if (kind === 'filter') { const all = conjuncts(op.where); all.push(parseCond(t)); op.where = conjoin(all); return exprView(env, root, { ...path, at: 'filter', i: all.length - 1 }); }
+          if (kind === 'filter') { const all = conjuncts(op.where); all.push(oneCond(t, false)); op.where = conjoin(all); return exprView(env, root, { ...path, at: 'filter', i: all.length - 1 }); }
           (op.groupBy ||= []).push(parseExpr(t));
           return exprView(env, root, { ...path, at: 'group', i: op.groupBy.length - 1 });
         }) ?? null;
@@ -602,7 +671,7 @@ export function qsMethod(env, rec, l, args) {
       // A field said to be there: the schema takes any here.
       if (l === 'добавить' || l === 'add') return env.undef;
       if (l !== 'найти' && l !== 'find') return undefined;
-      const name = strArg(env, args[0]), all = availableOf(env, node);
+      const name = strArg(env, args[0]), all = availableOf(env, node, model);
       if (name == null || !all || name.includes('.')) return null;
       const f = all.find((x) => x.name.toLowerCase() === name.toLowerCase());
       return f ? env.view(f.part ? 'ДоступнаяВложеннаяТаблицаСхемыЗапроса' : 'ДоступноеПолеСхемыЗапроса', 'availableField', { ...path, f: f.name }, root) : env.undef;
@@ -615,11 +684,12 @@ export function qsMethod(env, rec, l, args) {
         if (name == null) return null;
         return change(env, root, (m) => {
           const op = ops(queryAt(m, path.q))[path.o];
-          (op.from ||= []).push({ source: { type: 'Table', name }, alias: alias || name.split('.').pop() });
-          return env.view('ИсточникСхемыЗапроса', 'source', { ...path, s: sourcesOf(op).length - 1 }, root);
+          const own = { source: { type: 'Table', name }, alias: alias || name.split('.').pop(), _n: keepOrder(op).length };
+          (op.from ||= []).push(own);
+          return env.view('ИсточникСхемыЗапроса', 'source', { ...path, s: sourcesOf(op).findIndex((x) => x.node === own) }, root);
         }) ?? null;
       }
-      if (l === 'найти' || l === 'find') {
+      if (l === 'найти' || l === 'find' || l === 'найтипопсевдониму' || l === 'findbyalias') {
         const alias = strArg(env, args[0]);
         if (alias == null) return null;
         const i = sourcesOf(node).findIndex((x) => String(x.node.alias || '').toLowerCase() === alias.toLowerCase());
@@ -636,34 +706,64 @@ export function qsMethod(env, rec, l, args) {
         const i = position(env, args[0], 's');
         return change(env, root, (m) => {
           const op = ops(queryAt(m, path.q))[path.o];
-          const s = sourcesOf(op)[i];
+          const s = keepOrder(op)[i];
           if (!s) return undefined;
-          if (s.j < 0) op.from.splice(s.i, 1); else op.from[s.i].joins.splice(s.j, 1);
+          // What was joined to it stands by itself.
+          for (const jn of [...(s.node.joins || [])].reverse()) detach(op, s, jn);
+          s.list.splice(s.list.indexOf(s.jn || s.node), 1);
+          if (s.up && s.up.jn) plainJoin(s.up.jn);
           return env.undef;
         }) ?? null;
       }
       return undefined;
     }
     case 'joins': {
-      // Соединения.Добавить(Источник | Псевдоним, Условие[, ТипСоединения]): the other
-      // source of the operator joins this one.
+      const itemOf = (op, s, jn) => env.view('СоединениеИсточникаЗапросаСхемыЗапроса', 'join', { q: path.q, o: path.o, s, j: joinItems(sourcesOf(op)[s].node).findIndex((x) => x.jn === jn) }, root);
+      const tableOf = (jn) => (jn.source && jn.source.type === 'JoinedTable' ? jn.source.clauses[0] : jn);
+      // Удалить(Индекс | Соединение): one condition; with the last one the table is joined no more.
+      if (l === 'удалить' || l === 'delete') {
+        const i = position(env, args[0], 'j');
+        return change(env, root, (m) => {
+          const op = ops(queryAt(m, path.q))[path.o], here = keepOrder(op)[path.s], x = here && i != null ? joinItems(here.node)[i] : null;
+          if (!x) return undefined;
+          if (x.all.length > 1) x.jn.on = conjoin(x.all.filter((_, c) => c !== x.c));
+          else detach(op, here, x.jn);
+          return env.undef;
+        }) ?? null;
+      }
+      if (l === 'очистить' || l === 'clear') return change(env, root, (m) => {
+        const op = ops(queryAt(m, path.q))[path.o], here = keepOrder(op)[path.s];
+        if (!here) return undefined;
+        for (const jn of [...(here.node.joins || [])].reverse()) detach(op, here, jn);
+        return env.undef;
+      }) ?? null;
+      // The first condition of the table with this alias or name.
+      if (/^(найтипопсевдониму|findbyalias|найтипоимени|findbyname)$/.test(l)) {
+        const name = strArg(env, args[0]), byName = /имени|name$/.test(l);
+        if (name == null) return null;
+        const i = joinItems(node.node).findIndex((x) => { const t = tableOf(x.jn); return String((byName ? t.source && t.source.name : t.alias) || '').toLowerCase() === name.toLowerCase(); });
+        return i < 0 ? env.undef : env.view('СоединениеИсточникаЗапросаСхемыЗапроса', 'join', { ...path, j: i }, root);
+      }
+      // Соединения.Добавить(Источник | Псевдоним, Условие[, ТипСоединения]): another source of the operator joins this one, with
+      // what is joined to it; a table joined here already gets one more condition, one joined elsewhere is refused.
       if (l === 'добавить' || l === 'add') {
         const other = env.force(args[0]);
         const cond = strArg(env, args[1]);
         const t = args[2] ? env.force(args[2]) : null;
         return change(env, root, (m) => {
-          const op = ops(queryAt(m, path.q))[path.o];
-          const all = sourcesOf(op);
-          const here = all[path.s];
-          if (!here || here.j >= 0) return undefined;
+          const op = ops(queryAt(m, path.q))[path.o], all = keepOrder(op), here = all[path.s];
           const at = other && other.k === 'rec' && other.qs ? other.qs.path.s : other && other.k === 'str' ? all.findIndex((x) => String(x.node.alias || '').toLowerCase() === other.v.toLowerCase()) : -1;
-          const that = all[at];
-          if (!that || that === here || that.j >= 0 || (that.node.joins || []).length) return undefined;
+          const that = all[at], on = () => (cond != null ? oneCond(cond) : { type: 'Literal', valueType: 'boolean', value: true, raw: 'ИСТИНА' });
+          if (!here || !that || that === here) return undefined;
+          if (that.up === here) { that.jn.on = conjoin([...conjuncts(that.jn.on), on()]); return env.view('СоединениеИсточникаЗапросаСхемыЗапроса', 'join', { ...path, j: joinItems(here.node).findLastIndex((x) => x.jn === that.jn) }, root); }
+          for (let up = here; up; up = up.up) if (up === that) return undefined;
+          if (that.up) return undefined;
           const joinType = t && t.k === 'enum' ? JOIN_BACK[t.text.split('.').pop().toLowerCase()] || 'Left' : 'Left';
-          (here.node.joins ||= []).push({ joinType, source: that.node.source, alias: that.node.alias, on: cond != null ? parseCond(cond) : { type: 'Literal', valueType: 'boolean', value: true, raw: 'ИСТИНА' } });
-          op.from.splice(that.i, 1);
-          const now = sourcesOf(op).findIndex((x) => x.node === here.node);
-          return env.view('СоединениеИсточникаСхемыЗапроса', 'join', { q: path.q, o: path.o, s: now, j: here.node.joins.length - 1 }, root);
+          const jn = { joinType, ...((that.node.joins || []).length ? { source: { type: 'JoinedTable', clauses: [that.node] } } : { source: that.node.source, alias: that.node.alias, _n: that.node._n }), on: on() };
+          op.from.splice(op.from.indexOf(that.node), 1);
+          const own = clauseOf(here);
+          (own.joins ||= []).push(jn);
+          return itemOf(op, path.s, jn);
         }) ?? null;
       }
       return undefined;
@@ -726,3 +826,24 @@ export function qsMethod(env, rec, l, args) {
 
 // A new schema's tree: one empty query, as 1C makes it.
 export const qsNew = () => ({ queries: [emptyQuery()] });
+
+/** The text as the platform runs it: what is in braces for data composition ({ВЫБРАТЬ …}, {ГДЕ …}, {УПОРЯДОЧИТЬ ПО …}) goes for
+ *  nothing, wherever it stands and whatever it names (checked in 1C 8.3.27); blanked, so the places of errors stay. A join in braces is a join. */
+export function plainQuery(text) {
+  if (!/\{\s*(выбрать|select|где|where|упорядочить|order|итоги|totals|имеющие|having|характеристики|characteristics)(?![\p{L}\d_])/iu.test(text)) return text;
+  const out = [...text];
+  let from = -1, depth = 0;
+  for (let i = 0; i < out.length; i++) {
+    const c = out[i];
+    if (c === '"') { do i++; while (i < out.length && out[i] !== '"'); continue; }
+    if (c === '/' && out[i + 1] === '/') { while (i + 1 < out.length && out[i + 1] !== '\n') i++; continue; }
+    if (c === '{') {
+      if (from >= 0) depth++;
+      else if (/^\{\s*(выбрать|select|где|where|упорядочить|order|итоги|totals|имеющие|having|характеристики|characteristics)(?![\p{L}\d_])/iu.test(out.slice(i, i + 60).join(''))) { from = i; depth = 1; }
+    } else if (c === '}' && from >= 0 && !--depth) {
+      for (let j = from; j <= i; j++) if (out[j] !== '\n' && out[j] !== '\r') out[j] = ' ';
+      from = -1;
+    }
+  }
+  return out.join('');
+}

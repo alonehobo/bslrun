@@ -11,6 +11,7 @@
 //   is there, its type is not stated.
 import { parseRegisterMeta } from './object-meta.mjs';
 import { mdProperty } from './metadata.mjs';
+import { columnPath, presentedPath } from './bsl-names.mjs';
 import { sdblCore } from './bsl-query-schema.mjs';
 
 const QR_MOMENT = { types: ['v8:PointInTime'], quals: null };
@@ -38,7 +39,10 @@ const QR_LINE = { types: ['xs:decimal'], quals: { num: { digits: 9, frac: 0, non
 const QR_BOOL = { types: ['xs:boolean'], quals: null };
 const QR_DATE = { types: ['xs:dateTime'], quals: null };
 const QR_NONE = { types: [], quals: null };
+// NULL and НЕОПРЕДЕЛЕНО: no type of their own; a column of НЕОПРЕДЕЛЕНО takes nothing else, one of NULL is of the type Null (checked in 1C 8.3.27).
 const QR_EMPTY = { types: [], quals: null, empty: true };
+const QR_UNDEF = { types: [], quals: null, empty: true, undef: true };
+const qrEmptiness = (t) => ({ ...(t.empty ? { empty: true } : {}), ...(t.undef ? { undef: true } : {}) });
 const qrRef = (kind, name) => ({ types: ['cfg:' + kind + '.' + name], quals: null });
 
 // The fields of a period of a virtual table of turnovers.
@@ -69,6 +73,7 @@ export function queryTypeMeta(index) {
       if (!objects.has(key)) { const m = index.objectMeta(dir, name); objects.set(key, m && { ...m, attributes: named(m.attributes), tabular: (m.tabular || []).map((t) => ({ ...t, attributes: named(t.attributes) })) }); }
       return objects.get(key);
     },
+    constant: (name) => typeOf(['Constants', name]),
     register: (dir, name) => {
       const key = dir + '/' + String(name).toLowerCase();
       if (!registers.has(key)) {
@@ -95,7 +100,8 @@ export function unionTypes(list) {
     if (q.num) quals.num = !quals.num ? q.num : { digits: Math.max(quals.num.digits, q.num.digits), frac: Math.max(quals.num.frac, q.num.frac), nonNegative: quals.num.nonNegative && q.num.nonNegative };
     if (q.date) quals.date = !quals.date || quals.date === q.date ? q.date : 'DateTime';
   }
-  return { types, quals, ...(partial ? { partial } : {}) };
+  const none = !types.length && !partial && list.some(Boolean);
+  return { types, quals, ...(partial ? { partial } : none ? { empty: true, ...(list.some((t) => t && t.undef) ? { undef: true } : {}) } : {}) };
 }
 // Some of its types are not known: nothing at all is, or a branch of it. НЕОПРЕДЕЛЕНО and NULL add no type.
 export const qrPartial = (t) => !!t.partial || (!t.types.length && !t.empty);
@@ -114,7 +120,8 @@ export function queryPackageColumns(text, meta, params = new Map(), temps = new 
   const core = meta && meta.core;
   if (!core || !core.parseSdbl) return null;
   let pkg;
-  try { pkg = core.parseSdbl(String(text || '')); } catch { return null; }
+  // A tree already parsed, its names made Russian (russianQuery).
+  try { pkg = text && typeof text === 'object' ? text : core.parseSdbl(String(text || '')); } catch { return null; }
   const results = ((pkg && pkg.queries) || []).map((q) => {
     if (!q || q.type !== 'Select') return null;
     const columns = qrSelectColumns(q, meta, params, temps), into = q.into ? qrLower(q.into) : '';
@@ -134,23 +141,31 @@ function qrSelectColumns(q, meta, params, temps) {
   return own;
 }
 
+/** The names of the selected fields, given: true — by КАК. A given name stands, then the first field with a free name keeps it, the
+ *  others get the first free number, after the names of all the fields are known (checked in 1C 8.3.27). */
+export function qrFieldNames(fields) {
+  const taken = new Set(fields.filter((f) => f.given).map((f) => qrLower(f.name)));
+  const own = fields.map((f) => { if (f.given) return true; const l = qrLower(f.name); return !taken.has(l) && !!taken.add(l); });
+  return fields.map((f, i) => {
+    let name = f.name, n = 0;
+    if (!own[i]) { while (taken.has(qrLower(name))) name = f.name + (++n); taken.add(qrLower(name)); }
+    return name;
+  });
+}
+
 function qrStatementColumns(q, meta, params, temps) {
   const scope = new QueryScope(meta, params, temps);
   for (const c of q.from || []) scope.addFrom(c);
-  const taken = new Set();
   let generated = 0;
-  return scope.expanded(q.fields || []).map((f) => {
+  const all = scope.expanded(q.fields || []), stars = all.map((f) => scope.starOf(f));
+  const plainNames = qrFieldNames(all.map((f, i) => (stars[i] ? { name: '*' + i } : { name: f.alias || scope.autoName(f.expression) || 'Поле' + (++generated), given: !!f.alias && !f.ofStar })));
+  return all.map((f, i) => {
     // The star of a table of the configuration: its fields are known by name only (field).
-    const star = scope.starOf(f);
+    const star = stars[i];
     if (star) return { name: '*', types: [], quals: null, partial: true, field: (n) => { for (const [, s] of star) { const t = s.field(n); if (t) return t; } return null; } };
-    let name = f.alias || scope.autoName(f.expression);
-    if (!name) name = 'Поле' + (++generated);
-    let n = 0;
-    const base = name;
-    while (taken.has(qrLower(name))) name = base + (++n);
-    taken.add(qrLower(name));
+    const name = plainNames[i];
     const t = typeof f.expression === 'string' ? QR_NONE : scope.type(f.expression);
-    return { name, types: t.types, quals: t.quals, ...(qrPartial(t) ? { partial: true } : t.empty ? { empty: true } : {}) };
+    return { name, types: t.types, quals: t.quals, ...(qrPartial(t) ? { partial: true } : qrEmptiness(t)) };
   });
 }
 
@@ -205,13 +220,15 @@ class QueryScope {
       const from = this.starOf(f);
       if (!from) return [f];
       if (!from.length || from.some(([, s]) => !s.columns)) return [f];
-      return from.flatMap(([alias, s]) => s.columns.map((c) => ({ expression: { type: 'CompoundIdentifier', parts: [alias, c.name] }, alias: c.name })));
+      return from.flatMap(([alias, s]) => s.columns.map((c) => ({ expression: { type: 'CompoundIdentifier', parts: [alias, c.name] }, alias: c.name, ofStar: true })));
     });
   }
 
   // A table of the configuration: an object, its tabular section, a register and its virtual tables.
   table(name) {
     const parts = name.split('.');
+    // Константы — a field for each constant; Константа.X — Значение.
+    if (/^(константы|constants|константа|constant)$/i.test(parts[0]) && this.meta.constant) return { field: (n) => (parts.length < 2 ? this.meta.constant(n) : n === 'значение' || n === 'value' ? this.meta.constant(parts[1]) : null) };
     const t = QR_TABLES[qrLower(parts[0])];
     if (!t || parts.length < 2) return null;
     const [dir, refKind] = t;
@@ -238,8 +255,9 @@ class QueryScope {
     if (e.type === 'CompoundIdentifier') {
       const parts = e.parts.slice();
       if (parts.length > 1 && this.sources.has(qrLower(parts[0]))) parts.shift();
-      return parts.join('');
+      return columnPath(parts);
     }
+    if (presentedPath(e)) return this.autoName(presentedPath(e)) + 'Представление';
     if (e.type === 'MemberAccess') { const b = this.autoName(e.expression); return b ? b + e.member : ''; }
     if (e.type === 'Aggregate' && e.aggregateType !== 'Count') return this.autoName(e.expression);
     if (e.type === 'AnnotatedExpression' || e.type === 'TableProjection') return this.autoName(e.expression);
@@ -283,8 +301,8 @@ class QueryScope {
     if (!e || typeof e === 'string') return QR_NONE;
     switch (e.type) {
       case 'Literal':
-        return e.valueType === 'string' ? !e.value ? QR_STR : { types: ['xs:string'], quals: { str: { length: String(e.value || '').length, fixed: false } } }
-          : e.valueType === 'number' ? QR_NUM : e.valueType === 'boolean' ? QR_BOOL : e.valueType === 'date' ? QR_DATE : /^(null|undefined)$/.test(e.valueType) ? QR_EMPTY : QR_NONE;
+        return e.valueType === 'string' ? !e.value ? { types: ['xs:string'], quals: { str: { length: 1, fixed: false } } } : { types: ['xs:string'], quals: { str: { length: String(e.value || '').length, fixed: false } } }
+          : e.valueType === 'number' ? QR_NUM : e.valueType === 'boolean' ? QR_BOOL : e.valueType === 'date' ? QR_DATE : /^(null|undefined)$/.test(e.valueType) ? (e.valueType === 'undefined' || (e.raw && !/^null$/i.test(e.raw)) ? QR_UNDEF : QR_EMPTY) : QR_NONE;
       case 'Identifier': return this.path([e.name]);
       case 'CompoundIdentifier': return this.path(e.parts);
       case 'MemberAccess': return this.member(this.type(e.expression), e.member);
@@ -337,6 +355,7 @@ class QueryScope {
       case 'ВРЕГ': case 'UPPER': case 'НРЕГ': case 'LOWER': case 'СОКРЛ': case 'TRIMSTART': case 'СОКРП': case 'TRIMEND': case 'СОКРЛП': case 'TRIMALL':
       case 'ЛЕВ': case 'LEFT': case 'ПРАВ': case 'RIGHT': case 'СТРЗАМЕНИТЬ': case 'STRREPLACE':
         return QR_STR;
+      case 'ТИПЗНАЧЕНИЯ': case 'VALUETYPE': case 'ТИП': case 'TYPE': return { types: ['v8:Type'], quals: null };
       case 'УНИКАЛЬНЫЙИДЕНТИФИКАТОР': case 'UUID': return { types: ['v8:UUID'], quals: null };
       default: return QR_NONE;
     }
@@ -357,7 +376,7 @@ export function qrColumnNamed(cols, name) {
 }
 
 function qrColumnSource(cols) {
-  return { ...(cols && !cols.some((c) => c.name === '*') ? { columns: cols } : {}), field: (n) => { const c = qrColumnNamed(cols, n); return c ? { types: c.types, quals: c.quals, ...(qrPartial(c) ? { partial: true } : c.empty ? { empty: true } : {}) } : null; } };
+  return { ...(cols && !cols.some((c) => c.name === '*') ? { columns: cols } : {}), field: (n) => { const c = qrColumnNamed(cols, n); return c ? { types: c.types, quals: c.quals, ...(qrPartial(c) ? { partial: true } : qrEmptiness(c)) } : null; } };
 }
 
 // A field of an object's table: an attribute (standard ones among them), a tabular section, Представление.
@@ -411,7 +430,7 @@ function qrCastType(t) {
   const nums = t.type === 'FunctionCall' ? (t.args || []).map((a) => (a && a.type === 'Literal' ? Number(a.value) : 0)) : [];
   const l = qrLower(name);
   if (l === 'строка' || l === 'string') return { types: ['xs:string'], quals: { str: { length: nums[0] || 0, fixed: false } } };
-  if (l === 'число' || l === 'number') return { types: ['xs:decimal'], quals: nums.length ? { num: { digits: nums[0] || 0, frac: nums[1] || 0, nonNegative: false } } : null };
+  if (l === 'число' || l === 'number') return { types: ['xs:decimal'], quals: null }; // 1C 8.3.27 and 8.5.4 round the value and give the column no precision
   if (l === 'дата' || l === 'date') return QR_DATE;
   if (l === 'булево' || l === 'boolean') return QR_BOOL;
   const parts = name.split('.');
@@ -428,7 +447,7 @@ const QR_XML_REF_RU = {
   ExchangePlanRef: 'ПланОбменаСсылка',
 };
 const QR_XML_SIMPLE_RU = { 'xs:string': 'Строка', 'xs:decimal': 'Число', 'xs:boolean': 'Булево', 'xs:dateTime': 'Дата', 'v8:UUID': 'УникальныйИдентификатор', 'v8:PointInTime': 'МоментВремени',
-  'v8:AccumulationRecordType': 'ВидДвиженияНакопления', 'v8:AccountingRecordType': 'ВидДвиженияБухгалтерии' };
+  'v8:ValueStorage': 'ХранилищеЗначения', 'v8:Type': 'Тип', 'v8:TypeDescription': 'ОписаниеТипов', 'xs:base64Binary': 'ДвоичныеДанные', 'v8:AccumulationRecordType': 'ВидДвиженияНакопления', 'v8:AccountingRecordType': 'ВидДвиженияБухгалтерии' };
 
 // A type of the dump ('cfg:CatalogRef.X', 'xs:string') as the code names it (СправочникСсылка.X, Строка); '' when it has no name.
 export function typeName(xml) {
@@ -454,13 +473,14 @@ export function dosParamTypes(params) {
   const out = new Map();
   for (const [key, v] of params || []) {
     if (!v) continue;
-    if (v.k === 'str') out.set(key, { types: ['xs:string'], quals: null });
+    if (v.k === 'str') out.set(key, { types: ['xs:string'], quals: v.v.length ? { str: { length: v.v.length, fixed: false } } : null });
+    else if ((v.k === 'undef' || v.k === 'null') && !v.mock && !v.empty) out.set(key, v.k === 'undef' ? QR_UNDEF : QR_EMPTY);
     else if (v.k === 'num') out.set(key, { types: ['xs:decimal'], quals: null });
     else if (v.k === 'date') out.set(key, { types: ['xs:dateTime'], quals: null });
     else if (v.k === 'bool') out.set(key, { types: ['xs:boolean'], quals: null });
     else if (v.k === 'mdenum') {
       const m = /^([^.]+)\.([^.]+)\./.exec(String(v.text || ''));
-      const kind = m && DOS_PLURAL_REF[m[1].toLowerCase()];
+      const one = m && QR_TABLES[m[1].toLowerCase()], kind = m && (DOS_PLURAL_REF[m[1].toLowerCase()] || (one && one[1]));
       if (kind) out.set(key, { types: ['cfg:' + kind + '.' + m[2]], quals: null });
     } else if (v.k === 'array' && (v.valueTable || v.part)) out.set(key, { types: [], quals: null, columns: [...(v.part && !v.set ? [{ name: 'НомерСтроки', types: ['xs:decimal'], quals: null }] : []), ...dosTableColumns(v).map((c) => ({ name: c.name, ...dosXmlTypes(c.td) }))] });
   }
@@ -471,7 +491,7 @@ export function dosParamTypes(params) {
 const DOS_RU_XML = { СправочникСсылка: 'CatalogRef', ДокументСсылка: 'DocumentRef', ПеречислениеСсылка: 'EnumRef', ПланВидовХарактеристикСсылка: 'ChartOfCharacteristicTypesRef',
   ПланСчетовСсылка: 'ChartOfAccountsRef', ПланВидовРасчетаСсылка: 'ChartOfCalculationTypesRef', БизнесПроцессСсылка: 'BusinessProcessRef', ЗадачаСсылка: 'TaskRef', ПланОбменаСсылка: 'ExchangePlanRef' };
 const DOS_RU_SIMPLE = { строка: 'xs:string', число: 'xs:decimal', булево: 'xs:boolean', дата: 'xs:dateTime', уникальныйидентификатор: 'v8:UUID', моментвремени: 'v8:PointInTime', виддвижениянакопления: 'v8:AccumulationRecordType', виддвижениябухгалтерии: 'v8:AccountingRecordType' };
-function dosXmlTypes(td) {
+export function dosXmlTypes(td) {
   if (!td) return { types: [], quals: null };
   const types = [];
   for (const t of td.types || []) {

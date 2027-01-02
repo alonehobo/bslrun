@@ -3,7 +3,12 @@
 // The objects keep what changes in the journaled box of their record (bsl-host.mjs):
 // a branch of an unknown condition puts it back.
 import { hostRec, hostRaw, hRaw, hSet, hKnown, hStr, hNum, hOk } from './bsl-host.mjs';
-import { xmlWriteBlock } from './bsl-objects.mjs';
+import { numberIn } from './bsl-builtins.mjs';
+import { refById, refId, refSpelling, refTypeOf } from './mocks.mjs';
+import { mapFields } from './bsl-map-order.mjs';
+import { storageBytes } from './bsl-intern.mjs';
+import { binBase64 } from './bsl-binary.mjs';
+import { xmlWriteBlock, xmlWriting } from './bsl-markup.mjs';
 import { dcsOfReader } from './bsl-dcs.mjs';
 
 const XML_NS = 'http://www.w3.org/2000/xmlns/';
@@ -104,6 +109,8 @@ function xmlParse(s) {
       const end = s.indexOf('-->', i + 4);
       if (end < 0) return error(s.length, 'Comment not terminated');
       run = null;
+      // Not a node of the reader; a document made of it has them: before which node each stands.
+      (out.comments ||= []).push({ at: out.length, value: s.slice(i + 4, end) });
       i = end + 3;
       continue;
     }
@@ -158,7 +165,7 @@ function xmlParse(s) {
       if (s[from] === '>' || (s[from] === '/' && s[from + 1] === '>')) { j = from; break; }
       if (from >= s.length) return error(from, "Couldn't find end of Start Tag " + name + ' line ' + s.slice(0, i).split('\n').length);
       const an = nameAt(from);
-      if (!an || from === j) return error(from, an ? 'attributes construct error' : 'error parsing attribute name');
+      if (!an || from === j) { error(from, an ? 'attributes construct error' : 'error parsing attribute name'); out[out.length - 1].tag = name.replace(/^.*:/, '') + ' line ' + lineAt(i); return out; }
       let at = space(from + an.length);
       if (s[at] !== '=') return error(at, 'Specification mandates value for attribute ' + an);
       at = space(at + 1);
@@ -191,7 +198,9 @@ function xmlParse(s) {
     }
     const el = { name, prefix, local, ns: map.get(prefix) || '', map, line: lineAt(i), at: out.length };
     root = true;
-    out.push({ t: 'start', name, prefix, local, ns: el.ns, attrs, map });
+    // The namespaces are read before the other attributes.
+    if (decl.length) attrs.splice(0, attrs.length, ...decl, ...attrs.filter((a) => a.ns !== XML_NS));
+    out.push({ t: 'start', name, prefix, local, ns: el.ns, attrs, map, line: el.line });
     if (s[j] === '/') {
       out.push({ t: 'end', name, prefix, local, ns: el.ns, map });
       out[el.at].end = out.length - 1;
@@ -202,7 +211,7 @@ function xmlParse(s) {
 }
 
 // ---------- ЧтениеXML ----------
-const XML_TYPES = { start: 'НачалоЭлемента', end: 'КонецЭлемента', text: 'Текст', pi: 'ИнструкцияОбработки', entity: 'СсылкаНаСущность', attr: 'Атрибут' };
+const XML_TYPES = { comment: 'Комментарий', cdata: 'СекцияCDATA', start: 'НачалоЭлемента', end: 'КонецЭлемента', text: 'Текст', pi: 'ИнструкцияОбработки', entity: 'СсылкаНаСущность', attr: 'Атрибут' };
 const xmlNodeType = (n) => ({ k: 'enum', text: 'ТипУзлаXML.' + (n ? XML_TYPES[n.t] : 'Ничего') });
 
 // The state: text (raw: the nodes, null — not known), pos (a number), attr (-1 or the attribute read).
@@ -231,6 +240,17 @@ function xmlStep(h, rec, st) {
   st.pos = Math.min(p, st.nodes.length); st.attr = -1;
   return !!n;
 }
+// The value of an attribute xml:… of the element read or of one around it.
+function xmlAround(st, local) {
+  let depth = 0;
+  for (let p = Math.min(st.pos, st.nodes.length - 1); p >= 0; p--) {
+    const n = st.nodes[p];
+    if (n.t === 'end' && p !== st.pos) depth++;
+    else if (n.t === 'start' && depth && p !== st.pos) depth--;
+    else if (n.t === 'start') { const a = n.attrs.find((x) => x.local === local && x.ns === XML_LANG_NS); if (a) return a.value; }
+  }
+  return null;
+}
 const xmlFindAttr = (n, args) => {
   const attrs = n && n.t === 'start' ? n.attrs : [];
   const x = args[0];
@@ -240,9 +260,10 @@ const xmlFindAttr = (n, args) => {
   if (ns === null) return null;
   return attrs.find((a) => (ns === undefined ? a.name === x.v : a.local === x.v && a.ns === ns));
 };
-const XML_READER = {
+export const XML_READER = {
   closed: true,
   method(h, rec, l, args) {
+    if (rec.domSteps) { const own = DOM_EXTRA.readerMethod(h, rec, l, args); if (own !== undefined) return own; }
     if (l === 'установитьстроку' || l === 'setstring') { xmlReaderText(h, rec, hStr(args[0])); return h.UNDEF; }
     if (l === 'открытьфайл' || l === 'openfile') { xmlReaderText(h, rec, h.hostText(args[0], 'utf-8', 'xml')); return h.UNDEF; }
     if (l === 'открытьпоток' || l === 'openstream') { xmlReaderText(h, rec, h.hostStreamText(args[0], 'utf-8')); return h.UNDEF; }
@@ -252,6 +273,13 @@ const XML_READER = {
     const cur = st.nodes[st.pos];
     switch (l) {
       case 'прочитать': case 'read': { const r = xmlStep(h, rec, st); return r === null ? null : h.bool(r); }
+      case 'первоеобъявление': case 'firstdeclaration': case 'следующееобъявление': case 'nextdeclaration': return h.bool(false);
+      case 'первыйатрибут': case 'firstattribute': {
+        if (!cur || cur.t !== 'start' || !cur.attrs.length) return h.bool(false);
+        hSet(h, rec, 'attr', hNum(0));
+        return h.bool(true);
+      }
+      case 'следующийатрибут': case 'nextattribute':
       case 'прочитатьатрибут': case 'readattribute': {
         if (!cur || cur.t !== 'start' || st.attr + 1 >= cur.attrs.length) return h.bool(false);
         hSet(h, rec, 'attr', hNum(st.attr + 1));
@@ -260,7 +288,7 @@ const XML_READER = {
       // Reading an attribute by its name or number, or their count, returns the reader to the element.
       case 'количествоатрибутов': case 'attributecount':
         hSet(h, rec, 'attr', hNum(-1));
-        return h.num(cur && cur.t === 'start' ? cur.attrs.length : 0);
+        return h.num(cur && (cur.t === 'start' || rec.domSteps) && cur.attrs ? cur.attrs.length : 0);
       case 'значениеатрибута': case 'attributevalue': case 'получитьатрибут': case 'getattribute': case 'имяатрибута': case 'attributename':
       case 'локальноеимяатрибута': case 'attributelocalname': case 'uriпространстваименатрибута': case 'attributenamespaceuri': case 'префиксатрибута': case 'attributeprefix': {
         const a = xmlFindAttr(cur, args);
@@ -301,6 +329,7 @@ const XML_READER = {
     if (!st) return /^(типузла|nodetype|имя|name|значение|value|локальноеимя|localname|префикс|prefix|uriпространстваимен|namespaceuri|имеетимя|hasname|имеетзначение|hasvalue|этоатрибутпоумолчанию|isdefaultattribute|версияxml|xmlversion|кодировкаxml|xmlencoding|кодировкаисточника|inputencoding|базовыйuri|baseuri|автономный|standalone|язык|lang|параметры|settings|контекстпространствимен|namespacecontext)$/.test(l) ? null : undefined;
     const el = st.nodes[st.pos];
     const n = el && st.attr >= 0 ? { t: 'attr', ...el.attrs[st.attr] } : el;
+    if (rec.domSteps) { const other = DOM_EXTRA.readerGet(h, rec, l, n); if (other !== undefined) return other; }
     const named = n && (n.t === 'start' || n.t === 'end' || n.t === 'attr');
     const own = !n ? '' : n.t === 'text' ? '#text' : n.name;
     switch (l) {
@@ -311,13 +340,18 @@ const XML_READER = {
       case 'префикс': case 'prefix': return h.str(named ? n.prefix : '');
       case 'uriпространстваимен': case 'namespaceuri': return h.str(named ? n.ns : '');
       case 'имеетимя': case 'hasname': return h.bool(!!n && n.t !== 'text');
-      case 'имеетзначение': case 'hasvalue': return h.bool(!!n && (n.t === 'text' || n.t === 'pi'));
+      case 'имеетзначение': case 'hasvalue': return h.bool(!!n && /^(text|pi|comment|cdata)$/.test(n.t));
+      case 'этосимвольныеданные': case 'ischaracterdata': return h.bool(!!n && /^(text|cdata)$/.test(n.t));
       case 'этоатрибутпоумолчанию': case 'isdefaultattribute': return h.UNDEF;
       case 'версияxml': case 'xmlversion': return h.str('1.0');
       case 'кодировкаxml': case 'xmlencoding': case 'кодировкаисточника': case 'inputencoding': return h.str('UTF-8');
       case 'базовыйuri': case 'baseuri': return h.str('');
       case 'автономный': case 'standalone': return h.bool(false);
-      case 'язык': case 'lang': case 'параметры': case 'settings': return null;
+      case 'язык': case 'lang': return h.str(xmlAround(st, 'lang') || '');
+      case 'пробельныесимволы': case 'space': return { k: 'enum', text: 'ПробельныеСимволыXML.' + (xmlAround(st, 'space') === 'preserve' ? 'Сохранять' : 'ПоУмолчанию') };
+      case 'этопробельныесимволы': case 'iswhitespace': return h.bool(!!n && n.t === 'text' && !n.value.trim());
+      case 'системныйидентификатор': case 'systemid': case 'публичныйидентификатор': case 'publicid': case 'имянотации': case 'notationname': return h.UNDEF;
+      case 'параметры': case 'settings': return hostRec(h, 'ПараметрыЧтенияXML', { get: (h2, r, name) => (/^(пробельныесимволы|space)$/.test(name) ? { k: 'enum', text: 'ПробельныеСимволыXML.ПоУмолчанию' } : /^(язык|lang|версияxml|xmlversion)$/.test(name) ? h.str(/верс|vers/.test(name) ? '1.0' : '') : undefined) }, {});
       case 'контекстпространствимен': case 'namespacecontext': return hostRec(h, 'КонтекстПространствИменXML', { method: (h2, r, name, a) => (/^(найтиuriпространстваимен|lookupnamespaceuri)$/.test(name) ? XML_READER.method(h2, rec, name, a) : undefined) }, {});
       default: return undefined;
     }
@@ -325,9 +359,13 @@ const XML_READER = {
 };
 
 // ---------- ДокументDOM ----------
+// What bsl-dom.mjs adds: XPath, the walks, HTML, the readers and the writers of nodes.
+export const DOM_EXTRA = {};
 // A document is one record with the box of its nodes: «<id>.<field>» of a node is a slot
 // (children, attrs, parent, value); what does not change (kind, name) is in the node itself.
-const DOM_TYPES = { el: ['ЭлементDOM', 'Элемент'], text: ['ТекстDOM', 'Текст'], pi: ['ИнструкцияОбработкиDOM', 'ИнструкцияОбработки'], attr: ['АтрибутDOM', 'Атрибут'], doc: ['ДокументDOM', 'Документ'], comment: ['КомментарийDOM', 'Комментарий'], cdata: ['СекцияCDATADOM', 'СекцияCDATA'] };
+const DOM_TYPES = { dtd: ['ОпределениеТипаДокументаDOM', 'ОпределениеТипаДокумента'], el: ['ЭлементDOM', 'Элемент'], text: ['ТекстDOM', 'Текст'], pi: ['ИнструкцияОбработкиDOM', 'ИнструкцияОбработки'], attr: ['АтрибутDOM', 'Атрибут'], doc: ['ДокументDOM', 'Документ'], comment: ['КомментарийDOM', 'Комментарий'], cdata: ['СекцияCDATADOM', 'СекцияCDATA'], frag: ['ФрагментДокументаDOM', 'ФрагментДокумента'], ent: ['СсылкаНаСущностьDOM', 'СсылкаНаСущность'] };
+const DOM_BOX = (n) => n.kind === 'el' || n.kind === 'doc' || n.kind === 'frag';
+const DOM_SIZE = 'Индекс или размер отрицательный или больше допустимого значения';
 
 function domDocument(h) {
   const rec = hostRec(h, 'ДокументDOM', DOM_NODE, {});
@@ -337,20 +375,20 @@ function domDocument(h) {
   rec.state.set(rec.domNode.id + '.children', hostRaw([]));
   return rec;
 }
-const domNode = (doc, node) => ({ prefix: '', local: node.name, ns: '', ...node, doc, id: doc.next++ });
-const domGet = (n, field) => hRaw(n.doc.rec, n.id + '.' + field);
-const domSet = (h, n, field, v) => hSet(h, n.doc.rec, n.id + '.' + field, v === null ? null : hostRaw(v));
-function domRec(h, node) {
+const domNode = (doc, node) => ({ prefix: '', local: /^(el|attr|pi)$/.test(node.kind) ? node.name : '', ns: '', ...node, doc, id: doc.next++ });
+export const domGet = (n, field) => hRaw(n.doc.rec, n.id + '.' + field);
+export const domSet = (h, n, field, v) => hSet(h, n.doc.rec, n.id + '.' + field, v === null ? null : hostRaw(v));
+export function domRec(h, node) {
   if (!node) return h.UNDEF;
   let rec = node.doc.recs.get(node.id);
   if (!rec) {
-    rec = hostRec(h, DOM_TYPES[node.kind][0], DOM_NODE, {});
+    rec = hostRec(h, (node.doc.html && DOM_EXTRA.typeOf(node)) || DOM_TYPES[node.kind][0], DOM_NODE, {});
     rec.domNode = node;
     node.doc.recs.set(node.id, rec);
   }
   return rec;
 }
-function domList(h, type, nodes, live) {
+export function domList(h, type, nodes, live) {
   const rec = hostRec(h, type, DOM_LIST, {});
   rec.domNodes = live || (() => nodes);
   return rec;
@@ -359,6 +397,9 @@ function domList(h, type, nodes, live) {
 // The nodes under the reader's position to its end: false — not known.
 function domBuild(h, doc, parent, nodes, from) {
   const stack = [{ node: parent, kids: [] }];
+  // A comment before all the nodes is lost in 1C too.
+  const beside = (nodes.comments || []).filter((c) => c.at >= from && c.at > 0);
+  const comments = (i) => { while (beside.length && beside[0].at <= i) place(domNode(doc, { kind: 'comment', name: '#comment' }), beside.shift().value); };
   const place = (n, value) => {
     const top = stack[stack.length - 1];
     top.kids.push(n);
@@ -370,10 +411,12 @@ function domBuild(h, doc, parent, nodes, from) {
   for (let i = from; i < nodes.length; i++) {
     const x = nodes[i];
     if (x.t === 'error') h.fail(x.text, h.hostNode);
+    comments(i);
     if (x.t === 'text') { if (!x.blank) place(domNode(doc, { kind: 'text', name: '#text' }), x.value); continue; }
     if (x.t === 'entity') { place(domNode(doc, { kind: 'text', name: '#text' }), x.value); continue; }
+    if (x.t === 'comment' || x.t === 'cdata') { place(domNode(doc, { kind: x.t, name: x.name }), x.value); continue; }
     if (x.t === 'pi') { place(domNode(doc, { kind: 'pi', name: x.name }), x.value); continue; }
-    if (x.t === 'end') { close(); if (stack.length === 1) { close(); return i; } continue; }
+    if (x.t === 'end') { close(); if (stack.length === 1 && parent.kind !== 'doc') { close(); return i; } continue; }
     const el = place(domNode(doc, { kind: 'el', name: x.name, prefix: x.prefix, local: x.local, ns: x.ns }));
     const attrs = x.attrs.map((a) => {
       const n = domNode(doc, { kind: 'attr', name: a.name, prefix: a.prefix, local: a.local, ns: a.ns });
@@ -384,6 +427,7 @@ function domBuild(h, doc, parent, nodes, from) {
     doc.rec.state.set(el.id + '.attrs', hostRaw(attrs));
     stack.push({ node: el, kids: [] });
   }
+  comments(nodes.length);
   while (stack.length) close();
   return nodes.length;
 }
@@ -391,7 +435,8 @@ function domBuild(h, doc, parent, nodes, from) {
 export const DOM_BUILDER = {
   method(h, rec, l, args) {
     if (l !== 'прочитать' && l !== 'read') return undefined;
-    const reader = args[0];
+    const reader = args[0], html = DOM_EXTRA.build(h, reader);
+    if (html !== undefined) return html;
     if (!reader || reader.k !== 'rec' || reader.host !== XML_READER) return null;
     const st = xmlState(reader);
     if (!st) return null;
@@ -405,55 +450,67 @@ export const DOM_BUILDER = {
 };
 
 // The text of a node and of all in it; null — not known.
-function domText(n) {
-  if (n.kind !== 'el' && n.kind !== 'doc') return domGet(n, 'value') ?? null;
+export function domText(n) {
+  if (!DOM_BOX(n)) return domGet(n, 'value') ?? null;
   const kids = domGet(n, 'children');
   if (!kids) return null;
   let out = '';
   for (const c of kids) { if (c.kind === 'pi' || c.kind === 'comment') continue; const t = domText(c); if (t == null) return null; out += t; }
   return out;
 }
-function domAll(n, test, out = [], self = false) {
+export function domAll(n, test, out = [], self = false) {
   if (self && test(n)) out.push(n);
-  const kids = n.kind === 'el' || n.kind === 'doc' ? domGet(n, 'children') : [];
+  const kids = DOM_BOX(n) ? domGet(n, 'children') : [];
   if (!kids) throw new DomUnknown();
   for (const c of kids) domAll(c, test, out, true);
   return out;
 }
-class DomUnknown extends Error {}
-const domTry = (f) => { try { return f(); } catch (e) { if (e instanceof DomUnknown) return null; throw e; } };
+export class DomUnknown extends Error {}
+export const domTry = (f) => { try { return f(); } catch (e) { if (e instanceof DomUnknown) return null; throw e; } };
 
-const DOM_NODE = {
+export const DOM_NODE = {
   get(h, rec, l) {
     const n = rec.domNode;
-    const kids = () => { const k = n.kind === 'el' || n.kind === 'doc' ? domGet(n, 'children') : []; if (!k) throw new DomUnknown(); return k; };
+    const kids = () => { const k = DOM_BOX(n) ? domGet(n, 'children') : []; if (!k) throw new DomUnknown(); return k; };
     const parent = () => { const p = n.kind === 'doc' ? null : hRaw(n.doc.rec, n.id + '.parent', true); if (p === undefined) throw new DomUnknown(); return p; };
     const beside = (d) => { const p = parent(); if (!p || n.kind === 'attr') return h.UNDEF; const k = domGet(p, 'children'); if (!k) throw new DomUnknown(); return domRec(h, k[k.indexOf(n) + d]); };
     const text = (v) => (v == null ? null : h.str(v));
     return domTry(() => {
+      const other = DOM_EXTRA.get(h, rec, l, n);
+      if (other !== undefined) return other;
       switch (l) {
         case 'имяузла': case 'nodename': return h.str(n.name);
         case 'типузла': case 'nodetype': return { k: 'enum', text: 'ТипУзлаDOM.' + DOM_TYPES[n.kind][1] };
-        case 'локальноеимя': case 'localname': return h.str(n.local);
+        // An element of no namespace has no local name.
+        case 'локальноеимя': case 'localname': return h.str(n.kind === 'el' && !n.ns ? '' : n.local);
         case 'префикс': case 'prefix': return h.str(n.prefix);
         case 'uriпространстваимен': case 'namespaceuri': return h.str(n.ns);
-        case 'значениеузла': case 'nodevalue': return n.kind === 'el' || n.kind === 'doc' ? h.UNDEF : n.kind === 'pi' ? h.str('') : text(domGet(n, 'value'));
-        case 'текстовоесодержимое': case 'textcontent': return n.kind === 'doc' ? h.UNDEF : n.kind === 'pi' ? h.str('') : text(domText(n));
+        case 'значениеузла': case 'nodevalue': return DOM_BOX(n) || n.kind === 'pi' || n.kind === 'ent' || n.kind === 'dtd' ? h.UNDEF : text(domGet(n, 'value'));
+        case 'текстовоесодержимое': case 'textcontent': return n.kind === 'doc' || n.kind === 'pi' ? h.UNDEF : text(domText(n));
         case 'родительскийузел': case 'parentnode': return n.kind === 'attr' ? h.UNDEF : domRec(h, parent());
-        case 'документвладелец': case 'ownerdocument': return n.kind === 'doc' ? h.UNDEF : n.doc.rec;
-        case 'дочерниеузлы': case 'childnodes': return domList(h, 'СписокУзловDOM', null, () => domGet(n, 'children') || (n.kind === 'el' || n.kind === 'doc' ? null : []));
+        case 'документвладелец': case 'ownerdocument': return n.doc.rec;
+        case 'кодировкаисточника': case 'inputencoding': return n.kind === 'doc' ? h.str('') : undefined;
+        case 'определениетипадокумента': case 'doctype': return n.kind === 'doc' ? domRec(h, domGet(n, 'children').find((x) => x.kind === 'dtd')) : undefined;
+        case 'дочерниеузлы': case 'childnodes': return domList(h, 'СписокУзловDOM', null, () => domGet(n, 'children') || (DOM_BOX(n) || n.kind === 'ent' ? null : []));
         case 'первыйдочерний': case 'firstchild': return domRec(h, kids()[0]);
         case 'последнийдочерний': case 'lastchild': return domRec(h, kids()[kids().length - 1]);
         case 'следующийсоседний': case 'nextsibling': return beside(1);
         case 'предыдущийсоседний': case 'previoussibling': return beside(-1);
         case 'элементдокумента': case 'documentelement': return n.kind === 'doc' ? domRec(h, kids().find((x) => x.kind === 'el')) : undefined;
         case 'имяэлемента': case 'tagname': return n.kind === 'el' ? h.str(n.name) : undefined;
-        case 'атрибуты': case 'attributes': return n.kind === 'el' ? domList(h, 'КоллекцияАтрибутовDOM', null, () => domGet(n, 'attrs')) : h.UNDEF;
+        case 'атрибуты': case 'attributes': return n.kind === 'el' ? Object.assign(domList(h, 'КоллекцияАтрибутовDOM', null, () => domGet(n, 'attrs')), { domOwner: n }) : h.UNDEF;
         case 'имя': case 'name': return n.kind === 'attr' ? h.str(n.name) : undefined;
         case 'значение': case 'value': return n.kind === 'attr' ? text(domGet(n, 'value')) : undefined;
         case 'элементвладелец': case 'ownerelement': return n.kind === 'attr' ? domRec(h, parent()) : undefined;
         case 'данные': case 'data': return n.kind === 'text' || n.kind === 'pi' || n.kind === 'comment' || n.kind === 'cdata' ? text(domGet(n, 'value')) : undefined;
         case 'цель': case 'target': return n.kind === 'pi' ? h.str(n.name) : undefined;
+        case 'указан': case 'specified': return n.kind === 'attr' ? h.bool(true) : undefined;
+        case 'базовыйuri': case 'baseuri': return h.str('');
+        case 'uriдокумента': case 'documenturi': return n.kind === 'doc' ? h.str('') : undefined;
+        case 'версияxml': case 'xmlversion': return n.kind === 'doc' ? h.str('1.0') : undefined;
+        case 'кодировкаxml': case 'xmlencoding': return n.kind === 'doc' ? h.str(n.doc.encoding || '') : undefined;
+        case 'автономный': case 'xmlstandalone': case 'standalone': return n.kind === 'doc' ? h.bool(!!n.doc.standalone) : undefined;
+        case 'конфигурацияdom': case 'domconfig': return n.kind === 'doc' ? hostRec(h, 'КонфигурацияДокументаDOM', {}, {}) : undefined;
         default: return undefined;
       }
     });
@@ -462,6 +519,7 @@ const DOM_NODE = {
   closed: true,
   set(h, rec, l, value) {
     const n = rec.domNode;
+    if (domTry(() => DOM_EXTRA.set(h, rec, l, value, n))) return true;
     if (/^(текстовоесодержимое|textcontent)$/.test(l) || (/^(значение|value|значениеузла|nodevalue|данные|data)$/.test(l) && n.kind !== 'el')) {
       const t = hStr(value);
       if (n.kind === 'el') domSet(h, n, 'children', t == null ? null : t ? [domAdd(h, n, { kind: 'text', name: '#text' }, t)] : []);
@@ -480,11 +538,21 @@ const DOM_NODE = {
       if (hOk(args[1])) { const ns = s(0), name = s(1); if (ns == null || name == null) throw new DomUnknown(); return attrs().find((a) => a.ns === ns && a.local === name); }
       const name = s(0);
       if (name == null) throw new DomUnknown();
-      return attrs().find((a) => a.name === name && (!a.prefix || a.prefix === 'xmlns'));
+      return attrs().find((a) => a.name === name && !a.prefix);
     };
     const kids = () => { const k = domGet(n, 'children'); if (!k) throw new DomUnknown(); return k; };
     const insert = (child, before) => {
       if (!child || child.doc !== n.doc) return null;
+      if (child.kind === 'frag') {
+        const moved = domGet(child, 'children');
+        if (!moved) return null;
+        const list = kids().slice();
+        list.splice(before ? list.indexOf(before) : list.length, 0, ...moved);
+        domSet(h, child, 'children', []);
+        domSet(h, n, 'children', list);
+        for (const c of moved) domSet(h, c, 'parent', n);
+        return h.UNDEF;
+      }
       const old = hRaw(child.doc.rec, child.id + '.parent', true);
       if (old) domSet(h, old, 'children', (domGet(old, 'children') || []).filter((x) => x !== child));
       const list = kids().slice();
@@ -494,18 +562,21 @@ const DOM_NODE = {
       return domRec(h, child);
     };
     return domTry(() => {
+      const other = DOM_EXTRA.method(h, rec, l, args, n);
+      if (other !== undefined) return other;
       switch (l) {
         case 'естьдочерниеузлы': case 'haschildnodes': return h.bool(kids().length > 0);
-        case 'естьатрибуты': case 'hasattributes': return h.bool(attrs().length > 0);
+        case 'естьатрибуты': case 'hasattributes': return h.bool(n.kind === 'el' && attrs().length > 0);
         case 'получитьатрибут': case 'getattribute': { const a = find(); if (!a) return h.UNDEF; const v = domGet(a, 'value'); return v == null ? null : h.str(v); }
         case 'естьатрибут': case 'hasattribute': return h.bool(!!find());
         case 'получитьузелатрибута': case 'getattributenode': return domRec(h, find());
         case 'получитьэлементыпоимени': case 'getelementbytagname': case 'getelementsbytagname': {
           const two = hOk(args[1]);
-          const ns = two ? s(0) : null, name = two ? s(1) : s(0);
-          if (name == null || (two && ns == null)) return null;
-          const list = domAll(n, (x) => x.kind === 'el' && (two ? (ns === '*' || x.ns === ns) && (name === '*' || x.local === name) : name === '*' || x.name === name || x.local === name));
-          return domList(h, 'СписокУзловDOM', list);
+          const name = two ? s(1) : s(0);
+          if (name == null || (two && s(0) == null)) return null;
+          // The namespace is asked for, and not looked at.
+          const list = domAll(n, (x) => x.kind === 'el' && (two ? name === '*' || x.local === name : name === '*' || x.name === name || x.local === name));
+          return domList(h, 'СписокЭлементовDOM', list);
         }
         case 'установитьатрибут': case 'setattribute': {
           const two = hOk(args[2]);
@@ -532,34 +603,205 @@ const DOM_NODE = {
           const two = hOk(args[1]);
           const ns = two ? s(0) : '', name = two ? s(1) : s(0);
           if (ns == null || name == null) return null;
+          if (!domNamed(name)) h.fail(DOM_BAD_NAME, h.hostNode);
           return domRec(h, domAdd(h, null, { kind: 'el', name, local: name.replace(/^.*:/, ''), prefix: name.includes(':') ? name.split(':')[0] : '', ns, doc: n.doc }));
+        }
+        case 'создатьатрибут': case 'createattribute': {
+          if (n.kind !== 'doc') return undefined;
+          const two = hOk(args[1]), ns = two ? s(0) : '', name = two ? s(1) : s(0);
+          if (ns == null || name == null) return null;
+          if (!domNamed(name)) h.fail(DOM_BAD_NAME, h.hostNode);
+          return domRec(h, domAdd(h, null, { kind: 'attr', name, local: name.replace(/^.*:/, ''), prefix: name.includes(':') ? name.split(':')[0] : '', ns, doc: n.doc }, ''));
+        }
+        case 'создатьсекциюcdata': case 'createcdatasection': return n.kind !== 'doc' ? undefined : s(0) == null ? null : domRec(h, domAdd(h, null, { kind: 'cdata', name: '#cdata-section', doc: n.doc }, s(0)));
+        case 'создатьинструкциюобработки': case 'createprocessinginstruction': if (n.kind !== 'doc') return undefined; if (s(0) == null || s(1) == null) return null; if (!domNamed(s(0))) h.fail(DOM_BAD_NAME, h.hostNode); return domRec(h, domAdd(h, null, { kind: 'pi', name: s(0), doc: n.doc }, s(1)));
+        case 'создатьссылкунасущность': case 'createentityreference': return n.kind !== 'doc' ? undefined : s(0) == null ? null : domRec(h, domAdd(h, null, { kind: 'ent', name: s(0), doc: n.doc }));
+        case 'создатьфрагментдокумента': case 'createdocumentfragment': return n.kind !== 'doc' ? undefined : domRec(h, domAdd(h, null, { kind: 'frag', name: '#document-fragment', doc: n.doc }));
+        case 'создатьразыменовательпи': case 'creatensresolver': return n.kind !== 'doc' ? undefined : domResolver(h, [args[0] && args[0].host === DOM_NODE ? args[0] : rec]);
+        case 'найтипрефикс': case 'lookupprefix': { const uri = s(0); if (uri == null) return null; const p = domPrefix(n, uri); return p == null ? h.UNDEF : h.str(p); }
+        case 'найтиuriпространстваимен': case 'lookupnamespaceuri': { const p = s(0); if (p == null) return null; const uri = domSpace(n, p); return uri == null ? h.UNDEF : h.str(uri); }
+        case 'пространствоименпоумолчанию': case 'isdefaultnamespace': return s(0) == null ? null : h.bool((domSpace(n, '') || '') === s(0));
+        case 'получитьсоответствияпространствимен': case 'getnamespacemappings': return n.kind !== 'el' ? null : h.structOf(attrs().filter((a) => a.ns === XML_NS).map((a) => { const v = domGet(a, 'value'); if (v == null) throw new DomUnknown(); return [h.str(a.prefix ? a.local : ''), h.str(v)]; }), true);
+        case 'установитьсоответствиепространстваимен': case 'setnamespacemapping': {
+          const p = s(0), uri = s(1);
+          if (n.kind !== 'el') return undefined;
+          if (p == null || uri == null) return null;
+          const old = attrs().find((a) => a.ns === XML_NS && (a.prefix ? a.local : '') === p);
+          if (old) { domSet(h, old, 'value', uri); return h.UNDEF; }
+          const a = domAdd(h, n, { kind: 'attr', name: p ? 'xmlns:' + p : 'xmlns', local: p || 'xmlns', prefix: p ? 'xmlns' : '', ns: XML_NS }, uri);
+          domSet(h, n, 'attrs', [...attrs().filter((x) => x.ns === XML_NS), a, ...attrs().filter((x) => x.ns !== XML_NS)]);
+          return domRec(h, a);
+        }
+        case 'установитьпользовательскиеданные': case 'setuserdata': case 'получитьпользовательскиеданные': case 'getuserdata': {
+          const key = s(0), held = domGet(n, 'data') || new Map();
+          if (key == null) return null;
+          if (/^(установить|set)/.test(l)) domSet(h, n, 'data', new Map(held).set(key, h.force(args[1])));
+          return held.get(key) || h.UNDEF;
+        }
+        case 'узелидентичен': case 'issamenode': return given(0) ? h.bool(given(0) === n) : null;
+        case 'узелравен': case 'isequalnode': return given(0) ? h.bool(domSame(n, given(0))) : null;
+        case 'сравнитьпозициювдокументе': case 'comparedocumentposition': {
+          const o = given(0);
+          if (!o || o.doc !== n.doc) return null;
+          const line = (x) => { const out = [x]; for (let p = x; p.kind !== 'doc' && (p = hRaw(p.doc.rec, p.id + '.parent', true));) out.unshift(p); return out; };
+          const a = line(n), b = line(o);
+          let i = 0;
+          while (i < a.length && a[i] === b[i]) i++;
+          if (i === a.length || i === b.length) return h.UNDEF;
+          const list = i && domGet(a[i - 1], 'children');
+          if (!list || !list.includes(a[i]) || !list.includes(b[i])) return null;
+          return { k: 'enum', text: 'ПозицияВДокументеDOM.' + (list.indexOf(a[i]) < list.indexOf(b[i]) ? 'Следует' : 'Предшествует') };
+        }
+        case 'клонироватьузел': case 'clonenode': {
+          const deep = args[0] && h.force(args[0]);
+          if (!deep || deep.k !== 'bool') return null;
+          if (n.kind === 'doc') {
+            const made = domDocument(h);
+            Object.assign(made.dom, { encoding: n.doc.encoding, standalone: n.doc.standalone });
+            if (deep.v) domSet(h, made.domNode, 'children', kids().map((c) => domCopy(h, made.dom, c, made.domNode, true)));
+            return made;
+          }
+          const copy = domCopy(h, n.doc, n, null, deep.v);
+          if (deep.v && copy.kind === 'el' && copy.ns && !domGet(copy, 'attrs').some((a) => a.ns === XML_NS && (a.prefix ? a.local : '') === copy.prefix)) {
+            domSet(h, copy, 'attrs', [domAdd(h, copy, { kind: 'attr', name: copy.prefix ? 'xmlns:' + copy.prefix : 'xmlns', local: copy.prefix || 'xmlns', prefix: copy.prefix ? 'xmlns' : '', ns: XML_NS }, copy.ns), ...domGet(copy, 'attrs')]);
+          }
+          return domRec(h, copy);
+        }
+        case 'заменитьдочерний': case 'replacechild': {
+          const c = given(0), old = given(1);
+          if (!c || !old) return null;
+          if (!kids().includes(old)) h.fail('Узел не найден', h.hostNode);
+          if (c === old) return domRec(h, old);
+          if (insert(c, old) === null) return null;
+          domSet(h, n, 'children', kids().filter((x) => x !== old));
+          domSet(h, old, 'parent', false);
+          return domRec(h, old);
+        }
+        case 'установитьузелатрибута': case 'setattributenode': {
+          const a = given(0);
+          if (!a || a.kind !== 'attr' || a.doc !== n.doc) return null;
+          const old = attrs().find((x) => x.name === a.name && x.ns === a.ns);
+          domSet(h, n, 'attrs', old ? attrs().map((x) => (x === old ? a : x)) : [...attrs(), a]);
+          if (old && old !== a) domSet(h, old, 'parent', false);
+          domSet(h, a, 'parent', n);
+          return old ? domRec(h, old) : h.UNDEF;
+        }
+        case 'удалитьузелатрибута': case 'removeattributenode': {
+          const a = given(0);
+          if (!a || !attrs().includes(a)) return null;
+          domSet(h, n, 'attrs', attrs().filter((x) => x !== a));
+          domSet(h, a, 'parent', false);
+          return domRec(h, a);
+        }
+        case 'установитьатрибутидентификатор': case 'setidattribute': {
+          const two = args.length > 2, a = two ? attrs().find((x) => x.ns === s(0) && x.local === s(1)) : attrs().find((x) => x.name === s(0)), on = h.force(args[two ? 2 : 1]);
+          if (!on || on.k !== 'bool') return null;
+          if (a) domSet(h, a, 'id', on.v);
+          return h.UNDEF;
+        }
+        case 'получитьэлементпоидентификатору': case 'getelementbyid': {
+          const id = s(0);
+          if (n.kind !== 'doc') return undefined;
+          return id == null ? null : domRec(h, domAll(n, (x) => x.kind === 'el' && domGet(x, 'attrs').some((a) => domGet(a, 'id') && domGet(a, 'value') === id))[0]);
+        }
+        case 'нормализовать': case 'normalize': case 'нормализоватьдокумент': case 'normalizedocument': {
+          const go = (x) => {
+            if (!DOM_BOX(x)) return;
+            const out = [], list = domGet(x, 'children');
+            if (!list) throw new DomUnknown();
+            for (const c of list) {
+              const last = out[out.length - 1];
+              if (c.kind === 'text') { const v = domGet(c, 'value'); if (v == null) throw new DomUnknown(); if (!v) continue; if (last && last.kind === 'text') { domSet(h, last, 'value', domGet(last, 'value') + v); domSet(h, c, 'parent', false); continue; } }
+              out.push(c);
+              go(c);
+            }
+            if (out.length < list.length) domSet(h, x, 'children', out);
+          };
+          go(n);
+          return h.UNDEF;
+        }
+        case 'переименоватьузел': case 'renamenode': {
+          const x = given(0), ns = s(1), name = s(2);
+          if (!x || ns == null || name == null || x.doc !== n.doc) return null;
+          Object.assign(x, { ns, name, local: name.replace(/^.*:/, ''), prefix: name.includes(':') ? name.split(':')[0] : '' });
+          return domRec(h, x);
+        }
+        case 'добавитьданные': case 'appenddata': case 'вставитьданные': case 'insertdata': case 'удалитьданные': case 'deletedata': case 'заменитьданные': case 'replacedata': case 'разделитьтекст': case 'splittext': {
+          if (!/^(text|cdata|comment)$/.test(n.kind)) return undefined;
+          const v = domGet(n, 'value'), num = (i) => { const x = args[i] && h.force(args[i]); return x && x.k === 'num' ? Math.trunc(Number(x.v)) : null; };
+          if (v == null) return null;
+          const put = (at, count, add) => {
+            if (at == null || count == null || add == null) { domSet(h, n, 'value', null); return null; }
+            if (at < 0 || at > v.length || count < 0) h.fail(DOM_SIZE, h.hostNode);
+            domSet(h, n, 'value', v.slice(0, at) + add + v.slice(at + count));
+            return h.UNDEF;
+          };
+          if (/^(добавить|append)/.test(l)) return put(v.length, 0, s(0));
+          if (/^(вставить|insert)/.test(l)) return put(num(0), 0, s(1));
+          if (/^(удалить|delete)/.test(l)) return put(num(0), num(1), '');
+          if (/^(заменить|replace)/.test(l)) return put(num(0), num(1), s(2));
+          const at = num(0), p = hRaw(n.doc.rec, n.id + '.parent', true);
+          if (at == null || n.kind === 'comment') return null;
+          if (at < 0 || at >= v.length) h.fail(DOM_SIZE, h.hostNode);
+          domSet(h, n, 'value', v.slice(0, at));
+          const rest = domAdd(h, null, { kind: n.kind, name: n.name, doc: n.doc }, v.slice(at));
+          if (p) { const list = domGet(p, 'children').slice(); list.splice(list.indexOf(n) + 1, 0, rest); domSet(h, p, 'children', list); domSet(h, rest, 'parent', p); }
+          return h.UNDEF;
         }
         case 'создатьтекстовыйузел': case 'createtextnode': return n.kind !== 'doc' ? undefined : s(0) == null ? null : domRec(h, domAdd(h, null, { kind: 'text', name: '#text', doc: n.doc }, s(0)));
         case 'создатькомментарий': case 'createcomment': return n.kind !== 'doc' ? undefined : s(0) == null ? null : domRec(h, domAdd(h, null, { kind: 'comment', name: '#comment', doc: n.doc }, s(0)));
-        case 'вычислитьвыражениеxpath': case 'evaluatexpathexpression': {
-          const at = given(1);
-          if (s(0) == null || !at) return null;
-          const resolve = args[2] && args[2].host === DOM_RESOLVER ? args[2].domMap : null;
-          const r = xpathRun(s(0), at, resolve);
-          if (r === null) return null;
-          const rec2 = hostRec(h, 'РезультатXPath', XPATH_RESULT, { pos: hNum(0) });
-          rec2.xpath = r;
-          return rec2;
-        }
         default: return undefined;
       }
     });
   },
 };
 // A node made by the code: its slots are written as born ones.
-function domAdd(h, parent, node, value) {
+export function domAdd(h, parent, node, value) {
   const doc = parent ? parent.doc : node.doc;
   const n = domNode(doc, node);
   domSet(h, n, 'parent', parent || false);
   if (value !== undefined) domSet(h, n, 'value', value);
-  if (n.kind === 'el') { domSet(h, n, 'children', []); domSet(h, n, 'attrs', []); }
+  if (DOM_BOX(n)) { domSet(h, n, 'children', []); if (n.kind === 'el') domSet(h, n, 'attrs', []); }
   return n;
 }
+const DOM_BAD_NAME = 'Указан неправильный или недопустимый символ XML';
+const domNamed = (name) => { XML_NAME.lastIndex = 0; const m = XML_NAME.exec(name); return !!m && m[0] === name; };
+// A copy of a node; not deep, an element has only its name without the prefix.
+function domCopy(h, doc, n, parent, deep) {
+  const plain = n.kind === 'el' && !deep, { kind, name, prefix, local, ns } = n;
+  const copy = domAdd(h, null, { kind, name: plain ? local : name, prefix: plain ? '' : prefix, local, ns: plain ? '' : ns, doc }, DOM_BOX(n) ? undefined : domGet(n, 'value') ?? null);
+  if (parent) domSet(h, copy, 'parent', parent);
+  if (deep && DOM_BOX(n)) {
+    const kids = domGet(n, 'children'), attrs = n.kind === 'el' ? domGet(n, 'attrs') : [];
+    if (!kids || !attrs) throw new DomUnknown();
+    domSet(h, copy, 'children', kids.map((c) => domCopy(h, doc, c, copy, true)));
+    if (attrs.length) domSet(h, copy, 'attrs', attrs.map((a) => domCopy(h, doc, a, copy, true)));
+  }
+  return copy;
+}
+function domSame(a, b) {
+  if (a === b) return true;
+  if (a.kind !== b.kind || a.name !== b.name || a.ns !== b.ns) return false;
+  const value = (x, field) => { const v = domGet(x, field); if (v == null) throw new DomUnknown(); return v; };
+  if (!DOM_BOX(a)) return a.kind === 'ent' || value(a, 'value') === value(b, 'value');
+  if (a.kind === 'el') { const x = value(a, 'attrs'), y = value(b, 'attrs'); if (x.length !== y.length || x.some((q) => !y.some((w) => domSame(q, w)))) return false; }
+  const x = value(a, 'children'), y = value(b, 'children');
+  return x.length === y.length && x.every((q, i) => domSame(q, y[i]));
+}
+// The namespaces seen from a node: those declared in it and around it; a document looks from its element.
+function domSpaces(n, test) {
+  let at = n.kind === 'doc' ? (domGet(n, 'children') || []).find((c) => c.kind === 'el') : n;
+  for (; at && at.kind !== 'doc'; at = hRaw(at.doc.rec, at.id + '.parent', true)) {
+    if (at.kind !== 'el') continue;
+    const attrs = domGet(at, 'attrs');
+    if (!attrs) throw new DomUnknown();
+    for (const a of attrs) if (a.ns === XML_NS) { const v = domGet(a, 'value'); if (v == null) throw new DomUnknown(); const r = test(a.prefix ? a.local : '', v); if (r !== undefined) return r; }
+    if (at.ns) { const r = test(at.prefix, at.ns); if (r !== undefined) return r; }
+  }
+  return null;
+}
+const domPrefix = (n, uri) => (uri === XML_NS ? 'xmlns' : uri === XML_LANG_NS ? 'xml' : !uri ? null : domSpaces(n, (p, v) => (v === uri && p ? p : undefined)));
+const domSpace = (n, prefix) => (prefix === 'xmlns' ? XML_NS : prefix === 'xml' ? XML_LANG_NS : domSpaces(n, (p, v) => (p === prefix ? v : undefined)));
 
 const DOM_LIST = {
   items(h, rec) { const list = rec.domNodes(); return list ? list.map((n) => domRec(h, n)) : null; },
@@ -573,10 +815,26 @@ const DOM_LIST = {
       if (hStr(args[0]) == null) return null;
       return domRec(h, hOk(args[1]) ? list.find((a) => a.ns === args[0].v && a.local === hStr(args[1])) : list.find((a) => a.name === args[0].v && !a.prefix));
     }
+    if (l === 'удалитьименованныйэлемент' || l === 'removenameditem') {
+      const owner = rec.domOwner, name = hStr(args[0]);
+      if (!owner || name == null) return null;
+      const a = hOk(args[1]) ? list.find((x) => x.ns === name && x.local === hStr(args[1])) : list.find((x) => x.name === name);
+      if (!a) return null;
+      domSet(h, owner, 'attrs', list.filter((x) => x !== a));
+      domSet(h, a, 'parent', false);
+      return domRec(h, a);
+    }
+    if (l === 'установитьименованныйэлемент' || l === 'setnameditem') return rec.domOwner ? DOM_NODE.method(h, domRec(h, rec.domOwner), 'установитьузелатрибута', args) : null;
     return undefined;
   },
 };
-export const DOM_RESOLVER = {};
+export const DOM_RESOLVER = {
+  method(h, rec, l, args) {
+    if (l !== 'найтиuriпространстваимен' && l !== 'lookupnamespaceuri') return undefined;
+    const p = hStr(args[0]), uri = p != null && rec.domMap ? rec.domMap.get(p) : null;
+    return p == null || !rec.domMap || uri === null ? null : uri === undefined ? h.UNDEF : h.str(uri);
+  },
+};
 export function domResolver(h, args) {
   const rec = hostRec(h, 'РазыменовательПространствИменDOM', DOM_RESOLVER, {});
   const x = args[0];
@@ -589,157 +847,28 @@ export function domResolver(h, args) {
   return rec;
 }
 
-// ---------- XPath: location paths with predicates, count() and string() of them ----------
-const XPATH_RESULT = {
-  method(h, rec, l) {
-    if (l !== 'получитьследующий' && l !== 'iteratenext') return undefined;
-    const pos = hKnown(rec, 'pos');
-    if (pos === undefined) return null;
-    if (!Array.isArray(rec.xpath)) return h.UNDEF;
-    hSet(h, rec, 'pos', hNum(pos + 1));
-    return domRec(h, rec.xpath[pos]);
-  },
-  get(h, rec, l) {
-    const v = rec.xpath;
-    if (l === 'типрезультата' || l === 'resulttype') return { k: 'enum', text: 'ТипРезультатаDOMXPath.' + (Array.isArray(v) ? 'НеупорядоченныйИтераторУзлов' : typeof v === 'number' ? 'Число' : 'Строка') };
-    if (l === 'числовоезначение' || l === 'numbervalue') return typeof v === 'number' ? h.num(v) : null;
-    if (l === 'строковоезначение' || l === 'stringvalue') return typeof v === 'string' ? h.str(v) : null;
-    return undefined;
-  },
-};
-// A list of nodes, a number, a string; null — an expression not followed.
-function xpathRun(expr, at, resolve) {
-  const fn = /^\s*(count|string)\s*\(([\s\S]*)\)\s*$/.exec(expr);
-  if (fn) {
-    const inner = xpathRun(fn[2], at, resolve);
-    if (!Array.isArray(inner)) return null;
-    if (fn[1] === 'count') return inner.length;
-    return inner.length ? domText(inner[0]) : '';
-  }
-  // Split outside brackets and quotes.
-  const split = (s, sep) => {
-    const out = [''];
-    let depth = 0, q = '';
-    for (const c of s) {
-      if (q) { if (c === q) q = ''; } else if (c === '"' || c === "'") q = c;
-      else if ('[('.includes(c)) depth++; else if ('])'.includes(c)) depth--;
-      if (c === sep && !depth && !q) out.push(''); else out[out.length - 1] += c;
-    }
-    return out;
-  };
-  const alts = split(expr, '|');
-  if (alts.length > 1) {
-    const lists = alts.map((a) => xpathRun(a, at, resolve));
-    return lists.every(Array.isArray) ? xpathOrder([...new Set(lists.flat())], at) : null;
-  }
-  const parts = split(expr.trim(), '/');
-  let cur = [at];
-  if (expr.trim().startsWith('/')) { cur = [at.doc.rec.domNode]; parts.shift(); if (parts.length === 1 && !parts[0]) return cur; }
-  // From the document a relative path goes from its element (checked in 1C).
-  else if (at.kind === 'doc') cur = (domGet(at, 'children') || []).filter((x) => x.kind === 'el');
-  let deep = false;
-  for (const raw of parts) {
-    const step = raw.trim();
-    if (!step) { deep = true; continue; }
-    const m = /^(@|attribute::|child::|parent::|self::|descendant::|descendant-or-self::)?((?:[\p{L}_][\p{L}\d_.\-]*:)?(?:[\p{L}_][\p{L}\d_.\-]*|\*)(?:\(\))?|\.\.?)((?:\[[\s\S]*\])?)$/u.exec(step);
-    if (!m) return null;
-    const axis = m[1] === '@' ? 'attribute' : m[1] ? m[1].slice(0, -2) : m[2] === '.' ? 'self' : m[2] === '..' ? 'parent' : 'child';
-    let test;
-    if (m[2] === '.' || m[2] === '..' || m[2] === 'node()') test = () => true;
-    else if (m[2] === 'text()') test = (n) => n.kind === 'text' || n.kind === 'cdata';
-    else if (m[2] === 'comment()') test = (n) => n.kind === 'comment';
-    else if (m[2].endsWith(')')) return null;
-    else {
-      const [p, name] = m[2].includes(':') ? m[2].split(':') : ['', m[2]];
-      if (p && !(resolve && resolve.has(p))) return null;
-      const ns = p ? resolve.get(p) : '';
-      test = (n) => (n.kind === 'el' || n.kind === 'attr') && n.ns !== XML_NS && (name === '*' ? !p || n.ns === ns : n.local === name && n.ns === ns);
-    }
-    const kidsOf = (n) => (n.kind === 'el' || n.kind === 'doc' ? domGet(n, 'children') : []);
-    const from = deep ? xpathOrder([...new Set(cur.flatMap((n) => domAll(n, () => true, [], true)))], at) : cur;
-    deep = false;
-    const predicates = [];
-    let rest = m[3];
-    while (rest) { let depth = 0, i = 0, q = ''; for (; i < rest.length; i++) { const c = rest[i]; if (q) { if (c === q) q = ''; } else if (c === '"' || c === "'") q = c; else if (c === '[') depth++; else if (c === ']' && --depth === 0) break; } predicates.push(rest.slice(1, i)); rest = rest.slice(i + 1).trim(); }
-    const next = [];
-    for (const n of from) {
-      let list = axis === 'self' ? [n] : axis === 'parent' ? [hRaw(n.doc.rec, n.id + '.parent', true)].filter(Boolean) : axis === 'attribute' ? (n.kind === 'el' ? domGet(n, 'attrs') : []) : axis === 'child' ? kidsOf(n) : domAll(n, () => true, [], axis === 'descendant-or-self');
-      if (!list) return null;
-      list = list.filter(test);
-      for (const p of predicates) {
-        const kept = [];
-        for (let i = 0; i < list.length; i++) { const t = xpathTest(p, list[i], i + 1, list.length, resolve); if (t === null) return null; if (t) kept.push(list[i]); }
-        list = kept;
-      }
-      next.push(...list);
-    }
-    cur = [...new Set(next)];
-  }
-  return cur;
-}
-function xpathOrder(nodes, at) {
-  const order = new Map();
-  const visit = (n) => { order.set(n, order.size); for (const a of (n.kind === 'el' && domGet(n, 'attrs')) || []) order.set(a, order.size); for (const c of ((n.kind === 'el' || n.kind === 'doc') && domGet(n, 'children')) || []) visit(c); };
-  visit(at.doc.rec.domNode);
-  return nodes.sort((a, b) => order.get(a) - order.get(b));
-}
-function xpathTest(p, n, pos, size, resolve) {
-  p = p.trim();
-  const and = p.split(/\s+and\s+/);
-  if (and.length > 1) { const all = and.map((x) => xpathTest(x, n, pos, size, resolve)); return all.includes(null) ? null : all.every(Boolean); }
-  const or = p.split(/\s+or\s+/);
-  if (or.length > 1) { const all = or.map((x) => xpathTest(x, n, pos, size, resolve)); return all.includes(null) ? null : all.some(Boolean); }
-  if (/^\d+$/.test(p)) return pos === Number(p);
-  if (p === 'last()') return pos === size;
-  const val = (x) => {
-    x = x.trim();
-    const q = /^(["'])([\s\S]*)\1$/.exec(x);
-    if (q) return [q[2]];
-    if (/^-?\d+(\.\d+)?$/.test(x)) return [Number(x)];
-    if (x === 'position()') return [pos];
-    if (x === 'last()') return [size];
-    const list = xpathRun(x, n, resolve);
-    return Array.isArray(list) ? list.map(domText) : typeof list === 'number' ? [list] : null;
-  };
-  const has = /^(contains|starts-with)\s*\(([\s\S]*),([\s\S]*)\)$/.exec(p);
-  if (has) { const a = val(has[2]), b = val(has[3]); if (!a || !b) return null; const x = String(a[0] ?? ''), y = String(b[0] ?? ''); return has[1] === 'contains' ? x.includes(y) : x.startsWith(y); }
-  const not = /^not\s*\(([\s\S]*)\)$/.exec(p);
-  if (not) { const t = xpathTest(not[1], n, pos, size, resolve); return t === null ? null : !t; }
-  const cmp = /^([\s\S]+?)(!=|<=|>=|=|<|>)([\s\S]+)$/.exec(p);
-  if (cmp) {
-    const a = val(cmp[1]), b = val(cmp[3]);
-    if (!a || !b) return null;
-    const op = cmp[2];
-    return a.some((x) => b.some((y) => {
-      if (op !== '=' && op !== '!=') { x = Number(x); y = Number(y); return op === '<' ? x < y : op === '>' ? x > y : op === '<=' ? x <= y : x >= y; }
-      const same = typeof x === 'number' || typeof y === 'number' ? Number(x) === Number(y) : x === y;
-      return op === '=' ? same : !same;
-    }));
-  }
-  const v = val(p);
-  return v ? v.length > 0 : null;
-}
-
 // ---------- ЗаписьDOM ----------
 export const XML_ESC = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 export const XML_ESC_ATTR = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-// The lines of an element; null — a content not followed (text beside elements).
-function domLines(n, indent, extra = '') {
-  const attrs = domGet(n, 'attrs'), kids = domGet(n, 'children');
-  if (!attrs || !kids) return null;
-  let open = '<' + n.name + extra;
-  for (const a of attrs) { const v = domGet(a, 'value'); if (v == null || /[\t\r\n>]/.test(v)) return null; open += ' ' + a.name + '="' + XML_ESC_ATTR(v) + '"'; }
-  if (!kids.length) return [open + '/>'];
-  if (kids.every((c) => c.kind === 'text')) { const t = domText(n); return t == null ? null : [open + '>' + XML_ESC(t) + '</' + n.name + '>']; }
-  if (kids.some((c) => c.kind === 'text' || c.kind === 'cdata')) return null;
-  const out = [open + '>'];
-  for (const c of kids) {
-    const inner = c.kind === 'el' ? domLines(c, indent) : c.kind === 'comment' ? ['<!--' + domGet(c, 'value') + '-->'] : ['<?' + c.name + ' ' + domGet(c, 'value') + '?>'];
-    if (!inner) return null;
-    out.push(...inner.map((x) => indent + x));
+// A node written by the steps of ЗаписьXML: the namespaces it needs and has not around are declared.
+function domWrite(w, n) {
+  if (n.kind === 'dtd') return w.doctype(n.name, n.publicId, n.publicId == null ? n.systemId : null);
+  if (n.kind !== 'el') {
+    const v = n.kind === 'ent' ? '' : domGet(n, 'value');
+    if (v == null) throw new DomUnknown();
+    return n.kind === 'text' ? w.text(v) : n.kind === 'cdata' ? w.cdata(v) : n.kind === 'comment' ? w.comment(v) : n.kind === 'pi' ? w.instruction(n.name, v) : w.entity(n.name);
   }
-  out.push('</' + n.name + '>');
-  return out;
+  const attrs = domGet(n, 'attrs'), kids = domGet(n, 'children');
+  if (!attrs || !kids) throw new DomUnknown();
+  const value = (a) => { const v = domGet(a, 'value'); if (v == null) throw new DomUnknown(); return v; };
+  w.start(n.name, '', true);
+  for (const a of attrs) if (a.ns === XML_NS) w.mapping(a.prefix ? a.local : '', value(a));
+  const need = (p, uri) => { if (uri && uri !== XML_LANG_NS && w.scope(p) !== uri) w.mapping(p, uri); };
+  need(n.prefix, n.ns);
+  for (const a of attrs) if (a.ns !== XML_NS) { if (a.prefix) need(a.prefix, a.ns); w.attribute(a.name, '', value(a)); }
+  for (const c of kids) domWrite(w, c);
+  w.end();
+  return undefined;
 }
 export const DOM_WRITER = {
   method(h, rec, l, args) {
@@ -747,27 +876,54 @@ export const DOM_WRITER = {
     const [d, w] = args;
     if (!d || d.host !== DOM_NODE || !w || w.k !== 'rec') return null;
     const n = d.domNode;
-    if (n.kind !== 'doc' && n.kind !== 'el') return null;
-    let lines = [];
-    if (n.kind === 'doc') {
-      lines.push('<?xml version="1.0"' + (w.xmlEncoding ? ' encoding="' + w.xmlEncoding + '"' : '') + '?>');
-      for (const c of domGet(n, 'children') || []) { const x = c.kind === 'el' ? domLines(c, w.xmlIndent || '\t') : null; if (!x) { lines = null; break; } lines.push(...x); }
-    } else {
-      // A part of a document declares the prefix it takes from around.
-      const own = (domGet(n, 'attrs') || []).some((a) => a.name === (n.prefix ? 'xmlns:' + n.prefix : 'xmlns'));
-      lines = domLines(n, w.xmlIndent || '\t', n.ns && !own ? ' xmlns' + (n.prefix ? ':' + n.prefix : '') + '="' + XML_ESC_ATTR(n.ns) + '"' : '');
-    }
-    xmlWriteBlock(w, lines);
-    return h.UNDEF;
+    const html = DOM_EXTRA.write(h, n, w);
+    if (html !== undefined) return html;
+    if (n.kind === 'attr' || n.kind === 'frag') return null;
+    const r = xmlWriting(w, (steps) => {
+      try {
+        if (n.kind !== 'doc') return domWrite(steps, n);
+        const kids = domGet(n, 'children');
+        if (!kids) throw new DomUnknown();
+        if (!n.doc.html) steps.declaration();
+        for (const c of kids) domWrite(steps, c);
+        return undefined;
+      } catch (e) { if (!(e instanceof DomUnknown)) throw e; w.xmlOut = null; return null; }
+    });
+    if (r && r.k === 'error') h.fail(r.text, h.hostNode);
+    return r && r.k === 'error' ? null : h.UNDEF;
   },
 };
+// ЗаписатьТекущий: the node the reader is at — an element with its attributes, its end, a text or an attribute.
+export function xmlWriteCurrent(h, rec, reader) {
+  if (!reader || reader.host !== XML_READER) { rec.xmlOut = null; return null; }
+  return xmlWriting(rec, (w) => {
+    const st = xmlState(reader), n = st && st.nodes[st.pos];
+    if (!st) { rec.xmlOut = null; return null; }
+    if (!n) return undefined;
+    const attribute = (a) => {
+      if (a.ns === XML_NS) return w.mapping(a.prefix ? a.local : '', a.value);
+      if (a.prefix && a.ns !== XML_LANG_NS && w.prefixOf(a.ns, true) == null) w.mapping(a.prefix, a.ns);
+      return w.attribute(a.local, a.ns, a.value);
+    };
+    if (st.attr >= 0) return attribute(n.attrs[st.attr]);
+    if (n.t === 'start') { w.start(n.local, n.ns); n.attrs.forEach(attribute); return undefined; }
+    return n.t === 'end' ? w.end() : n.t === 'text' ? w.text(n.value) : n.t === 'pi' ? w.instruction(n.name, n.value) : n.t === 'entity' ? w.entity(n.name) : undefined;
+  });
+}
 export const newDomDocument = domDocument;
 
 // ---------- СериализаторXDTO of plain values ----------
 const xdtoDate = (d) => d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6, 8) + 'T' + d.slice(8, 10) + ':' + d.slice(10, 12) + ':' + d.slice(12, 14);
 const XDTO_TYPES = { 'строка': 'xs:string', 'число': 'xs:decimal', 'булево': 'xs:boolean', 'дата': 'xs:dateTime' };
-// { type, text } of a value with a text, { type, lines } of a collection; null — not written here.
-function xdtoBody(h, value, pre) {
+const XML_CFG = 'http://v8.1c.ru/8.1/data/enterprise/current-config';
+// Types of references as the serializer names them (CatalogRef.Валюты) and back.
+const XDTO_REFS = { СправочникСсылка: 'CatalogRef', ДокументСсылка: 'DocumentRef', ПеречислениеСсылка: 'EnumRef', ПланВидовХарактеристикСсылка: 'ChartOfCharacteristicTypesRef', ПланСчетовСсылка: 'ChartOfAccountsRef',
+  ПланВидовРасчетаСсылка: 'ChartOfCalculationTypesRef', ПланОбменаСсылка: 'ExchangePlanRef', БизнесПроцессСсылка: 'BusinessProcessRef', ЗадачаСсылка: 'TaskRef' };
+const xdtoRefType = (name) => { const m = /^(\p{L}+)\.([\p{L}\d_]+)$/u.exec(String(name)); return m && XDTO_REFS[m[1]] ? XDTO_REFS[m[1]] + '.' + m[2] : null; };
+const xdtoRefName = (type) => { const at = type.indexOf('.'), ru = Object.keys(XDTO_REFS).find((k) => XDTO_REFS[k] === type.slice(0, at)); return ru ? ru + type.slice(at) : null; };
+// { type, text } of a value with a text, { type, lines } of a collection; cfg — a type of the configuration, of — the type a Type
+// holds; null — not written here. depth: of the element that holds the value, the prefixes are named by it (checked in 1C 8.3.27).
+function xdtoBody(h, value, pre, depth) {
   const v = h.force(value);
   switch (v.k) {
     case 'str': return { type: 'xs:string', text: XML_ESC(v.v) };
@@ -776,28 +932,37 @@ function xdtoBody(h, value, pre) {
     case 'date': return { type: 'xs:dateTime', text: xdtoDate(v.v) };
     case 'null': return { type: 'Null', text: '' };
     case 'undef': return v.empty || v.mock ? null : { nil: true };
-    case 'type': { const t = XDTO_TYPES[String(v.name).toLowerCase()]; return t ? { type: 'Type', text: t } : null; }
+    case 'type': { const t = XDTO_TYPES[String(v.name).toLowerCase()], ref = t ? null : xdtoRefType(v.name); return t ? { type: 'Type', text: t } : ref && { type: 'Type', text: ref, of: true }; }
+    case 'typedesc': { const lines = xdtoTypes(h, v, pre, depth); return lines && { type: 'TypeDescription', lines }; }
+    case 'mdenum': {
+      if (v.mock) return null;
+      const name = refTypeOf(v.text), type = name && xdtoRefType(name), empty = /\.(ПустаяСсылка|EmptyRef)$/i.test(v.text);
+      if (!type) return null;
+      const text = type.startsWith('EnumRef.') ? (empty ? '' : v.text.split('.').pop()) : refId(h.mocks, v.text);
+      return text == null ? null : { type, cfg: true, text };
+    }
     case 'rec':
       if (v.uuid) return { type: 'UUID', text: v.uuid };
+      if (v.type === 'ХранилищеЗначения') { const b = storageBytes(h, v); return b && { type: 'ValueStorage', text: binBase64(b, true).replace(/\r/g, '') }; }
       if (v.bytes && !v.buffer) return { type: 'xs:base64Binary', text: h.base64(v.bytes) };
       return null;
     case 'array': {
       if (v.openList || v.conds.some(Boolean)) return null;
-      if (v.valueTable) return pre ? null : xdtoTable(h, v);
-      if (v.valueList) return pre ? null : xdtoList(h, v);
+      if (v.valueTable) return xdtoTable(h, v, pre, depth);
+      if (v.valueList) return xdtoList(h, v, pre, depth);
       if (v.tabular || v.treeRows) return null;
       const lines = [];
-      for (const x of v.items) { const e = xdtoElement(h, x, pre + 'Value', pre); if (!e) return null; lines.push(...e); }
+      for (const x of v.items) { const e = xdtoElement(h, x, pre + 'Value', pre, depth + 1); if (!e) return null; lines.push(...e); }
       return { type: v.fixed ? 'FixedArray' : 'Array', lines };
     }
     case 'struct': {
       if (v.open || v.columns || v.dcsType || v.ofData) return null;
       const lines = [];
-      for (const f of v.map.values()) {
-        const value2 = xdtoElement(h, f.value, pre + 'Value', pre);
+      for (const f of mapFields(v)) {
+        const value2 = xdtoElement(h, f.value, pre + 'Value', pre, depth + 2);
         if (!value2) return null;
         if (v.isMap) {
-          const key = xdtoElement(h, f.key || h.str(f.name), pre + 'Key', pre);
+          const key = xdtoElement(h, f.key || h.str(f.name), pre + 'Key', pre, depth + 2);
           if (!key) return null;
           lines.push('<' + pre + 'pair>', ...[...key, ...value2].map((x) => '\t' + x), '</' + pre + 'pair>');
         } else lines.push('<' + pre + 'Property name="' + XML_ESC_ATTR(f.name) + '">', ...value2.map((x) => '\t' + x), '</' + pre + 'Property>');
@@ -807,33 +972,63 @@ function xdtoBody(h, value, pre) {
     default: return null;
   }
 }
-// A value table with columns without a type and a title, a value list without marks.
-function xdtoTable(h, t) {
-  const keys = [...t.columns.keys()];
-  if (keys.includes('*') || (t.columnTypes && t.columnTypes.size) || (t.columnTitles && t.columnTitles.size)) return null;
-  const lines = keys.flatMap((c) => ['<column>', '\t<Name xsi:type="xs:string">' + ((t.columnNames && t.columnNames.get(c)) || c) + '</Name>', '\t<ValueType/>', '</column>']);
+const xdtoTag = (pre, name, text) => '<' + pre + name + '>' + text + '</' + pre + name + '>';
+// The types and the qualifiers of ОписаниеТипов; null: a type not named here.
+function xdtoTypes(h, td, pre, depth) {
+  const types = h.a.typesOf(td), q = td.q || {}, lines = [], has = (t) => types.some((x) => x.toLowerCase() === t);
+  if (td.widthless) return null;
+  for (const t of types) {
+    const plain = XDTO_TYPES[t.toLowerCase()], ref = plain ? null : xdtoRefType(t), p = 'd' + (depth + 1) + 'p1';
+    if (!plain && !ref) return null;
+    lines.push(plain ? xdtoTag(pre, 'Type', plain) : '<' + pre + 'Type xmlns:' + p + '="' + XML_CFG + '">' + p + ':' + ref + '</' + pre + 'Type>');
+  }
+  const group = (name, parts) => lines.push('<' + pre + name + '>', ...parts.map(([n, t]) => '\t' + xdtoTag(pre, n, t)), '</' + pre + name + '>');
+  if (has('число')) { const n = q.num || {}; group('NumberQualifiers', [['Digits', n.digits || 0], ['FractionDigits', n.frac || 0], ['AllowedSign', n.nonNegative ? 'Nonnegative' : 'Any']]); }
+  if (has('строка')) { const s = q.str || {}; group('StringQualifiers', [['Length', s.length || 0], ['AllowedLength', s.fixed && s.length ? 'Fixed' : 'Variable']]); }
+  if (has('дата')) group('DateQualifiers', [['DateFractions', q.date || 'DateTime']]);
+  return lines;
+}
+// A value table: a cell of a column with one type is written without the type.
+function xdtoTable(h, t, pre, depth) {
+  const keys = [...t.columns.keys()], types = t.columnTypes || new Map(), titles = t.columnTitles || new Map(), lines = [], one = new Map();
+  if (keys.includes('*')) return null;
+  for (const c of keys) {
+    const td = types.get(c) && h.force(types.get(c)), kinds = td && td.k === 'typedesc' ? xdtoTypes(h, td, pre, depth + 2) : td ? null : [], title = titles.get(c);
+    if (!kinds) return null;
+    if (td && td.types.length === 1) one.set(c, XDTO_TYPES[td.types[0].toLowerCase()] || xdtoRefType(td.types[0]));
+    lines.push('<' + pre + 'column>', '\t<' + pre + 'Name xsi:type="xs:string">' + ((t.columnNames && t.columnNames.get(c)) || c) + '</' + pre + 'Name>',
+      ...(kinds.length ? ['\t<' + pre + 'ValueType>', ...kinds.map((x) => '\t\t' + x), '\t</' + pre + 'ValueType>'] : ['\t<' + pre + 'ValueType/>']));
+    if (title) { const text = typeof title === 'string' ? title : (h.force(title) || {}).v; if (typeof text !== 'string') return null; if (text) lines.push('\t' + xdtoTag(pre, 'Title', XML_ESC(text))); }
+    lines.push('</' + pre + 'column>');
+  }
   for (const row of t.items) {
-    const cells = keys.map((c) => xdtoElement(h, row.map.get(c) ? row.map.get(c).value : h.UNDEF, 'Value', ''));
+    const cells = keys.map((c) => xdtoElement(h, row.map.get(c) ? row.map.get(c).value : h.UNDEF, pre + 'Value', pre, depth + 2, one.get(c)));
     if (cells.includes(null)) return null;
-    lines.push('<row>', ...cells.flat().map((x) => '\t' + x), '</row>');
+    lines.push('<' + pre + 'row>', ...cells.flat().map((x) => '\t' + x), '</' + pre + 'row>');
   }
   return { type: 'ValueTable', lines };
 }
-function xdtoList(h, v) {
-  const lines = ['<valueType/>', '<lastId xsi:type="xs:decimal">' + (v.items.length - 1) + '</lastId>'];
+function xdtoList(h, v, pre, depth) {
+  const td = v.valueType && h.force(v.valueType), types = !td || td.k === 'undef' ? [] : td.k === 'typedesc' ? xdtoTypes(h, td, pre, depth + 1) : null;
+  if (!types) return null;
+  const lines = [...(types.length ? ['<' + pre + 'valueType>', ...types.map((x) => '\t' + x), '</' + pre + 'valueType>'] : ['<' + pre + 'valueType/>']), '<' + pre + 'lastId xsi:type="xs:decimal">' + (v.items.length - 1) + '</' + pre + 'lastId>'];
   for (const [i, x] of v.items.entries()) {
     const f = (k) => (x.map.get(k) ? h.force(x.map.get(k).value) : h.UNDEF);
-    const value = xdtoElement(h, f('значение'), 'value', ''), text = f('представление'), mark = f('пометка');
-    if (!value || text.k !== 'str' || (mark.k !== 'undef' && !(mark.k === 'bool' && !mark.v))) return null;
-    lines.push('<item>', ...value.map((y) => '\t' + y), ...(text.v ? ['\t<presentation>' + XML_ESC(text.v) + '</presentation>'] : []), '\t<id xsi:type="xs:decimal">' + i + '</id>', '</item>');
+    const value = xdtoElement(h, f('значение'), pre + 'value', pre, depth + 2), text = f('представление'), mark = f('пометка');
+    if (!value || text.k !== 'str' || !['undef', 'bool'].includes(mark.k)) return null;
+    lines.push('<' + pre + 'item>', ...value.map((y) => '\t' + y), ...(text.v ? ['\t' + xdtoTag(pre, 'presentation', XML_ESC(text.v))] : []), ...(mark.k === 'bool' && mark.v ? ['\t' + xdtoTag(pre, 'checkState', 1)] : []),
+      '\t<' + pre + 'id xsi:type="xs:decimal">' + i + '</' + pre + 'id>', '</' + pre + 'item>');
   }
   return v.items.length ? { type: 'ValueListType', lines } : null;
 }
-function xdtoElement(h, value, tag, pre) {
-  const b = xdtoBody(h, value, pre);
+// single: the type the column has — the value is written without it.
+function xdtoElement(h, value, tag, pre, depth, single = null) {
+  const b = xdtoBody(h, value, pre, depth), p = 'd' + depth + 'p1';
   if (!b) return null;
   if (b.nil) return ['<' + tag + ' xsi:nil="true"/>'];
-  return xdtoWrap(tag, ' xsi:type="' + (b.type.startsWith('xs:') ? '' : pre) + b.type + '"', b);
+  if (b.of) return ['<' + tag + ' xmlns:' + p + '="' + XML_CFG + '" xsi:type="' + pre + b.type + '">' + p + ':' + b.text + '</' + tag + '>'];
+  if (single && single === b.type) return xdtoWrap(tag, '', b);
+  return xdtoWrap(tag, b.cfg ? ' xmlns:' + p + '="' + XML_CFG + '" xsi:type="' + p + ':' + b.type + '"' : ' xsi:type="' + (b.type.startsWith('xs:') ? '' : pre) + b.type + '"', b);
 }
 function xdtoWrap(tag, attrs, b) {
   if (b.lines ? !b.lines.length : b.text === '') return ['<' + tag + attrs + '/>'];
@@ -844,23 +1039,24 @@ function xdtoWrite(h, w, value, args) {
   const isType = (x) => x && x.k === 'enum' && /^НазначениеТипаXML\.|^XMLTypeAssignment\./i.test(x.text);
   const rest = args.filter(hOk);
   const explicit = rest.filter(isType).some((x) => /\.(Явное|Explicit)$/i.test(x.text));
-  const names = rest.filter((x) => !isType(x));
+  const names = rest.filter((x) => !isType(x)), depth = (w.xmlStack || []).length + 1, p = 'd' + depth + 'p1';
   if (names.some((x) => x.k !== 'str') || names.length > 2) return null;
-  const xs = ' xmlns:xs="' + XML_XS + '"', xsi = ' xmlns:xsi="' + XML_XSI + '"';
-  const plain = xdtoBody(h, value, '');
+  const xs = ' xmlns:xs="' + XML_XS + '"', xsi = ' xmlns:xsi="' + XML_XSI + '"', cfg = (n) => ' xmlns:d' + depth + 'p' + n + '="' + XML_CFG + '"';
+  const plain = xdtoBody(h, value, '', depth);
   if (!plain) return null;
   if (!names.length) {
     if (plain.nil) return ['<Undefined xmlns=""' + xs + xsi + ' xsi:nil="true"/>'];
     const isXs = plain.type.startsWith('xs:');
     const tag = plain.type.replace(/^xs:/, '');
-    return xdtoWrap(tag, ' xmlns="' + (isXs ? XML_XS : XML_CORE) + '"' + (isXs ? '' : xs) + xsi + (explicit ? ' xsi:type="' + tag + '"' : ''), plain);
+    return xdtoWrap(tag, ' xmlns="' + (isXs ? XML_XS : plain.cfg ? XML_CFG : XML_CORE) + '"' + (plain.of ? cfg(1) : '') + (isXs ? '' : xs) + xsi + (explicit ? ' xsi:type="' + tag + '"' : ''), plain.of ? { ...plain, text: p + ':' + plain.text } : plain);
   }
   const tag = names[0].v, ns = names[1] ? names[1].v : '';
   if (plain.nil) return ['<' + tag + ' xmlns="' + XML_ESC_ATTR(ns) + '"' + xs + xsi + ' xsi:nil="true"/>'];
   if (plain.type.startsWith('xs:')) return xdtoWrap(tag, ' xmlns="' + XML_ESC_ATTR(ns) + '"' + xs + xsi + (explicit ? ' xsi:type="' + plain.type + '"' : ''), plain);
   if (!explicit) return null;
-  const named = xdtoBody(h, value, 'd1p1:');
-  return named && xdtoWrap(tag, ' xmlns="' + XML_ESC_ATTR(ns) + '" xmlns:d1p1="' + XML_CORE + '"' + xs + xsi + ' xsi:type="d1p1:' + named.type + '"', named);
+  if (plain.cfg) return xdtoWrap(tag, ' xmlns="' + XML_ESC_ATTR(ns) + '"' + cfg(1) + xs + xsi + ' xsi:type="' + p + ':' + plain.type + '"', plain);
+  const named = xdtoBody(h, value, p + ':', depth);
+  return named && xdtoWrap(tag, ' xmlns="' + XML_ESC_ATTR(ns) + '" xmlns:' + p + '="' + XML_CORE + '"' + (named.of ? cfg(2) : '') + xs + xsi + ' xsi:type="' + p + ':' + named.type + '"', named.of ? { ...named, text: 'd' + depth + 'p2:' + named.text } : named);
 }
 
 // The value of the element at i: { value, end } or null.
@@ -874,12 +1070,63 @@ function xdtoRead(h, nodes, i, wanted) {
   if (at(XML_XSI, 'nil') === 'true') return done(h.UNDEF);
   let type = wanted;
   const given = at(XML_XSI, 'type');
-  if (given != null) { const [p, t] = given.includes(':') ? given.split(':') : ['', given]; type = (n.map.get(p) === XML_XS ? 'xs:' : n.map.get(p) === XML_CORE ? '' : '?') + t; }
-  else if (!type) type = n.ns === XML_XS ? 'xs:' + n.local : n.ns === XML_CORE ? n.local : 'xs:string';
+  if (given != null) { const [p, t] = given.includes(':') ? given.split(':') : ['', given]; type = (n.map.get(p) === XML_XS ? 'xs:' : n.map.get(p) === XML_CORE ? '' : n.map.get(p) === XML_CFG ? 'cfg:' : '?') + t; }
+  else if (!type) type = n.ns === XML_XS ? 'xs:' + n.local : n.ns === XML_CORE ? n.local : n.ns === XML_CFG ? 'cfg:' + n.local : 'xs:string';
   const kids = [];
   let text = '';
   for (let j = i + 1; j < n.end; j++) { if (nodes[j].t === 'start') { kids.push(j); j = nodes[j].end; } else if (nodes[j].t === 'text' || nodes[j].t === 'entity') text += nodes[j].value; }
   const child = (j, name) => { for (let k = j + 1; k < nodes[j].end; k++) if (nodes[k].t === 'start') { if (nodes[k].local === name) return xdtoRead(h, nodes, k); k = nodes[k].end; } return null; };
+  const typeOf = (j, t) => { const [p, name] = t.includes(':') ? t.split(':') : ['', t], ns = nodes[j].map.get(p); return ns === XML_XS ? Object.keys(XDTO_TYPES).filter((k) => XDTO_TYPES[k] === 'xs:' + name).map((k) => k[0].toUpperCase() + k.slice(1))[0] || null : ns === XML_CFG ? xdtoRefName(name) : null; };
+  const textOf = (j) => { let t = ''; for (let k = j + 1; k < nodes[j].end; k++) if (nodes[k].t === 'text' || nodes[k].t === 'entity') t += nodes[k].value; return t; };
+  const inside = (j) => { const out = []; for (let k = j + 1; k < nodes[j].end; k++) if (nodes[k].t === 'start') { out.push(k); k = nodes[k].end; } return out; };
+  // ОписаниеТипов of the element j: its types and qualifiers.
+  const described = (j) => {
+    const types = [], q = {};
+    for (const k of inside(j)) {
+      if (nodes[k].local === 'Type') { const t = typeOf(k, textOf(k).trim()); if (!t) return null; types.push(t); continue; }
+      const f = new Map(inside(k).map((x) => [nodes[x].local, textOf(x).trim()]));
+      if (nodes[k].local === 'NumberQualifiers') q.num = { digits: Number(f.get('Digits') || 0), frac: Number(f.get('FractionDigits') || 0), nonNegative: f.get('AllowedSign') === 'Nonnegative' };
+      else if (nodes[k].local === 'StringQualifiers') q.str = { length: Number(f.get('Length') || 0), fixed: f.get('AllowedLength') === 'Fixed' };
+      else if (nodes[k].local === 'DateQualifiers') q.date = f.get('DateFractions') || 'DateTime';
+      else return null;
+    }
+    return { k: 'typedesc', types, text: types.length ? types.join(', ') : 'Произвольный', ...(Object.keys(q).length ? { q } : {}) };
+  };
+  if (type === 'Type') { const t = typeOf(i, text.trim()); return t ? done({ k: 'type', name: t }) : null; }
+  if (type === 'TypeDescription') return done(described(i));
+  if (type === 'ValueTable') {
+    const columns = [], rows = [];
+    for (const j of kids) {
+      const own = inside(j), one = (name) => own.find((x) => nodes[x].local === name);
+      if (nodes[j].local === 'column') {
+        const td = one('ValueType') === undefined ? null : described(one('ValueType'));
+        if (one('Name') === undefined || !td) return null;
+        columns.push({ name: textOf(one('Name')), td, title: one('Title') === undefined ? '' : textOf(one('Title')) });
+      } else if (nodes[j].local === 'row') {
+        const cells = own.map((x, c) => { const only = columns[c] && columns[c].td.types.length === 1 ? columns[c].td.types[0] : null; return xdtoRead(h, nodes, x, nodes[x].attrs.some((a) => a.ns === XML_XSI) || !only ? undefined : XDTO_TYPES[only.toLowerCase()] || 'cfg:' + xdtoRefType(only)); });
+        if (cells.includes(null) || cells.length !== columns.length) return null;
+        rows.push(cells.map((x) => x.value));
+      } else return null;
+    }
+    const t = h.table(columns.map((c) => [c.name, c.title || c.name]), rows);
+    if (t.columnTitles) for (const c of columns) if (!c.title) t.columnTitles.delete(c.name.toLowerCase());
+    t.columnTypes = new Map(columns.filter((c) => c.td.types.length).map((c) => [c.name.toLowerCase(), c.td]));
+    return done(t);
+  }
+  if (type === 'ValueListType') {
+    const items = [];
+    let td = null;
+    for (const j of kids) {
+      if (nodes[j].local === 'valueType') { td = described(j); if (!td) return null; continue; }
+      if (nodes[j].local !== 'item') continue;
+      const own = inside(j), one = (name) => own.find((x) => nodes[x].local === name), x = one('value') === undefined ? null : xdtoRead(h, nodes, one('value'));
+      if (!x) return null;
+      items.push([x.value, one('presentation') === undefined ? '' : textOf(one('presentation')), one('checkState') !== undefined && textOf(one('checkState')).trim() === '1']);
+    }
+    const list = h.valueList(items);
+    if (td && td.types.length) list.valueType = td;
+    return done(list);
+  }
   const m = /^(Fixed)?(Array|Structure|Map)$/.exec(type);
   if (m) {
     const fixed = m[1] ? { fixed: true } : {};
@@ -899,9 +1146,16 @@ function xdtoRead(h, nodes, i, wanted) {
     return done(s);
   }
   const t = text.trim();
+  // A reference: by its identifier, of an enumeration by the name of the value.
+  if (type.startsWith('cfg:')) {
+    const name = xdtoRefName(type.slice(4)), at2 = name ? name.indexOf('Ссылка.') : -1;
+    if (at2 < 0) return null;
+    const owner = refSpelling(name.slice(0, at2) + '.' + name.slice(at2 + 7) + '.X').split('.').slice(0, 2).join('.');
+    return done(name.startsWith('Перечисление') ? { k: 'mdenum', text: owner + '.' + (t || 'ПустаяСсылка') } : refById(h.mocks, owner, t));
+  }
   switch (type) {
     case 'xs:string': return done(h.str(text));
-    case 'xs:decimal': case 'xs:integer': case 'xs:int': case 'xs:long': case 'xs:double': case 'xs:float': return /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(t) ? done(h.num(Number(t))) : null;
+    case 'xs:decimal': case 'xs:integer': case 'xs:int': case 'xs:long': case 'xs:double': case 'xs:float': return /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(t) ? done(numberIn(t)) : null;
     case 'xs:boolean': return /^(true|1)$/.test(t) ? done(h.bool(true)) : /^(false|0)$/.test(t) ? done(h.bool(false)) : null;
     case 'xs:dateTime': case 'xs:date': { const d = /^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d):(\d\d))?$/.exec(t); return d ? done({ k: 'date', v: d.slice(1, 7).map((x) => x || '00').join('') }) : null; }
     case 'xs:base64Binary': return done(h.fromBase64(t));

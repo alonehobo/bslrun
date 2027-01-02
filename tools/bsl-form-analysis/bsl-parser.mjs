@@ -357,7 +357,7 @@ const EXPECTS = { ')': "Ожидается символ ')'", ']': "Ожидае
 function numberLiteral(t) {
   const raw = t.raw || '';
   const dot = raw.indexOf('.');
-  if (dot < 0) return { k: 'num', v: t.value };
+  if (dot < 0) return Number.isSafeInteger(t.value) || !/^\d+$/.test(raw) ? { k: 'num', v: t.value } : { k: 'num', v: t.value, d: BigInt(raw), s: 0 };
   const frac = raw.slice(dot + 1).replace(/0+$/, '');
   if (!frac) return { k: 'num', v: t.value };
   return { k: 'num', v: t.value, d: BigInt(raw.slice(0, dot) + frac), s: frac.length };

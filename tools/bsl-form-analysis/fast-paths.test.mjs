@@ -169,8 +169,8 @@ function both(body) {
 
 test('structures and value tables: fields written and read directly give the interpreter\'s answer', () => {
   const cases = [
-    // Fields of a structure: read, written, the spelling of the last write kept as the key's name.
-    ['Д = Новый Структура("А,Б", 1, 2); Д.А = Д.А + Д.Б; Д.б = 5; Т = ""; Для Каждого КЗ Из Д Цикл Т = Т + КЗ.Ключ + "=" + КЗ.Значение + ";"; КонецЦикла; Возврат Т;', 'str А=3;б=5;'],
+    // Fields of a structure: read, written, the key keeps its spelling (1C 8.3.27, 8.5.4).
+    ['Д = Новый Структура("А,Б", 1, 2); Д.А = Д.А + Д.Б; Д.б = 5; Т = ""; Для Каждого КЗ Из Д Цикл Т = Т + КЗ.Ключ + "=" + КЗ.Значение + ";"; КонецЦикла; Возврат Т;', 'str А=3;Б=5;'],
     ['Д = Новый Структура; Д.Вставить("Имя", "x"); Д.Имя = Д.Имя + "y"; Возврат Д.Имя;', 'str xy'],
     // A new field is an error; so is a write to a fixed structure.
     ['Д = Новый Структура("А", 1); Д.Б = 2; Возврат Д.А;', null],

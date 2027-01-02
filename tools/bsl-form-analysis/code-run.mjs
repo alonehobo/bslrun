@@ -4,9 +4,10 @@
 // the interpreter (or the compiler, for a closed effect-free function) computes
 // the result; what it cannot decide comes back as a question to answer in mocks
 // and run again. The step before starting a slow 1C base.
-import { evaluateAt, moduleOf, PARAM_QUESTION, DIALOG_QUESTION } from './query-from-code.mjs';
+import { evaluateAt, evaluateFully, moduleOf, PARAM_QUESTION, DIALOG_QUESTION } from './query-from-code.mjs';
 import { LOOP_QUESTION } from './form-interpreter.mjs';
-import { mockClock } from './mocks.mjs';
+import { mockClock, mockKey, unpackMocks } from './mocks.mjs';
+import { fillArgs, fillStep } from './mock-fill.mjs';
 
 const RUN_DISPLAY = 4000;
 const RUN_QUESTIONS = 40;
@@ -79,7 +80,7 @@ function runOne(index, job) {
   if (given.now != null && !mockClock(given.now)) throw new Error('now: дата «ДД.ММ.ГГГГ чч:мм:сс» или «ГГГГ-ММ-ДДTчч:мм:сс+03:00», получено ' + JSON.stringify(given.now));
   const variable = job.variable || '';
   const expression = job.expression || '';
-  const r = evaluateAt(index, { rel, owner, line: at || method.line, variable: expression ? '' : variable, expression, mocks, executionInfo: true, effects: true, allQuestions: true, coverage: !!job.coverage, ...(job.view ? { view: job.view } : {}),
+  const r = evaluateAt(index, { rel, owner, line: at || method.line, variable: expression ? '' : variable, expression, mocks, executionInfo: true, effects: true, allQuestions: true, coverage: !!job.coverage, ...(job.view ? { view: job.view } : {}), ...(job.needs ? { needs: job.needs } : {}),
     // limits { steps, depth }: a run in full, held by these alone.
     ...(job.limits ? { budget: { full: true, maxSteps: job.limits.steps, maxDepth: job.limits.depth, maxKept: 100_000_000, ...(job.limits.seconds ? { seconds: job.limits.seconds, deadline: job.limits.deadline || Date.now() + job.limits.seconds * 1000 } : {}) } } : {}) });
 
@@ -96,10 +97,13 @@ function runOne(index, job) {
   // A file or a response of HTTP the mocks do not give.
   const outside = (g) => g.kind === 'file' || g.kind === 'http';
   for (const g of (r.queryGaps || []).filter(outside)) ask((g.kind === 'file' ? 'Файл: ' : 'Ответ HTTP: ') + g.name, g.kind, { answer_in: g.kind === 'file' ? 'mocks.files' : 'mocks.http', name: g.name, own: true });
-  for (const g of (r.queryGaps || []).filter((x) => !outside(x))) ask((g.kind === 'table' ? 'Таблица запроса: ' : g.kind === 'param' ? 'Параметр запроса: &' : g.kind === 'order' ? 'Порядок видов в базе: ' : 'Поле запроса: ') + g.name, 'query-' + g.kind,
+  for (const g of (r.queryGaps || []).filter((x) => !outside(x))) ask((g.kind === 'row' ? 'Строка таблицы данных: ' : g.kind === 'table' ? 'Таблица запроса: ' : g.kind === 'param' ? 'Параметр запроса: &' : g.kind === 'order' ? 'Порядок видов в базе: ' : 'Поле запроса: ') + g.name, 'query-' + g.kind,
     { answer_in: g.kind === 'param' ? 'Запрос.УстановитьПараметр в коде' : g.kind === 'order' ? 'mocks.typeOrder' : 'mocks.tables', name: g.name, own: true });
   for (const c of [...r.conditions, ...r.otherConditions]) ask(c, 'condition', { answer_in: 'mocks.conditions', answer: 'true | false', own: own.has(c) });
-  for (const d of r.dialogs || []) ask(d.question, 'dialog', { answer_in: 'mocks.values', text: runClip(d.text, 300), variants: (d.variants || []).map((v) => v.value), own: !!d.own });
+  // A dialog the mocks answer is not asked again.
+  const replied = new Set(Object.keys(values).map(mockKey));
+  const dialogs = (r.dialogs || []).filter((d) => !replied.has(mockKey(d.question)));
+  for (const d of dialogs) ask(d.question, 'dialog', { answer_in: 'mocks.values', text: runClip(d.text, 300), variants: (d.variants || []).map((v) => v.value), own: !!d.own });
   for (const v of [...r.values, ...r.otherValues]) {
     if (v.startsWith(PARAM_QUESTION)) ask(v, 'param', { answer_in: 'args', name: v.slice(PARAM_QUESTION.length), own: true });
     else if (v.startsWith(LOOP_QUESTION)) ask(v, 'loop', { answer_in: 'mocks.values', answer: 'число проходов', own: own.has(v) });
@@ -107,7 +111,7 @@ function runOne(index, job) {
     else ask(v, 'value', { answer_in: 'mocks.values', value_kind: (r.valueKinds || {})[v] || 'any', own: own.has(v) });
   }
   for (const x of r.notComputed || []) ask(x.name, 'value', { answer_in: x.kind === 'data' ? 'mocks.data' : x.kind === 'call' ? 'mocks.calls' : 'mocks.values', value_kind: 'any', own: true });
-  const total = new Set([...r.conditions, ...r.otherConditions, ...r.values, ...r.otherValues, ...(r.dialogs || []).map((d) => d.question), ...(r.notComputed || []).map((x) => x.name)]).size + (r.queryGaps || []).length;
+  const total = new Set([...r.conditions, ...r.otherConditions, ...r.values, ...r.otherValues, ...dialogs.map((d) => d.question), ...(r.notComputed || []).map((x) => x.name)]).size + (r.queryGaps || []).length;
 
   // Lines of the caller's text: those of the module run, less the lines put before it.
   const back = (n) => (shift && n > shift ? n - shift : n);
@@ -127,7 +131,7 @@ function runOne(index, job) {
     ...(expression ? { expression } : {}), ...(variable ? { variable } : {}), ...(at ? { at: at - shift } : {}),
     status,
     ...(status === 'raised' || status === 'failed' ? { error: backText(r.error) } : {}),
-    value: r.found ? { kind: r.kind, display: runClip(r.display || ''), ...(r.text != null ? { text: runClip(r.text) } : {}), ...(r.partial ? { partial: true } : {}) } : null,
+    value: r.found ? { kind: r.kind, display: runClip(r.display || ''), ...(r.text != null ? { text: runClip(r.text, job.textLimit || RUN_DISPLAY) } : {}), ...(r.partial ? { partial: true } : {}) } : null,
     ...(job.view ? { view: r.view } : {}),
     engine: r.execution ? r.execution.engine : 'interpreter',
     ...(r.execution && r.execution.reason && r.execution.engine !== 'compiled' ? { engine_reason: r.execution.reason } : {}),
@@ -221,6 +225,7 @@ export function coverageReport(runs) {
 const RUN_MAX_CASES = 30;
 // Each section of the second data set over that of the first, by key: a table given again replaces the table.
 function mergeMocks(a, b) {
+  a = unpackMocks(a); b = unpackMocks(b);
   const out = { ...(a || {}) };
   for (const [k, v] of Object.entries(b || {})) out[k] = v && typeof v === 'object' && !Array.isArray(v) && out[k] && typeof out[k] === 'object' && !Array.isArray(out[k]) ? { ...out[k], ...v } : v;
   return out;
@@ -239,7 +244,7 @@ export function hostLimits(given) {
 }
 /** A run asked of the MCP: limits as given within its bounds, mocks over those of the file (mocks_base, read by the host). */
 export function hostRun(index, job) {
-  const { mocks_base: base, mocks_file: file, limits: given, ...rest } = job;
+  const { mocks_base: base, mocks_file: file, limits: given, fill, fill_state: state, fill_answer: answer, ...rest } = job;
   if (base != null && (typeof base !== 'object' || Array.isArray(base))) throw new Error('mocks_file: в файле не объект JSON с данными: { "tables": {…}, "values": {…} }');
   const limits = hostLimits(given);
   limits.deadline = Date.now() + limits.seconds * 1000;
@@ -248,9 +253,21 @@ export function hostRun(index, job) {
     if (m) r.error += '. Предел меняет run.limits.' + (m[1] ? 'seconds' : m[2] ? 'depth' : 'steps') + ' (не больше ' + HOST_LIMITS[m[1] ? 'seconds' : m[2] ? 'depth' : 'steps'].max.toLocaleString('ru-RU') + ')';
     return r;
   };
+  // fill: one step of filling the mocks from a base (mock-fill.mjs); the host reads what the step asks and calls again.
+  if (fill != null) {
+    if (rest.cases) throw new Error('fill наполняет мок одним запуском: cases запустите потом, с готовым mocks_file');
+    rest.args = fillArgs(rest.args);
+    return { fill: fillStep({ fill, base, args: rest.args, mocks: rest.mocks, run: (mocks, needs) => hint(runMethod(index, { ...rest, limits, needs, mocks: mergeMocks(mocks, rest.mocks) })) }, { state, answer }) };
+  }
   const r = runMethod(index, { ...rest, limits, ...(base ? { mocks: mergeMocks(base, rest.mocks) } : {}) });
   if (r.status === 'cases') r.cases.forEach(hint);
   return hint(r);
+}
+/** «Вычислить выражение» over the mocks read from a base; job.fill: one step of filling them (mock-fill.mjs) instead. */
+export function evaluateFilled(index, job) {
+  const { mocks_base: base = null, fill, fill_state: state, fill_answer: answer, mocks: own, ...rest } = job;
+  const run = (mocks, needs) => evaluateFully(index, { ...rest, needs, mocks: mergeMocks(mocks, own || {}) });
+  return fill ? { fill: fillStep({ fill, base, args: (own && own.values) || {}, mocks: own, run }, { state, answer }) } : run(base, null);
 }
 function runCases(index, job) {
   if (!Array.isArray(job.cases) || !job.cases.length) throw new Error('cases: непустой массив [{ name, args, mocks, expect }]');
