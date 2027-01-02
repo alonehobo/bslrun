@@ -9,6 +9,9 @@ import { fileURLToPath } from 'node:url';
 import { openCode, run, checkStatic } from '../bslrun/api.mjs';
 import { englishCode, englishQuery } from './english-code.mjs';
 
+// The answers were recorded in 1C in this time zone.
+process.env.TZ = 'Asia/Yekaterinburg';
+
 const base = fileURLToPath(new URL('../bslrun/examples/src/cf', import.meta.url));
 const recorded = (file) => JSON.parse(fs.readFileSync(new URL('./' + file, import.meta.url), 'utf8'));
 const plain = (s) => String(s).replace(/\r\n?/g, '\n').replace(/[\u00a0\u202f]/g, ' ').replace(/[A-Z]:\\[^'|;]*?v8_[0-9A-F]+_\d+/g, 'TMP').replace(/v8_[0-9A-F]+_[0-9a-f]+/g, 'TMP').trim();

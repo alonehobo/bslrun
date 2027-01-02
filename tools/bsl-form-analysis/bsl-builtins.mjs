@@ -626,9 +626,16 @@ export function numberIn(text) {
 }
 // JSON.parse with the numbers a double cannot hold kept as their text (JsonNumber).
 export class JsonNumber { constructor(text) { this.text = text; } }
-export function jsonParse(text) {
+const JSON_NUMBER = '\uE000число:';
+let JSON_SOURCED = false;
+JSON.parse('1', (key, value, context) => { JSON_SOURCED = !!context && context.source === '1'; return value; });
+export function jsonParse(text, sourced = JSON_SOURCED) {
   if (!/\d[\d.]{14}|\d[eE]/.test(text)) return JSON.parse(text);
-  return JSON.parse(text, (key, value, context) => (typeof value === 'number' && context && context.source !== undefined ? new JsonNumber(context.source) : value));
+  if (sourced) return JSON.parse(text, (key, value, context) => (typeof value === 'number' ? new JsonNumber(context.source) : value));
+  // Node.js below 21 does not give the text of a number: the numbers of a text known to be right go as marked strings.
+  JSON.parse(text);
+  const marked = text.replace(/"[^"\\]*(?:\\.[^"\\]*)*"|-?\d[\d.eE+-]*/g, (t) => (t[0] === '"' ? t : '"' + JSON_NUMBER + t + '"'));
+  return JSON.parse(marked, (key, value) => (typeof value === 'string' && value.startsWith(JSON_NUMBER) ? new JsonNumber(value.slice(JSON_NUMBER.length)) : value));
 }
 
 export function jsonOf(v, force, fmt = JSON_DEFAULT, depth = 0) {

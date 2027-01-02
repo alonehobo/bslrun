@@ -3,6 +3,7 @@
 import { rx_wholeCaseless } from './bsl-regex.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { jsonParse, JsonNumber } from './bsl-builtins.mjs';
 import { ConfigIndex } from './config-index.mjs';
 import { evaluateAt } from './query-from-code.mjs';
 
@@ -243,4 +244,13 @@ test('objects in memory behave as in 1C (bsl-objects.1c.json)', async () => {
     }
   }
   assert.deepEqual(wrong, []);
+});
+
+test('a long number of JSON keeps its digits with and without the text given by Node.js', () => {
+  const text = '{"а":40702810400000012345,"б":[-1.5e-7,"12345678901234567890","к\\"1\\\\",0],"в\\\\":{"12345678901234567":true}}';
+  const plain = (v) => JSON.stringify(v, (k, x) => (x instanceof JsonNumber ? '#' + x.text : x));
+  const wanted = '{"а":"#40702810400000012345","б":["#-1.5e-7","12345678901234567890","к\\"1\\\\","#0"],"в\\\\":{"12345678901234567":true}}';
+  assert.equal(plain(jsonParse(text, false)), wanted);
+  assert.equal(plain(jsonParse(text)), wanted);
+  assert.throws(() => jsonParse('{"а":40702810400000012345,}', false), SyntaxError);
 });

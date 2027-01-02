@@ -8,6 +8,9 @@ import path from 'node:path';
 import { BUILDER_BASE } from './bsl-query-builder-base.mjs';
 import { openCode, run } from '../bslrun/api.mjs';
 
+// The answers were recorded in 1C in this time zone.
+process.env.TZ = 'Asia/Yekaterinburg';
+
 const plain = (s) => String(s).replace(/\r\n?/g, '\n').replace(/[\u00a0\u202f]/g, ' ').trim();
 
 // bsl-steps.1c.json — DOM, ЧтениеXML, ЗаписьXML, ЧтениеJSON, ЗаписьJSON, ЧтениеДанных, text макеты by steps (recorded 2027-01-01).
